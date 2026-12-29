@@ -31,7 +31,7 @@
           int = "std.Int";
           float = "std.Float";
           string = "std.String";
-          path = "std.Path";
+          path = "org.nixos.nix.Path";
           lambda = "std.Function";
         };
 

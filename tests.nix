@@ -2,4 +2,9 @@
 let
   demo = import ./demo.nix;
 in
-(demo |> demo.std.fork { tests = demo.std.Path.discover ./tests; }).std.test.runAll'
+(
+  demo
+  |> demo.std.fork {
+    tests = demo.org.nixos.nix.Path.toVfs ./tests |> demo.std.Vfs.discover;
+  }
+).std.test.runAll'

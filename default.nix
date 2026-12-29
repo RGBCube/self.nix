@@ -110,7 +110,7 @@ let
             ./std/string.nix
             ./std/option.nix
             ./std/result.nix
-            ./std/path.nix
+            ./std/vfs.nix
             ./std/nix.nix
             ./std/json.nix
             ./std/toml.nix
