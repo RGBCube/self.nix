@@ -17,10 +17,10 @@ let
       if
         builtins.hasAttr k a
         && builtins.isAttrs a.${k}
-        && !(builtins.hasAttr "__type__" a.${k})
+        && !(builtins.hasAttr "__tag__" a.${k})
         && !(builtins.hasAttr "__lattice__" a.${k})
         && builtins.isAttrs v
-        && !(builtins.hasAttr "__type__" v)
+        && !(builtins.hasAttr "__tag__" v)
         && !(builtins.hasAttr "__lattice__" v)
       then
         mergeRec a.${k} v
@@ -47,7 +47,7 @@ let
   stripSelf =
     value:
     if
-      !builtins.isAttrs value || builtins.hasAttr "__type__" value || builtins.hasAttr "__lattice__" value
+      !builtins.isAttrs value || builtins.hasAttr "__tag__" value || builtins.hasAttr "__lattice__" value
     then
       value
     else if builtins.hasAttr "_self" value then
@@ -82,9 +82,9 @@ let
 
   # Stage 0: minimal pure-Nix bootstrap seed.
   bootModules = builtins.map (file: import file { std = bootStd; }) [
-    ./boot/trivial.nix
+    ./boot/function.nix
     ./boot/cmp.nix
-    ./boot/type.nix
+    ./boot/value.nix
     ./boot/bool.nix
     ./boot/option.nix
     ./boot/result.nix
@@ -104,7 +104,7 @@ let
     defs =
       bootModules
       |> bootStd.List.filterMap (bootStd.Attrs.get "std")
-      |> bootStd.merge.fold
+      |> bootStd.merge.concat
       |> bootStd.kernel.def.flatten { };
   };
 
@@ -125,7 +125,7 @@ let
     ./std/class/codec.nix
     ./std/validation.nix
     ./std/self.nix
-    ./std/trivial.nix
+    ./std/function.nix
     ./std/cmp.nix
     ./std/bool.nix
     ./std/int.nix
@@ -138,15 +138,14 @@ let
     ./std/path.nix
     ./std/json.nix
     ./std/toml.nix
-    ./std/semver.nix
     ./std/dag.nix
-    ./std/type.nix
+    ./std/value.nix
     ./std/kernel.nix
   ];
 
   bootLobby = bootStd.kernel.runtime.evalObject {
     baseStd = bootBaseStd;
-    defs = bootModules |> bootStd.merge.fold |> bootStd.kernel.def.flatten { };
+    defs = bootModules |> bootStd.merge.concat |> bootStd.kernel.def.flatten { };
   };
 
   stdLobby =
@@ -163,7 +162,7 @@ let
           ))
         ]
       )
-      |> bootStd.merge.fold
+      |> bootStd.merge.concat
     );
 
   # Expose the full Stage-1 `std` as `baseStd` for user modules and forks.

@@ -2,7 +2,7 @@
 {
   std.Float =
     std.doc ''
-      Floating-point number type (`Ord`, `Sum`/`Product` Monoids).
+      Floating-point number value (`Ord`, `Sum`/`Product` Monoids) and arithmetic/parsing operations.
     ''
     <| std.object (
       { self, std, ... }:
@@ -24,11 +24,18 @@
             0.5
           ];
         };
-        subtypesNumber = self |> std.test.subtypes std.Number;
-        disjointFromInt = (self |> std.Type.disjoint std.Int) |> std.test.ok;
+        fitsNumber = self |> std.test.fits std.Number;
+        disjointFromInt = (self |> std.Value.disjoint std.Int) |> std.test.ok;
+        divSafe = (5.0 |> self.div 2.0) |> std.test.eq (std.Option.Some 2.5);
+        divZero = (5.0 |> self.div 0.0) |> std.test.eq std.Option.None;
+        divZeroThrows = std.test.throws (5.0 |> self.div' 0.0);
+        parseOk = ("-3.25" |> self.parse) |> std.test.eq (std.Option.Some (-3.25));
+        parseSci = ("1.5e2" |> self.parse) |> std.test.eq (std.Option.Some 150.0);
+        parseRejectsInt = ("42" |> self.parse) |> std.test.eq std.Option.None;
+        parseThrows = std.test.throws ("abc" |> self.parse');
       }
       <| {
-        type- = std.Type.Basic "float";
+        value- = std.Value.Basic "float";
         ord- = std.Ord.Trait;
 
         compare = std.Ordering.fromCmp;
@@ -36,8 +43,22 @@
         sub = y: x: x - y;
         mul = y: x: x * y;
         div = y: x: (y != 0.0) |> std.Bool.thenSome (x / y);
+        div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
         neg = x: -x;
         abs = x: if x < 0.0 then -x else x;
+        toString = builtins.toString;
+        parse =
+          std.doc
+            "Parses a base-10 floating-point string (requiring decimal or exponent) into `Option<Float>`."
+            (
+              s:
+              (
+                builtins.isString s
+                && builtins.match "-?(0|[1-9][0-9]*)(\\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)" s != null
+              )
+              |> std.Bool.thenSome (builtins.fromJSON s)
+            );
+        parse' = s: s |> self.parse |> std.Option.expect' "Float.parse': invalid float '${toString s}'";
 
         Sum =
           std.doc "Additive float Monoid (`empty = 0.0`, `append = +`)."

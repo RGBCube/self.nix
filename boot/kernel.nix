@@ -12,20 +12,22 @@
 
     tag.mark = value: value // { _self = true; };
     tag.isTagged = std.Attrs.containsKey "_self";
-    tag.instance = type: value: std.kernel.tag.mark <| { ${type} = value; };
+    tag.wrap = type: value: std.kernel.tag.mark <| { ${type} = value; };
 
-    tag.uninstance =
+    tag.unwrap =
       type: value:
       value.${type}
-      |> std.trivial.throwIf (!std.kernel.tag.isTagged value) "tag.uninstance: expected tagged value";
+      |> std.kernel.throwIf (!std.kernel.tag.isTagged value) "tag.unwrap: expected tagged value";
 
-    tag.isInstance =
-      type: value: std.kernel.tag.isTagged value && (value |> std.Attrs.containsKey type);
+    tag.has = type: value: std.kernel.tag.isTagged value && (value |> std.Attrs.containsKey type);
 
     tag.get =
       type: value:
-      (value |> std.kernel.tag.isInstance type)
-      |> std.Bool.thenSome (value |> std.kernel.tag.uninstance type);
+      (value |> std.kernel.tag.has type) |> std.Bool.thenSome (value |> std.kernel.tag.unwrap type);
+
+    throwIf =
+      cond: msg: value:
+      if cond then throw msg else value;
 
     isEvaluated = std.Attrs.containsKey "__mirror__";
     isAtomic = value: std.boundary.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
@@ -38,8 +40,8 @@
 
     slot.isParent = std.String.endsWith "-";
     slot.isMirror = std.cmp.eq "__mirror__";
-    slot.isMeta = std.String.startsWith "__";
-    slot.isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isMeta name;
+    slot.isDunder = std.String.startsWith "__";
+    slot.isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isDunder name;
     slot.isDefined = name: !std.kernel.slot.isParent name && !std.kernel.slot.isMirror name;
 
     slot.parentPriority =
@@ -47,7 +49,7 @@
       name
       |> std.String.stripEnd "-"
       |> std.Option.match {
-        None = std.trivial.const 0;
+        None = std.Function.const 0;
         Some = rest: 1 + std.kernel.slot.parentPriority rest;
       };
 
@@ -57,7 +59,7 @@
       |> std.List.filterMap (
         { body, ... }:
         body
-        |> std.kernel.def.Body.matchOr (std.trivial.const std.Option.None) {
+        |> std.kernel.def.Body.matchOr (std.Function.const std.Option.None) {
           Attrs = attrs: std.Option.Some (attrs |> std.Attrs.keys);
         }
       )
@@ -70,7 +72,7 @@
       |> std.List.filterMap (
         entry:
         entry.body
-        |> std.kernel.def.Body.matchOr (std.trivial.const std.Option.None) {
+        |> std.kernel.def.Body.matchOr (std.Function.const std.Option.None) {
           Attrs =
             attrs:
             attrs
@@ -86,13 +88,13 @@
 
     def.Body =
       let
-        Attrs = std.Type.Data "std.kernel.def.Body.Attrs" std.Any;
-        Object = std.Type.Data "std.kernel.def.Body.Object" std.Any;
-        Resend = std.Type.Data "std.kernel.def.Body.Resend" std.Any;
-        Value = std.Type.Data "std.kernel.def.Body.Value" std.Any;
-        Boundary = std.Type.Data "std.kernel.def.Body.Boundary" std.Any;
+        Attrs = std.Value.Data "std.kernel.def.Body.Attrs" std.Any;
+        Object = std.Value.Data "std.kernel.def.Body.Object" std.Any;
+        Resend = std.Value.Data "std.kernel.def.Body.Resend" std.Any;
+        Value = std.Value.Data "std.kernel.def.Body.Value" std.Any;
+        Boundary = std.Value.Data "std.kernel.def.Body.Boundary" std.Any;
       in
-      std.Type.Variant {
+      std.Value.Variant {
         inherit
           Attrs
           Object
@@ -113,26 +115,26 @@
 
     def.isObject =
       { body, ... }:
-      (body |> std.Type.memberOf std.kernel.def.Body.Attrs)
-      || (body |> std.Type.memberOf std.kernel.def.Body.Object);
+      (body |> std.Value.lte std.kernel.def.Body.Attrs)
+      || (body |> std.Value.lte std.kernel.def.Body.Object);
 
     def.isConstraint =
       { body, ... }:
       body
-      |> std.kernel.def.Body.matchOr (std.trivial.const false) {
-        Value = std.Type.memberOf std.Type;
-        Attrs = std.Type.memberOf std.Type;
+      |> std.kernel.def.Body.matchOr (std.Function.const false) {
+        Value = std.Value.isLattice;
+        Attrs = std.Value.isLattice;
       };
 
     def.extractConstraint =
       { body, ... }:
       body
       |> std.kernel.def.Body.match {
-        Value = std.trivial.id;
-        Attrs = std.trivial.id;
-        Boundary = std.trivial.const (throw "unreachable");
-        Resend = std.trivial.const (throw "unreachable");
-        Object = std.trivial.const (throw "unreachable");
+        Value = std.Function.id;
+        Attrs = std.Function.id;
+        Boundary = std.Function.const (throw "unreachable");
+        Resend = std.Function.const (throw "unreachable");
+        Object = std.Function.const (throw "unreachable");
       };
 
     def.checkConstraints =
@@ -141,10 +143,10 @@
       |> std.List.fold value (
         v: constraint:
         v
-        |> std.Type.validate constraint
+        |> std.Value.validate constraint
         |> std.Result.match {
-          Ok = std.trivial.id;
-          Err = err: throw "slot ${std.kernel.renderPath path}: ${std.Type.formatError err}";
+          Ok = std.Function.id;
+          Err = err: throw "slot ${std.kernel.renderPath path}: ${std.Value.formatError err}";
         }
       );
 
@@ -334,11 +336,11 @@
               if std.List.length constraints == 1 then
                 builtins.head constraints
               else
-                constraints |> std.List.fold std.Any (acc: c: acc |> std.Type.unify c);
+                constraints |> std.List.fold std.Any (acc: c: acc |> std.Value.meet c);
           in
-          if std.List.length constraints > 1 && std.Type.isNever unified then
-            throw "Incompatible type constraints on ${std.kernel.renderPath path}: [${
-              constraints |> std.List.map std.Type.describe |> std.String.join ", "
+          if std.List.length constraints > 1 && std.Value.isNever unified then
+            throw "Incompatible constraints on ${std.kernel.renderPath path}: [${
+              constraints |> std.List.map std.Value.describe |> std.String.join ", "
             }]"
           else
             std.Option.Some {
@@ -360,7 +362,7 @@
           |> std.Dag.extendEdges (
             u: v: !(explicitGraph |> std.Dag.reaches v u) && std.kernel.def.implicitEdge u.value v.value
           )
-          |> std.Dag.popSinks ({ body, ... }: body |> std.Type.memberOf std.kernel.def.Body.Resend)
+          |> std.Dag.popSinks ({ body, ... }: body |> std.Value.lte std.kernel.def.Body.Resend)
           |> std.Result.match {
             Ok =
               chain:
@@ -425,7 +427,7 @@
         expand = std.List.flatMap (
           entry:
           entry.body
-          |> std.kernel.def.Body.matchOr (std.trivial.const [ entry ]) {
+          |> std.kernel.def.Body.matchOr (std.Function.const [ entry ]) {
             Object =
               fn:
               fn scope
@@ -510,7 +512,7 @@
           layers
           |> std.kernel.slot.names
           |> std.List.filter std.kernel.slot.isDefined
-          |> std.trivial.throwIf (
+          |> std.kernel.throwIf (
             std.List.isEmpty path && (layers |> std.kernel.slot.names |> std.List.contains "self")
           ) "root cannot define a slot named 'self' (reserved for object receiver)";
 
@@ -524,7 +526,7 @@
               slotPath = path ++ [ slotName ];
               slotDefs = layers |> std.kernel.slot.defs slotName;
             in
-            if !std.kernel.slot.isMeta slotName && std.kernel.def.allDefinitions slotDefs then
+            if !std.kernel.slot.isDunder slotName && std.kernel.def.allDefinitions slotDefs then
               let
                 split = slotDefs |> std.List.partition std.kernel.def.isConstraint;
                 constraints = split.matched |> std.List.map std.kernel.def.extractConstraint;
@@ -590,7 +592,7 @@
               |> std.List.filter ({ depth, ... }: depth == ownDepth)
               |> std.kernel.slot.names
               |> std.List.filter std.kernel.slot.isRegular;
-            dunder = definedSlotNames |> std.List.filter std.kernel.slot.isMeta;
+            dunder = definedSlotNames |> std.List.filter std.kernel.slot.isDunder;
             meta =
               allSlotNames
               |> std.List.filterMap (
@@ -628,7 +630,7 @@
         path ? std.List.empty,
         root ? std.Option.None,
       }:
-      std.trivial.fix (
+      std.Function.fix (
         self:
         std.kernel.runtime.instantiate {
           inherit

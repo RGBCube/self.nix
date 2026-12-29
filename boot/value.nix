@@ -5,10 +5,10 @@ let
     name: pred: attrs:
     (attrs |> std.Attrs.containsKey name) && pred attrs.${name};
 
-  isSome = opt: opt |> hasAnd "__type__" (std.cmp.eq "std.Option.Some");
+  isSome = opt: opt |> hasAnd "__tag__" (std.cmp.eq "std.Option.Some");
   optValue = opt: opt.__value__;
 
-  isType = value: value |> hasAnd "__lattice__" (l: l |> hasAnd "kind" builtins.isString);
+  isLattice = value: value |> hasAnd "__lattice__" (l: l |> hasAnd "kind" builtins.isString);
 
   isCallable = value: builtins.isFunction value || (value |> hasAnd "__functor" builtins.isFunction);
 
@@ -87,13 +87,13 @@ let
 
   isConcrete =
     value:
-    if isType value then
+    if isLattice value then
       false
     else if
-      (value |> std.Attrs.containsKey "__type__") && (value |> std.Attrs.containsKey "__value__")
+      (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
     then
       isConcrete value.__value__
-    else if value |> std.Attrs.containsKey "__type__" then
+    else if value |> std.Attrs.containsKey "__tag__" then
       true
     else if builtins.isList value then
       value |> std.List.all isConcrete
@@ -106,36 +106,38 @@ let
       true;
 
   nodeOf =
-    type:
-    if isType type then
-      type.__lattice__
+    value:
+    if isLattice value then
+      value.__lattice__
     else if
-      (type |> std.Attrs.containsKey "__type__") && (type |> std.Attrs.containsKey "__value__")
+      (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
     then
       {
         kind = "data";
-        name = type.__type__;
-        inner = type.__value__;
+        name = value.__tag__;
+        inner = value.__value__;
       }
     else if
-      builtins.isAttrs type && !(type |> std.Attrs.containsKey "__type__") && !std.Attrs.isDerivation type
+      builtins.isAttrs value
+      && !(value |> std.Attrs.containsKey "__tag__")
+      && !std.Attrs.isDerivation value
     then
       {
         kind = "struct";
-        fields = std.kernel.keysOf type |> std.Attrs.fromKeys (name: type.${name});
+        fields = std.kernel.keysOf value |> std.Attrs.fromKeys (name: value.${name});
         optional = { };
         rest = std.Option.None;
       }
-    else if builtins.isList type then
+    else if builtins.isList value then
       {
         kind = "list";
-        elems = type;
+        elems = value;
         tail = std.Option.None;
       }
     else
       {
         kind = "singleton";
-        value = type;
+        inherit value;
       };
 
   describeBasicKind =
@@ -201,13 +203,13 @@ let
           |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
           |> std.String.join ", "
         } }>"
-    else if isType value then
+    else if isLattice value then
       describeNode value.__lattice__
-    else if value |> hasAnd "__type__" builtins.isString then
+    else if value |> hasAnd "__tag__" builtins.isString then
       if value |> std.Attrs.containsKey "__value__" then
-        "${value.__type__}<${describeValue value.__value__}>"
+        "${value.__tag__}<${describeValue value.__value__}>"
       else
-        value.__type__
+        value.__tag__
     else if std.kernel.isEvaluated value then
       std.pathOf value
     else if std.Attrs.isDerivation value then
@@ -230,8 +232,6 @@ let
       "std.Never"
     else if node.kind == "any" then
       "std.Any"
-    else if node.kind == "type" then
-      "std.Type"
     else if node.kind == "callable" then
       "std.Callable"
     else if node.kind == "basic" then
@@ -325,8 +325,6 @@ let
     in
     if b.kind == "any" || a.kind == "never" then
       true
-    else if b.kind == "type" then
-      isType rawA
     else if b.kind == "callable" then
       isCallable rawA || (a.kind == "basic" && a.kinds == [ "function" ]) || a.kind == "callable"
     else if a.kind == "named" && b.kind == "named" then
@@ -356,7 +354,7 @@ let
       if a.kind == "singleton" then
         sameScalar a.value b.value
       else
-        !isType rawA && sameScalar rawA b.value && isConcrete rawA
+        !isLattice rawA && sameScalar rawA b.value && isConcrete rawA
     else if a.kind == "singleton" then
       if b.kind == "basic" then
         let
@@ -368,7 +366,7 @@ let
       else if b.kind == "refine" then
         sub seen rawA b.super && b.pred a.value
       else if b.kind == "data" then
-        (a.value |> hasAnd "__type__" (std.cmp.eq b.name))
+        (a.value |> hasAnd "__tag__" (std.cmp.eq b.name))
         && (a.value |> hasAnd "__value__" (v: sub seen v b.inner))
       else
         false
@@ -399,7 +397,7 @@ let
         let
           prefixOk =
             std.List.generate (i: sub seen (builtins.elemAt a.elems i) (builtins.elemAt b.elems i)) lenB
-            |> std.List.all std.trivial.id;
+            |> std.List.all std.Function.id;
           extraCount = lenA - lenB;
           extraOk =
             if extraCount == 0 then
@@ -409,7 +407,7 @@ let
                 bTail = optValue b.tail;
               in
               std.List.generate (i: sub seen (builtins.elemAt a.elems (lenB + i)) bTail) extraCount
-              |> std.List.all std.trivial.id;
+              |> std.List.all std.Function.id;
           tailOk =
             if !isSome a.tail then true else isSome b.tail && sub seen (optValue a.tail) (optValue b.tail);
         in
@@ -550,9 +548,9 @@ let
     else if sub std.List.empty rawB rawA then
       std.Option.Some rawB
     else if a.kind == "named" && !a.opaque then
-      std.Option.Some (unify a.inner rawB)
+      std.Option.Some (meet a.inner rawB)
     else if b.kind == "named" && !b.opaque then
-      std.Option.Some (unify rawA b.inner)
+      std.Option.Some (meet rawA b.inner)
     else if a.kind == "singleton" || b.kind == "singleton" then
       # If either is a concrete scalar/unit and neither subsumed the other, conflict!
       std.Option.Some neverNode
@@ -593,11 +591,11 @@ let
         let
           elemAt =
             lst: i: if i < std.List.length lst.elems then builtins.elemAt lst.elems i else optValue lst.tail;
-          unifiedElems = std.List.generate (i: unify (elemAt a i) (elemAt b i)) maxLen;
+          unifiedElems = std.List.generate (i: meet (elemAt a i) (elemAt b i)) maxLen;
           unifiedTail =
             if isSome a.tail && isSome b.tail then
               let
-                t = unify (optValue a.tail) (optValue b.tail);
+                t = meet (optValue a.tail) (optValue b.tail);
               in
               if isNeverNode t then std.Option.None else std.Option.Some t
             else
@@ -630,7 +628,7 @@ let
               inA = lookupIn a k;
               inB = lookupIn b k;
             in
-            if isSome inA && isSome inB then unify (optValue inA) (optValue inB) else neverNode
+            if isSome inA && isSome inB then meet (optValue inA) (optValue inB) else neverNode
           );
         optKeys =
           (a.optional |> std.Attrs.keys) ++ (b.optional |> std.Attrs.keys)
@@ -646,7 +644,7 @@ let
             in
             if isSome inA && isSome inB then
               let
-                v = unify (optValue inA) (optValue inB);
+                v = meet (optValue inA) (optValue inB);
               in
               (!isNeverNode v)
               |> std.Bool.thenSome {
@@ -660,7 +658,7 @@ let
         unifiedRest =
           if isSome a.rest && isSome b.rest then
             let
-              r = unify (optValue a.rest) (optValue b.rest);
+              r = meet (optValue a.rest) (optValue b.rest);
             in
             if isNeverNode r then std.Option.None else std.Option.Some r
           else
@@ -680,7 +678,7 @@ let
         std.Option.Some neverNode
       else
         let
-          inner = unify a.inner b.inner;
+          inner = meet a.inner b.inner;
         in
         if isNeverNode inner then
           std.Option.Some neverNode
@@ -694,11 +692,11 @@ let
       let
         superCheck =
           if a.kind == "refine" && b.kind == "refine" then
-            unify a.super b.super
+            meet a.super b.super
           else if a.kind == "refine" then
-            unify a.super rawB
+            meet a.super rawB
           else
-            unify rawA b.super;
+            meet rawA b.super;
       in
       if isNeverNode superCheck then std.Option.Some neverNode else std.Option.None
     else
@@ -742,8 +740,8 @@ let
     in
     if n.kind == "or" then n.items |> std.List.flatMap flattenOr else [ x ];
 
-  # Disjunction (join `⊔`): `a | b`
-  disjoin =
+  # Join (`⊔`): `a | b`
+  join =
     rawB: rawA:
     let
       items = (flattenOr rawA ++ flattenOr rawB) |> std.List.filter (x: !isNeverNode x);
@@ -773,8 +771,8 @@ let
           items = deduped;
         };
 
-  # Unification (meet `⊓`): `a & b`
-  unify =
+  # Meet / unification (`⊓`): `a & b`
+  meet =
     rawB: rawA:
     let
       a = nodeOf rawA;
@@ -791,9 +789,9 @@ let
     else if sub std.List.empty rawB rawA then
       rawB
     else if a.kind == "or" then
-      a.items |> std.List.map (x: unify rawB x) |> std.List.fold neverNode (acc: x: acc |> disjoin x)
+      a.items |> std.List.map (x: meet rawB x) |> std.List.fold neverNode (acc: x: acc |> join x)
     else if b.kind == "or" then
-      b.items |> std.List.map (y: unify y rawA) |> std.List.fold neverNode (acc: x: acc |> disjoin x)
+      b.items |> std.List.map (y: meet y rawA) |> std.List.fold neverNode (acc: x: acc |> join x)
     else
       let
         reduced = (flattenAnd rawA ++ flattenAnd rawB) |> std.List.fold std.List.empty insertConjunct;
@@ -834,7 +832,7 @@ let
         acc: item: acc |> std.Result.flatMap (_: validateAt path item value)
       )
     else if b.kind == "data" && a.kind == "data" && a.name == b.name then
-      validateAt (path ++ [ b.name ]) b.inner a.inner |> std.Result.map (std.trivial.const value)
+      validateAt (path ++ [ b.name ]) b.inner a.inner |> std.Result.map (std.Function.const value)
     else if b.kind == "list" && a.kind == "list" then
       let
         lenA = std.List.length a.elems;
@@ -853,7 +851,7 @@ let
           validateAt (path ++ [ "[${toString i}]" ]) expectedElem (builtins.elemAt a.elems i)
         ) lenA
         |> std.List.fold (std.Result.Ok value) (
-          acc: res: acc |> std.Result.flatMap (_: res |> std.Result.map (std.trivial.const value))
+          acc: res: acc |> std.Result.flatMap (_: res |> std.Result.map (std.Function.const value))
         )
     else if b.kind == "struct" && a.kind == "struct" then
       let
@@ -873,7 +871,7 @@ let
                   reason = "missing required field '${k}'";
                 }
               else
-                validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k} |> std.Result.map (std.trivial.const value)
+                validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k} |> std.Result.map (std.Function.const value)
             )
           );
         checkOpt =
@@ -885,7 +883,8 @@ let
             |> std.Result.flatMap (
               _:
               if a.fields |> std.Attrs.containsKey k then
-                validateAt (path ++ [ k ]) b.optional.${k} a.fields.${k} |> std.Result.map (std.trivial.const value)
+                validateAt (path ++ [ k ]) b.optional.${k} a.fields.${k}
+                |> std.Result.map (std.Function.const value)
               else
                 std.Result.Ok value
             )
@@ -910,13 +909,13 @@ let
                 }
               else
                 validateAt (path ++ [ k ]) (optValue b.rest) a.fields.${k}
-                |> std.Result.map (std.trivial.const value)
+                |> std.Result.map (std.Function.const value)
             )
           );
       in
       checkExtra
     else
-      fail "type mismatch";
+      fail "value mismatch";
 
   formatError =
     {
@@ -946,12 +945,13 @@ let
       inherit op value;
     };
 
-  Type' = name: pred: std.Any |> std.Type.refine name pred;
+  mapReturn = f: x: if builtins.isFunction x then arg: mapReturn f (x arg) else f x;
+
+  RefineAny = name: pred: std.Any |> std.Value.Refine name pred;
 in
 {
-  std.Type = {
-    type- = mkLattice { kind = "type"; };
-    __functor = _: Type';
+  std.Value = {
+    __functor = _: RefineAny;
     Basic =
       kinds:
       mkLattice {
@@ -969,14 +969,14 @@ in
       notMatch = mkBound "notMatch";
     };
 
-    refine =
+    Refine =
       name: pred: super:
       mkLattice {
         kind = "refine";
         inherit name pred super;
       };
 
-    named =
+    Named =
       name: inner:
       (
         (inner |> std.Attrs.containsKey "match")
@@ -990,7 +990,7 @@ in
         inherit name inner;
       };
 
-    opaque =
+    Opaque =
       name: inner:
       mkLattice {
         kind = "named";
@@ -1005,14 +1005,23 @@ in
         inherit value;
       };
 
-    Unit = name: { __type__ = name; };
+    Unit = name: { __tag__ = name; };
 
     Data =
-      name: defaultType:
-      std.Type.Generic (C: C defaultType) (value: {
-        __type__ = name;
+      name: defaultValue:
+      std.Function.callable (value: {
+        __tag__ = name;
         __value__ = value;
-      });
+      })
+      // std.Value.from {
+        __tag__ = name;
+        __value__ = defaultValue;
+      };
+
+    Parameterized = default: fn: {
+      value- = default fn;
+      __functor = self: mapReturn (res: self // res) fn;
+    };
 
     Record =
       {
@@ -1027,11 +1036,11 @@ in
         inherit rest;
       };
 
-    Struct = fields: std.Type.Record { inherit fields; };
+    Struct = fields: std.Value.Record { inherit fields; };
 
     OpenStruct =
       fields:
-      std.Type.Record {
+      std.Value.Record {
         inherit fields;
         rest = std.Option.Some std.Any;
       };
@@ -1046,38 +1055,38 @@ in
         inherit elems tail;
       };
 
-    Tuple = elems: std.Type.List { inherit elems; };
+    Tuple = elems: std.Value.List { inherit elems; };
 
     NonEmpty =
       elem:
-      std.Type.List {
+      std.Value.List {
         elems = [ elem ];
         tail = std.Option.Some elem;
       };
 
     open =
-      type:
+      value:
       let
-        n = nodeOf type;
+        n = nodeOf value;
       in
       if n.kind == "struct" then
         mkLattice (n // { rest = if isSome n.rest then n.rest else std.Option.Some std.Any; })
       else if n.kind == "list" then
         mkLattice (n // { tail = if isSome n.tail then n.tail else std.Option.Some std.Any; })
       else
-        type;
+        value;
 
     close =
-      type:
+      value:
       let
-        n = nodeOf type;
+        n = nodeOf value;
       in
       if n.kind == "struct" then
         mkLattice (n // { rest = std.Option.None; })
       else if n.kind == "list" then
         mkLattice (n // { tail = std.Option.None; })
       else
-        type;
+        value;
 
     Variant =
       cases:
@@ -1092,19 +1101,19 @@ in
           let
             unknown =
               handlers |> std.Attrs.keys |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
-            matched = names |> std.List.filter (name: value |> std.Type.subtypes cases.${name});
+            matched = names |> std.List.filter (name: value |> std.Value.lte cases.${name});
             name = builtins.head matched;
           in
           if !std.List.isEmpty unknown then
-            throw "Type.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]"
+            throw "Value.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]"
           else if std.List.isEmpty matched then
-            throw "Type.Variant.match: expected ${describeNode node}, got ${
-              toString (value |> std.Attrs.get "__type__" |> std.Option.unwrapOr "value")
+            throw "Value.Variant.match: expected ${describeNode node}, got ${
+              toString (value |> std.Attrs.get "__tag__" |> std.Option.unwrapOr "value")
             }"
           else if std.List.length matched > 1 then
-            throw "Type.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
+            throw "Value.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
           else if handlers |> std.Attrs.containsKey name then
-            handlers.${name} (value |> std.Type.unwrap' cases.${name})
+            handlers.${name} (value |> std.Value.unwrap' cases.${name})
           else
             fallback value;
       in
@@ -1116,19 +1125,24 @@ in
             missing = names |> std.List.filter (name: !(handlers |> std.Attrs.containsKey name));
           in
           if !std.List.isEmpty missing then
-            throw "Type.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]"
+            throw "Value.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]"
           else
-            dispatch (std.trivial.const (throw "unreachable")) handlers value;
+            dispatch (std.Function.const (throw "unreachable")) handlers value;
 
         matchOr = dispatch;
       };
 
-    Generic = default: fn: std.trivial.callable fn // std.Type.from (default fn);
+    from = value: if isLattice value then value else mkLattice (nodeOf value);
 
-    from = type: if isType type then type else mkLattice (nodeOf type);
+    top = anyNode;
+    bottom = neverNode;
+    lte = super: value: sub std.List.empty value super;
+    gte = value: super: sub std.List.empty value super;
+    eq = other: a: (a |> std.Value.lte other) && (other |> std.Value.lte a);
+    inherit meet join;
+    meetAll = std.List.fold anyNode (acc: x: acc |> meet x);
+    joinAll = std.List.fold neverNode (acc: x: acc |> join x);
 
-    subtypes = super: value: sub std.List.empty value super;
-    supertypes = value: super: sub std.List.empty value super;
     implements =
       iface: obj:
       (
@@ -1137,79 +1151,73 @@ in
         else
           obj
       )
-      |> std.Type.subtypes iface;
-    memberOf = std.Type.subtypes;
-    contains = std.Type.supertypes;
-    equals = other: a: (a |> std.Type.subtypes other) && (other |> std.Type.subtypes a);
-    inherit unify;
-    and = unify;
-    or = disjoin;
+      |> std.Value.lte iface;
     isNever = isNeverNode;
-    disjoint = other: a: (a |> unify other) |> isNeverNode;
-    inherit isConcrete;
+    disjoint = other: a: (a |> meet other) |> isNeverNode;
+    inherit isConcrete isLattice;
 
     validate = super: value: validateAt std.List.empty super value;
     inherit formatError;
 
-    check = type: value: (value |> std.Type.subtypes type) |> std.Bool.thenSome value;
+    check = schema: value: (value |> std.Value.lte schema) |> std.Bool.thenSome value;
     check' =
-      type: value:
+      schema: value:
       value
-      |> std.Type.validate type
+      |> std.Value.validate schema
       |> std.Result.match {
-        Ok = std.trivial.id;
+        Ok = std.Function.id;
         Err = err: throw (formatError err);
       };
 
     unwrap =
-      type: value:
-      (value |> std.Type.subtypes type) |> std.Bool.thenSome (value |> std.Type.unwrap' type);
+      schema: value:
+      (value |> std.Value.lte schema) |> std.Bool.thenSome (value |> std.Value.unwrap' schema);
     unwrap' =
-      type: value:
-      unwrapNode (nodeOf type) value
-      |> std.trivial.throwIf (!(value |> std.Type.subtypes type)) "expected ${std.Type.describe type}";
+      schema: value:
+      unwrapNode (nodeOf schema) value
+      |> std.kernel.throwIf (!(value |> std.Value.lte schema)) "expected ${std.Value.describe schema}";
 
-    describe = type: describeNode (nodeOf type);
+    describe = value: describeNode (nodeOf value);
   };
 
-  std.boundary.implicit.type = std.Attrs.containsKey "__type__";
+  std.boundary.implicit.tag = std.Attrs.containsKey "__tag__";
 
   std.Any =
     std.doc ''
-      Top of the subtyping lattice (`⊤`); contains every value.
+      Top of the value lattice (`⊤`); subsumes every value.
     ''
     <| anyNode;
 
   std.Never =
     std.doc ''
-      Bottom of the subtyping lattice (`⊥`); contains no values.
+      Bottom of the value lattice (`⊥`); subsumes no values.
     ''
     <| neverNode;
 
   std.Null =
     std.doc ''
-      Null type (`null`).
+      Null value schema (`null`).
     ''
-    <| std.Type.Basic "null";
+    <| std.Value.Basic "null";
+
+  std.Unit =
+    std.doc ''
+      Single-inhabitant unit value (used by `Functor.void` and `Alternative.guard` instead of `null`).
+    ''
+    <| std.Value.Unit "std.Unit";
 
   std.Number =
     std.doc ''
-      Numeric union type (`std.Int | std.Float`).
+      Numeric union (`std.Int | std.Float`).
     ''
-    <| std.Type.Basic [
+    <| std.Value.Basic [
       "int"
       "float"
     ];
 
-  std.Function =
-    std.doc ''
-      Nix lambda/function type.
-    ''
-    <| std.Type.Basic "function";
-
   std.Callable =
     std.doc ''
-      Any callable Nix value (a lambda or an attrset with `__functor`, including type constructors like `Option.Some`).
+      Any callable Nix value (a lambda or an attrset with `__functor`, including constructors like `Option.Some`).
     ''
     <| mkLattice { kind = "callable"; };
 }

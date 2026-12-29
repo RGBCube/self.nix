@@ -12,7 +12,7 @@
     {
       merge =
         std.doc ''
-          Binary pipe-last merge monoid (`a |> std.merge b`, `std.merge.empty`, `std.merge.fold` / `std.merge.concat`, `std.merge.when`).
+          Binary pipe-last merge monoid (`a |> std.merge b`, `std.merge.empty`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
         ''
         <| std.object (
           { self, std, ... }:
@@ -27,12 +27,12 @@
                   };
               in
               forked.t |> std.test.eq 42;
-            foldCombinesLayers =
+            concatCombinesLayers =
               let
                 forked =
                   std.lobby
                   |> std.fork {
-                    t = self.fold [
+                    t = self.concat [
                       { a = 1; }
                       { b = 2; }
                     ];
@@ -56,7 +56,7 @@
             implicit =
               std.doc ''
                 Extensible predicates (`value -> Bool`) for attrsets automatically treated as boundary values rather than open Self objects.
-                Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `type` registers `type`).
+                Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `value` registers `tag`).
               ''
               <| { };
           }
@@ -66,13 +66,13 @@
         std.doc ''
           Attaches a Self metadata definition (evaluated into the object/slot mirror's `.meta` Self tree) to any value or Self object.
         ''
-        <| std.resend std.trivial.id;
+        <| std.resend std.Function.id;
 
       doc =
         std.doc ''
           Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.
         ''
-        <| std.resend std.trivial.id;
+        <| std.resend std.Function.id;
 
       order =
         std.doc ''
@@ -93,7 +93,7 @@
               combine,
             }:
             let
-              tree = self.trivial.fix (t: {
+              tree = self.Function.fix (t: {
                 empty = {
                   direct = self.List.empty;
                   sub = self.Attrs.empty;
@@ -159,7 +159,7 @@
                   // (
                     !self.List.isEmpty items
                     |> self.Bool.thenAttrs (
-                      self.trivial.callable ({ }: combine keyPath items)
+                      self.Function.callable ({ }: combine keyPath items)
                       // {
                         _items = items;
                         __functionArgs = { };

@@ -22,26 +22,26 @@
           |> std.test.eq self.Less;
       }
       <| {
-        variant- = std.Type.Variant { inherit (self) Less Equal Greater; };
+        variant- = std.Value.Variant { inherit (self) Less Equal Greater; };
         monoid- = std.Monoid.Trait;
 
-        Less = std.Type.Unit "std.Ordering.Less";
-        Equal = std.Type.Unit "std.Ordering.Equal";
-        Greater = std.Type.Unit "std.Ordering.Greater";
+        Less = std.Value.Unit "std.Ordering.Less";
+        Equal = std.Value.Unit "std.Ordering.Equal";
+        Greater = std.Value.Unit "std.Ordering.Greater";
 
         empty = self.Equal;
         append = b: a: if a == self.Equal then b else a;
 
         invert = self.match {
-          Less = std.trivial.const self.Greater;
-          Equal = std.trivial.const self.Equal;
-          Greater = std.trivial.const self.Less;
+          Less = std.Function.const self.Greater;
+          Equal = std.Function.const self.Equal;
+          Greater = std.Function.const self.Less;
         };
 
         toInt = self.match {
-          Less = std.trivial.const (-1);
-          Equal = std.trivial.const 0;
-          Greater = std.trivial.const 1;
+          Less = std.Function.const (-1);
+          Equal = std.Function.const 0;
+          Greater = std.Function.const 1;
         };
 
         fromCmp =
@@ -62,10 +62,10 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- =
+        value- =
           std.Eq
-          |> std.Type.unify (
-            std.Type.OpenStruct {
+          |> std.Value.meet (
+            std.Value.OpenStruct {
               compare = std.Callable;
             }
           );

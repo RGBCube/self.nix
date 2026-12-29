@@ -86,11 +86,9 @@
       <| {
         monoid- = std.Monoid.Trait;
 
-        append = self.merge;
+        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const null));
 
-        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.trivial.const null));
-
-        mergeAll =
+        concat =
           xs:
           let
             binaryMerge =
@@ -143,7 +141,7 @@
           |> self.getPath path
           |> std.Option.expect' "Attrs.getPath': missing path '${path |> std.String.join "."}'";
 
-        containsPath = path: attrs: attrs |> self.getPath path |> std.Type.memberOf std.Option.Some;
+        containsPath = path: attrs: attrs |> self.getPath path |> std.Value.lte std.Option.Some;
 
         setPath =
           std.doc "Sets `value` at nested `path` inside `attrs`, creating intermediate attrsets as needed."
@@ -158,7 +156,7 @@
                   else
                     let
                       k = builtins.elemAt path i;
-                      base = if cur |> std.Type.memberOf self then cur else self.empty;
+                      base = if cur |> std.Value.lte self then cur else self.empty;
                       child = base |> self.get k |> std.Option.unwrapOr self.empty;
                     in
                     base // { ${k} = go (i + 1) child; };

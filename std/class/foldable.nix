@@ -7,7 +7,7 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- = std.Type.OpenStruct {
+        value- = std.Value.OpenStruct {
           fold = std.Callable;
           foldMap = std.Callable;
         };
@@ -21,7 +21,7 @@
                 M: f: ta:
                 ta |> self.fold M.empty (acc: x: acc |> M.append (f x))
               );
-              foldMonoid = std.order.early (M: ta: ta |> self.foldMap M std.trivial.id);
+              foldMonoid = std.order.early (M: ta: ta |> self.foldMap M std.Function.id);
               toList = std.order.early (ta: ta |> self.fold std.List.empty (acc: x: acc ++ [ x ]));
               length = std.order.early (ta: ta |> self.fold 0 (n: _: n + 1));
               isEmpty = std.order.early (ta: ta |> self.fold true (_: _: false));
@@ -32,7 +32,7 @@
                 pred: ta:
                 ta
                 |> self.fold std.Option.None (
-                  acc: x: if acc |> std.Type.memberOf std.Option.Some then acc else pred x |> std.Bool.thenSome x
+                  acc: x: if acc |> std.Value.lte std.Option.Some then acc else pred x |> std.Bool.thenSome x
                 )
               );
             }

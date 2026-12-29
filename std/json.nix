@@ -11,9 +11,9 @@
           value:
           if std.kernel.isEvaluated value then
             std.kernel.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
-          else if value |> std.Type.memberOf std.Attrs then
+          else if value |> std.Value.lte std.Attrs then
             value |> std.Attrs.map (_: stripMirrors)
-          else if value |> std.Type.memberOf std.List then
+          else if value |> std.Value.lte std.List then
             value |> std.List.map stripMirrors
           else
             value;
@@ -42,8 +42,8 @@
       }
       <| {
         codec- = std.Codec.Trait;
-        type- = std.Type.named "std.Json" (
-          std.Type.Variant {
+        value- = std.Value.Named "std.Json" (
+          std.Value.Variant {
             Null = null;
             Bool = std.Bool;
             Int = std.Int;
@@ -59,7 +59,7 @@
             (
               value:
               value
-              |> std.Type.check' self
+              |> std.Value.check' self
               |> stripMirrors
               |> builtins.toJSON
             );

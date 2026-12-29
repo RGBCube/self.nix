@@ -57,13 +57,13 @@
             (self.Some 2)
           ];
         };
-        collectAllSome =
+        sequenceAllSome =
           (
             [
               (self.Some 1)
               (self.Some 2)
             ]
-            |> self.collect
+            |> std.List.sequence self
           )
           |> std.test.eq (
             self.Some [
@@ -71,15 +71,17 @@
               2
             ]
           );
-        collectWithNone =
+        sequenceWithNone =
           (
             [
               (self.Some 1)
               self.None
             ]
-            |> self.collect
+            |> std.List.sequence self
           )
           |> std.test.eq self.None;
+        voidUsesUnit = (self.Some 1 |> self.void) |> std.test.eq (self.Some std.Unit);
+        guardUsesUnit = (self.guard true) |> std.test.eq (self.Some std.Unit);
         xorBothSome = (self.Some 1 |> self.xor (self.Some 2)) |> std.test.eq self.None;
         xorOneSome = (self.Some 1 |> self.xor self.None) |> std.test.eq (self.Some 1);
         okOr = (self.None |> self.okOr "err") |> std.test.eq (std.Result.Err "err");
@@ -98,49 +100,46 @@
 
         pure = self.Some;
         empty = self.None;
-        alt = self.or;
 
         fold =
           init: f:
           self.match {
             Some = x: f init x;
-            None = std.trivial.const init;
+            None = std.Function.const init;
           };
 
         traverse =
           A: f:
           self.match {
             Some = x: f x |> A.map self.Some;
-            None = std.trivial.const (A.pure self.None);
+            None = std.Function.const (A.pure self.None);
           };
-
-        collect = std.List.sequence self;
 
         and =
           other:
           self.match {
-            Some = std.trivial.const other;
-            None = std.trivial.const self.None;
+            Some = std.Function.const other;
+            None = std.Function.const self.None;
           };
 
         xor =
           other: opt:
           opt
           |> self.match {
-            Some = std.trivial.const (if other |> std.Type.memberOf self.Some then self.None else opt);
-            None = std.trivial.const other;
+            Some = std.Function.const (if other |> std.Value.lte self.Some then self.None else opt);
+            None = std.Function.const other;
           };
 
         toNullable = self.match {
-          Some = std.trivial.id;
-          None = std.trivial.const null;
+          Some = std.Function.id;
+          None = std.Function.const null;
         };
 
         okOr =
           err:
           self.match {
             Some = std.Result.Ok;
-            None = std.trivial.const (std.Result.Err err);
+            None = std.Function.const (std.Result.Err err);
           };
 
         First =
@@ -150,7 +149,7 @@
             {
               monoid- = std.Monoid.Trait;
               empty = self.None;
-              append = self.or;
+              append = self.alt;
             }
           );
 
@@ -165,8 +164,8 @@
                 b: a:
                 b
                 |> self.match {
-                  Some = std.trivial.const b;
-                  None = std.trivial.const a;
+                  Some = std.Function.const b;
+                  None = std.Function.const a;
                 };
             }
           );

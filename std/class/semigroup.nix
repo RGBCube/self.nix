@@ -2,21 +2,21 @@
 {
   std.Semigroup =
     std.doc ''
-      Associative binary operation class (`a |> append b`), deriving `appendAll1` and `times1`.
+      Associative binary operation class (`a |> append b`), deriving `concat1` and `times1`.
     ''
     <| std.object (
       { self, std, ... }:
       {
-        type- = std.Type.OpenStruct {
+        value- = std.Value.OpenStruct {
           append = std.Callable;
         };
 
         Trait =
-          std.doc "Self trait deriving `appendAll1` and `times1` from `self.append`."
+          std.doc "Self trait deriving `concat1` and `times1` from `self.append`."
           <| std.object (
             { self, std, ... }:
             {
-              appendAll1 = std.order.early (
+              concat1 = std.order.early (
                 xs:
                 if std.List.isEmpty xs then
                   std.Option.None

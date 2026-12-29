@@ -2,10 +2,10 @@
 {
   std.kernel =
     std.doc ''
-      Self evaluator internals (`tag`, `slot`, `def`, `runtime`, and value predicates).
+      Self evaluator internals (`tag`, `slot`, `def`, `runtime`, `throwIf`, and value predicates).
     ''
     <| std.object (
-      { std, ... }:
+      { self, std, ... }:
       let
         sandbox =
           std.lobby
@@ -24,7 +24,7 @@
                 );
                 test.child = std.object (
                   { test, std, ... }:
-                  std.merge.fold [
+                  std.merge.concat [
                     { base- = std.order.early test.base; }
                     { x = std.resend (prev: prev + 10); }
                     (std.when true { x = std.order.late 42; })
@@ -32,49 +32,49 @@
                     { maybePort = std.Option.None; }
                   ]
                 );
-                test.betweenChain = std.merge.fold [
+                test.betweenChain = std.merge.concat [
                   ("start" |> std.order.label "base")
                   (std.resend (prev: "${prev}->a") |> std.order.after "base" |> std.order.label "a")
                   (std.resend (prev: "${prev}->b") |> std.order.after "a" |> std.order.label "b")
                   (std.resend (prev: "${prev}->mid") |> std.order.between "a" "b" |> std.order.label "mid")
                   (std.resend (prev: "${prev}->mid2") |> std.order.between "a" "mid" |> std.order.label "mid2")
                 ];
-                test.cycle = std.merge.fold [
+                test.cycle = std.merge.concat [
                   ("a" |> std.order.label "a" |> std.order.after "b")
                   ("b" |> std.order.label "b" |> std.order.after "a")
                 ];
-                test.badType = std.object (
+                test.badValue = std.object (
                   { test, ... }:
                   {
                     base- = test.base;
                     y = "not-an-int";
                   }
                 );
-                test.cueRange = std.merge.fold [
+                test.cueRange = std.merge.concat [
                   std.Int
-                  (std.Type.Bound.gte 1)
-                  (std.Type.Bound.lte 65535)
+                  (std.Value.Bound.gte 1)
+                  (std.Value.Bound.lte 65535)
                   8080
                 ];
-                test.cueRangeBad = std.merge.fold [
+                test.cueRangeBad = std.merge.concat [
                   std.Int
-                  (std.Type.Bound.gte 1)
-                  (std.Type.Bound.lte 65535)
+                  (std.Value.Bound.gte 1)
+                  (std.Value.Bound.lte 65535)
                   70000
                 ];
                 test.cueStructOk =
-                  std.Type.OpenStruct { port = std.Int; }
+                  std.Value.OpenStruct { port = std.Int; }
                   |> std.merge {
                     port = 443;
                     host = "example.com";
                   };
                 test.cueStructBad =
-                  std.Type.OpenStruct { port = std.Int; }
+                  std.Value.OpenStruct { port = std.Int; }
                   |> std.merge {
                     port = "bad";
                     host = "example.com";
                   };
-                test.cueTwoBounds = (std.Type.Bound.gte 0) |> std.merge (std.Type.Bound.lte 100);
+                test.cueTwoBounds = (std.Value.Bound.gte 0) |> std.merge (std.Value.Bound.lte 100);
                 test.cueIncompatible = std.Int |> std.merge std.String;
                 test.metaDoc =
                   std.doc "Custom doc"
@@ -88,21 +88,22 @@
           );
       in
       std.test.suite {
+        throwIfFalse = (42 |> self.throwIf false "boom") |> std.test.eq 42;
+        throwIfTrue = std.test.throws (42 |> self.throwIf true "boom");
         resendAndLate = sandbox.test.child.x |> std.test.eq 42;
         constraintAccepts = sandbox.test.child.y |> std.test.eq 7;
         atomicTaggedReplacement = sandbox.test.child.maybePort |> std.test.eq std.Option.None;
         betweenChain = sandbox.test.betweenChain |> std.test.eq "start->a->mid2->mid->b";
         cycleThrows = std.test.throws sandbox.test.cycle;
-        badTypeThrows = std.test.throws sandbox.test.badType.y;
+        badValueThrows = std.test.throws sandbox.test.badValue.y;
         cueRangeOk = sandbox.test.cueRange |> std.test.eq 8080;
         cueRangeBadThrows = std.test.throws sandbox.test.cueRangeBad;
         cueStructOk =
           (sandbox.test.cueStructOk.port == 443 && sandbox.test.cueStructOk.host == "example.com")
           |> std.test.ok;
         cueStructBadThrows = std.test.throws sandbox.test.cueStructBad;
-        cueTwoBoundsUnifies =
-          (50 |> std.Type.subtypes sandbox.test.cueTwoBounds)
-          && !(150 |> std.Type.subtypes sandbox.test.cueTwoBounds)
+        cueTwoBoundsMeets =
+          (50 |> std.Value.lte sandbox.test.cueTwoBounds) && !(150 |> std.Value.lte sandbox.test.cueTwoBounds)
           |> std.test.ok;
         cueIncompatibleThrows = std.test.throws sandbox.test.cueIncompatible;
         metaTree =

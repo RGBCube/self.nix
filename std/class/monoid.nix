@@ -7,10 +7,10 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- =
+        value- =
           std.Semigroup
-          |> std.Type.unify (
-            std.Type.OpenStruct {
+          |> std.Value.meet (
+            std.Value.OpenStruct {
               empty = std.Any;
             }
           );

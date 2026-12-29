@@ -11,9 +11,9 @@
     <| std.object (
       { self, std, ... }:
       let
-        Pass = std.Type.Unit "std.test.Result.Pass";
-        Fail = std.Type.Data "std.test.Result.Fail" std.String;
-        Result = std.Type.Variant { inherit Pass Fail; };
+        Pass = std.Value.Unit "std.test.Outcome.Pass";
+        Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
+        Outcome = std.Value.Variant { inherit Pass Fail; };
 
         getTests = std.Attrs.getPath [
           "org"
@@ -23,22 +23,22 @@
 
         collectSuite =
           prefix: node:
-          if node |> std.Type.memberOf Result then
+          if node |> std.Value.lte Outcome then
             [
               {
                 name = prefix;
-                result = node;
+                outcome = node;
               }
             ]
           else if std.kernel.isEvaluated node then
             (std.reflect node).slots.all |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
-          else if builtins.isAttrs node && !(node |> std.Attrs.containsKey "__type__") then
+          else if builtins.isAttrs node && !(node |> std.Attrs.containsKey "__tag__") then
             node |> std.Attrs.keys |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
           else
             [
               {
                 name = prefix;
-                result = Fail "expected std.test.Result or test group, got ${std.Type.describe (std.Type.Singleton node)}";
+                outcome = Fail "expected std.test.Outcome or test group, got ${std.Value.describe (std.Value.Singleton node)}";
               }
             ];
 
@@ -61,10 +61,10 @@
           ownTests ++ slotTests ++ childTests;
 
         firstFailure =
-          results: results |> std.List.find (r: r |> std.Type.memberOf Fail) |> std.Option.unwrapOr Pass;
+          outcomes: outcomes |> std.List.find (r: r |> std.Value.lte Fail) |> std.Option.unwrapOr Pass;
       in
       {
-        inherit Pass Fail Result;
+        inherit Pass Fail Outcome;
 
         suite = std.doc "Attaches a test suite to any object or slot mirror under `org.self.tests`." (
           tests: std.meta { org.self.tests = tests; }
@@ -74,7 +74,7 @@
           cond: if cond then Pass else Fail "assertion failed"
         );
 
-        check = std.doc "Asserts that a boolean is `true` with a custom failure message." (
+        okWith = std.doc "Asserts that a boolean is `true` with a custom failure message." (
           msg: cond: if cond then Pass else Fail msg
         );
 
@@ -83,7 +83,7 @@
           if actual == expected then
             Pass
           else
-            Fail "expected ${std.Type.describe (std.Type.Singleton expected)}, got ${std.Type.describe (std.Type.Singleton actual)}"
+            Fail "expected ${std.Value.describe (std.Value.Singleton expected)}, got ${std.Value.describe (std.Value.Singleton actual)}"
         );
 
         ne = std.doc "Asserts `actual != unexpected` (`actual |> test.ne unexpected`)." (
@@ -91,19 +91,27 @@
           if actual != unexpected then
             Pass
           else
-            Fail "expected value different from ${std.Type.describe (std.Type.Singleton unexpected)}"
+            Fail "expected value different from ${std.Value.describe (std.Value.Singleton unexpected)}"
         );
 
         throws = std.doc "Asserts that forcing `expr` throws an evaluation error." (
           expr: if !(builtins.tryEval expr).success then Pass else Fail "expected expression to throw"
         );
 
-        subtypes = std.doc "Asserts `a ⊑ b` (`a |> test.subtypes b`)." (
+        fits = std.doc "Asserts `a ⊑ b` in the value lattice (`a |> test.fits b`)." (
           super: sub:
-          if sub |> std.Type.subtypes super then
+          if sub |> std.Value.lte super then
             Pass
           else
-            Fail "expected ${std.Type.describe sub} ⊑ ${std.Type.describe super}"
+            Fail "expected ${std.Value.describe sub} ⊑ ${std.Value.describe super}"
+        );
+
+        notFits = std.doc "Asserts `a ⋢ b` in the value lattice (`a |> test.notFits b`)." (
+          super: sub:
+          if !(sub |> std.Value.lte super) then
+            Pass
+          else
+            Fail "expected ${std.Value.describe sub} ⋢ ${std.Value.describe super}"
         );
 
         implements =
@@ -111,33 +119,26 @@
             "Asserts that object/module `obj` implements structural interface `iface` (`obj |> test.implements iface`)."
             (
               iface: obj:
-              if obj |> std.Type.implements iface then
+              if obj |> std.Value.implements iface then
                 Pass
               else
-                Fail "expected ${std.Type.describe obj} to implement ${std.Type.describe iface}"
+                Fail "expected ${std.Value.describe obj} to implement ${std.Value.describe iface}"
             );
 
-        notSubtypes = std.doc "Asserts `a ⋢ b` (`a |> test.notSubtypes b`)." (
-          super: sub:
-          if !(sub |> std.Type.subtypes super) then
-            Pass
-          else
-            Fail "expected ${std.Type.describe sub} ⋢ ${std.Type.describe super}"
-        );
-
-        equiv = std.doc "Asserts `a ≡ b` in the type lattice (`a |> test.equiv b`)." (
+        equiv = std.doc "Asserts `a ≡ b` in the value lattice (`a |> test.equiv b`)." (
           other: a:
-          if a |> std.Type.equals other then
+          if a |> std.Value.eq other then
             Pass
           else
-            Fail "expected ${std.Type.describe a} ≡ ${std.Type.describe other}"
+            Fail "expected ${std.Value.describe a} ≡ ${std.Value.describe other}"
         );
 
         forAll = std.doc "Checks predicate `pred` across every element of `xs`." (
           label: pred: xs:
           xs
           |> std.List.map (
-            x: if pred x then Pass else Fail "${label}: failed for ${std.Type.describe (std.Type.Singleton x)}"
+            x:
+            if pred x then Pass else Fail "${label}: failed for ${std.Value.describe (std.Value.Singleton x)}"
           )
           |> firstFailure
         );
@@ -188,14 +189,14 @@
               node:
               let
                 entries = collectObject node;
-                split = entries |> std.List.partition ({ result, ... }: result |> std.Type.memberOf Pass);
+                split = entries |> std.List.partition ({ outcome, ... }: outcome |> std.Value.lte Pass);
                 failures =
                   split.rest
                   |> std.List.map (
-                    { name, result }:
+                    { name, outcome }:
                     {
                       inherit name;
-                      message = result |> std.Type.unwrap' Fail;
+                      message = outcome |> std.Value.unwrap' Fail;
                     }
                   );
               in

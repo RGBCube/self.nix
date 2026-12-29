@@ -7,8 +7,8 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        subtyping = (self std.String) |> std.test.subtypes self;
-        notSubtyping = (self std.Int) |> std.test.notSubtypes (self std.String);
+        subtyping = (self std.String) |> std.test.fits self;
+        notSubtyping = (self std.Int) |> std.test.notFits (self std.String);
         popSinksLinear =
           let
             g = self.from {
@@ -20,7 +20,7 @@
               hasEdge = u: v: (u == "a" && v == "b") || (u == "b" && v == "c");
             };
           in
-          (g |> self.popSinks (std.trivial.const true))
+          (g |> self.popSinks (std.Function.const true))
           |> std.test.eq (
             std.Result.Ok [
               "c"
@@ -38,8 +38,8 @@
               hasEdge = u: v: u != v;
             };
           in
-          (g |> self.popSinks (std.trivial.const true))
-          |> std.test.subtypes (std.Result.Err (self std.String).Error.Cycle);
+          (g |> self.popSinks (std.Function.const true))
+          |> std.test.fits (std.Result.Err (self std.String).Error.Cycle);
         detectsAmbiguity =
           let
             g = self.from {
@@ -50,8 +50,8 @@
               hasEdge = _: _: false;
             };
           in
-          (g |> self.popSinks (std.trivial.const true))
-          |> std.test.subtypes (std.Result.Err (self std.String).Error.Ambiguous);
+          (g |> self.popSinks (std.Function.const true))
+          |> std.test.fits (std.Result.Err (self std.String).Error.Ambiguous);
       }
       <| { }
     );

@@ -2,15 +2,15 @@
 {
   std.Toml =
     std.doc ''
-      TOML document type (top-level table of `Toml.Value`s, no `null`) and `decode'` / `decode`.
+      TOML document value (top-level table of `Toml.Value`s, no `null`) and `decode'`.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        subtypesJson = self |> std.test.subtypes std.Json;
-        jsonNotSubtypesToml = std.Json |> std.test.notSubtypes self;
-        valueSubtypesJson = self.Value |> std.test.subtypes std.Json;
-        rejectsNull = { a = null; } |> std.test.notSubtypes self;
+        fitsJson = self |> std.test.fits std.Json;
+        jsonNotFitsToml = std.Json |> std.test.notFits self;
+        valueFitsJson = self.Value |> std.test.fits std.Json;
+        rejectsNull = { a = null; } |> std.test.notFits self;
         decode =
           ("[pkg]\nname = \"self\"\n" |> self.decode')
           |> std.test.eq {
@@ -18,14 +18,14 @@
           };
       }
       <| {
-        type- = std.Type.named "std.Toml" (std.Attrs self.Value);
+        value- = std.Value.Named "std.Toml" (std.Attrs self.Value);
 
         Value =
           std.doc ''
-            TOML value type (`Bool | Int | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
+            TOML value (`Bool | Int | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
           ''
-          <| std.Type.named "std.Toml.Value" (
-            std.Type.Variant {
+          <| std.Value.Named "std.Toml.Value" (
+            std.Value.Variant {
               Bool = std.Bool;
               Int = std.Int;
               Float = std.Float;

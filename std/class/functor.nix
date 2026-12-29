@@ -7,7 +7,7 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- = std.Type.OpenStruct {
+        value- = std.Value.OpenStruct {
           map = std.Callable;
         };
 
@@ -16,8 +16,8 @@
           <| std.object (
             { self, std, ... }:
             {
-              as = std.order.early (value: fa: fa |> self.map (std.trivial.const value));
-              void = std.order.early (fa: fa |> self.as null);
+              as = std.order.early (value: fa: fa |> self.map (std.Function.const value));
+              void = std.order.early (fa: fa |> self.as std.Unit);
               flap = std.order.early (x: fa: fa |> self.map (f: f x));
             }
           );
@@ -31,11 +31,11 @@
           }:
           {
             conforms = F |> std.test.implements self;
-            identity = values |> std.test.forAll "Functor.identity" (v: (v |> F.map std.trivial.id) == v);
+            identity = values |> std.test.forAll "Functor.identity" (v: (v |> F.map std.Function.id) == v);
             composition =
               values
               |> std.test.forAll "Functor.composition" (
-                v: (v |> F.map (std.trivial.compose f g)) == (v |> F.map g |> F.map f)
+                v: (v |> F.map (std.Function.compose f g)) == (v |> F.map g |> F.map f)
               );
           }
         );

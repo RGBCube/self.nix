@@ -7,11 +7,11 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- =
+        value- =
           std.Functor
-          |> std.Type.unify std.Foldable
-          |> std.Type.unify (
-            std.Type.OpenStruct {
+          |> std.Value.meet std.Foldable
+          |> std.Value.meet (
+            std.Value.OpenStruct {
               traverse = std.Callable;
             }
           );
@@ -24,7 +24,7 @@
               functor- = std.Functor.Trait;
               foldable- = std.Foldable.Trait;
 
-              sequence = std.order.early (A: self.traverse A std.trivial.id);
+              sequence = std.order.early (A: self.traverse A std.Function.id);
               forEach = std.order.early (
                 A: ta: f:
                 ta |> self.traverse A f
@@ -39,7 +39,7 @@
           }:
           let
             Identity = {
-              pure = std.trivial.id;
+              pure = std.Function.id;
               map = f: x: f x;
               ap = x: f: f x;
             };

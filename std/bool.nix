@@ -2,7 +2,7 @@
 {
   std.Bool =
     std.doc ''
-      Boolean type (`Lattice`, `Ord`, `All`/`Any` Monoids) and pipe-last helpers (`not`, `and`, `or`, `implies`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
+      Boolean value (`Lattice`, `Ord`, `All`/`Any` Monoids) and pipe-last helpers (`not`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
     ''
     <| std.object (
       { self, std, ... }:
@@ -37,15 +37,11 @@
         lattice- = std.Lattice.Trait;
         ord-- = std.Ord.Trait;
 
-        and = b: a: a && b;
-        or = b: a: a || b;
-        implies = b: a: !a || b;
-
         top = true;
         bottom = false;
-        meet = self.and;
-        join = self.or;
-        lte = self.implies;
+        meet = b: a: a && b;
+        join = b: a: a || b;
+        lte = b: a: !a || b;
 
         compare =
           other: x:

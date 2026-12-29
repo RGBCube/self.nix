@@ -42,13 +42,13 @@
             ];
           };
         };
-        collectOk =
+        sequenceOk =
           (
             [
               (self.Ok 1)
               (self.Ok 2)
             ]
-            |> self.collect
+            |> std.List.sequence self
           )
           |> std.test.eq (
             self.Ok [
@@ -56,13 +56,13 @@
               2
             ]
           );
-        collectErr =
+        sequenceErr =
           (
             [
               (self.Ok 1)
               (self.Err "bad")
             ]
-            |> self.collect
+            |> std.List.sequence self
           )
           |> std.test.eq (self.Err "bad");
         unwrapOkOrErr =
@@ -81,7 +81,7 @@
           init: f:
           self.match {
             Ok = x: f init x;
-            Err = std.trivial.const init;
+            Err = std.Function.const init;
           };
 
         traverse =
@@ -91,50 +91,48 @@
             Err = e: A.pure (self.Err e);
           };
 
-        collect = std.List.sequence self;
-
         anyErr =
           pred:
           self.match {
-            Ok = std.trivial.const false;
+            Ok = std.Function.const false;
             Err = pred;
           };
 
         allErr =
           pred:
           self.match {
-            Ok = std.trivial.const true;
+            Ok = std.Function.const true;
             Err = pred;
           };
 
         toOptionErr = self.match {
-          Ok = std.trivial.const std.Option.None;
+          Ok = std.Function.const std.Option.None;
           Err = std.Option.Some;
         };
 
         expectErr' =
           msg:
           self.match {
-            Ok = std.trivial.const (throw msg);
-            Err = std.trivial.id;
+            Ok = std.Function.const (throw msg);
+            Err = std.Function.id;
           };
 
         unwrapErrOr =
           default:
           self.match {
-            Ok = std.trivial.const default;
-            Err = std.trivial.id;
+            Ok = std.Function.const default;
+            Err = std.Function.id;
           };
 
         unwrapOkOrErr = self.match {
-          Ok = std.trivial.id;
-          Err = std.trivial.id;
+          Ok = std.Function.id;
+          Err = std.Function.id;
         };
 
         mapErrOr =
           default: f:
           self.match {
-            Ok = std.trivial.const default;
+            Ok = std.Function.const default;
             Err = f;
           };
 
@@ -145,12 +143,12 @@
             Err = f;
           };
 
-        flattenErr = self.flatMapErr (std.Type.check' self);
+        flattenErr = self.flatMapErr (std.Value.check' self);
 
         and =
           other:
           self.match {
-            Ok = std.trivial.const other;
+            Ok = std.Function.const other;
             inherit (self) Err;
           };
 
@@ -158,8 +156,8 @@
           other: res:
           res
           |> self.match {
-            Ok = std.trivial.const res;
-            Err = std.trivial.const other;
+            Ok = std.Function.const res;
+            Err = std.Function.const other;
           };
 
         swap = self.match {
@@ -168,8 +166,8 @@
         };
 
         toListErr = self.match {
-          Ok = std.trivial.const std.List.empty;
-          Err = std.List.once;
+          Ok = std.Function.const std.List.empty;
+          Err = std.List.pure;
         };
       }
     );

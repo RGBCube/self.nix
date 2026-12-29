@@ -5,21 +5,21 @@ in
 {
   std.object =
     std.doc "Marks a lambda (`{ std, self, ... }: ...`) as a Self object definition."
-    <| std.kernel.tag.instance std.kernel.tag.types.object;
+    <| std.kernel.tag.wrap std.kernel.tag.types.object;
 
   std.resend =
     std.doc "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."
-    <| std.kernel.tag.instance std.kernel.tag.types.resend;
+    <| std.kernel.tag.wrap std.kernel.tag.types.resend;
 
   std.merge = {
     __functor = self: self.append;
     empty = std.boundary (std.kernel.tag.mark { });
-    append = snd: fst: std.kernel.tag.instance std.kernel.tag.types.merge { inherit fst snd; };
-    fold = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
+    append = snd: fst: std.kernel.tag.wrap std.kernel.tag.types.merge { inherit fst snd; };
+    concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
   };
 
   std.boundary = {
-    __functor = _: std.kernel.tag.instance std.kernel.tag.types.boundary;
+    __functor = _: std.kernel.tag.wrap std.kernel.tag.types.boundary;
     implicit = { };
   };
 
@@ -30,7 +30,7 @@ in
       combined = prev |> std.Option.mapOr metaDef (p: p |> std.merge.append metaDef);
     in
     (if std.kernel.tag.isTagged value then value else std.merge.empty |> std.merge.append value)
-    // (combined |> std.kernel.tag.instance std.kernel.tag.types.meta);
+    // (combined |> std.kernel.tag.wrap std.kernel.tag.types.meta);
 
   std.doc =
     text:
@@ -48,7 +48,7 @@ in
           |> std.Option.unwrapOr std.kernel.def.emptyOrder;
       in
       (if std.kernel.tag.isTagged value then value else std.merge.empty |> std.merge.append value)
-      // (std.kernel.def.mergeOrder prev spec |> std.kernel.tag.instance std.kernel.tag.types.order);
+      // (std.kernel.def.mergeOrder prev spec |> std.kernel.tag.wrap std.kernel.tag.types.order);
 
     normal = "normal";
     label = name: std.order { labels = [ name ]; };
@@ -73,8 +73,7 @@ in
       "Returns the Self mirror (`{ baseStd; defs; parent; path; root; meta; slots; }`) of an object."
       (
         value:
-        value.__mirror__
-        |> std.trivial.throwIf (!std.kernel.isEvaluated value) "reflect: expected an object"
+        value.__mirror__ |> std.kernel.throwIf (!std.kernel.isEvaluated value) "reflect: expected an object"
       );
 
   std.pathOf = std.doc "Renders an object's dotted lobby path (e.g. `.example.Color`)." (

@@ -7,10 +7,10 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- =
+        value- =
           std.Applicative
-          |> std.Type.unify (
-            std.Type.OpenStruct {
+          |> std.Value.meet (
+            std.Value.OpenStruct {
               empty = std.Any;
               alt = std.Callable;
             }
@@ -23,7 +23,7 @@
             {
               applicative- = std.Applicative.Trait;
 
-              guard = std.order.early (cond: if cond then self.pure null else self.empty);
+              guard = std.order.early (cond: if cond then self.pure std.Unit else self.empty);
               choice = std.order.early (xs: xs |> std.List.fold self.empty (acc: x: acc |> self.alt x));
             }
           );

@@ -75,7 +75,7 @@
           )
           |> std.test.eq "foo";
         trimBy = ("0004200" |> self.trimBy (std.cmp.eq "0")) |> std.test.eq "42";
-        repeat = ("ab" |> self.repeat 3) |> std.test.eq "ababab";
+        times = ("ab" |> self.times 3) |> std.test.eq "ababab";
       }
       <| {
         monoid- = std.Monoid.Trait;
@@ -118,7 +118,7 @@
             self.chars s
           else
             builtins.split (escapeRegex sep) s
-            |> std.List.filter (std.Type.memberOf self)
+            |> std.List.filter (std.Value.lte self)
             |> std.List.map (self.addContextFrom s);
 
         lines =
@@ -133,18 +133,18 @@
                   trimmed =
                     s
                     |> self.stripEnd "\r\n"
-                    |> std.Option.or (s |> self.stripEnd "\n")
+                    |> std.Option.alt (s |> self.stripEnd "\n")
                     |> std.Option.unwrapOr s;
                 in
                 builtins.split "\r?\n" trimmed
-                |> std.List.filter (std.Type.memberOf self)
+                |> std.List.filter (std.Value.lte self)
                 |> std.List.map (self.addContextFrom s)
             );
 
         words =
           s:
           builtins.split "[ \t\n\r]+" s
-          |> std.List.filter (x: (x |> std.Type.memberOf self) && !self.isEmpty x)
+          |> std.List.filter (x: (x |> std.Value.lte self) && !self.isEmpty x)
           |> std.List.map (self.addContextFrom s);
 
         inherit trimMatch;
@@ -190,7 +190,7 @@
           let
             nonEmpty =
               pats
-              |> std.Type.check' (std.List self)
+              |> std.Value.check' (std.List self)
               |> std.List.filter (p: !self.isEmpty p)
               |> std.List.map (p: {
                 inherit p;
@@ -203,7 +203,7 @@
               |> std.List.find ({ p, len }: start + len <= lenS && builtins.substring start len s == p)
               |> std.Option.match {
                 Some = { len, ... }: go (start + len);
-                None = std.trivial.const (builtins.substring start (-1) s);
+                None = std.Function.const (builtins.substring start (-1) s);
               };
           in
           if std.List.isEmpty nonEmpty then s else go 0
@@ -214,7 +214,7 @@
           let
             nonEmpty =
               pats
-              |> std.Type.check' (std.List self)
+              |> std.Value.check' (std.List self)
               |> std.List.filter (p: !self.isEmpty p)
               |> std.List.map (p: {
                 inherit p;
@@ -226,7 +226,7 @@
               |> std.List.find ({ p, len }: end >= len && builtins.substring (end - len) len s == p)
               |> std.Option.match {
                 Some = { len, ... }: go (end - len);
-                None = std.trivial.const (builtins.substring 0 end s);
+                None = std.Function.const (builtins.substring 0 end s);
               };
           in
           if std.List.isEmpty nonEmpty then s else go (self.length s)
@@ -266,8 +266,6 @@
         trimBy = std.doc "Repeatedly strips 1-char strings matching `pred` from both ends of `s`." (
           pred: s: s |> self.trimStartBy pred |> self.trimEndBy pred
         );
-
-        repeat = n: s: std.List.repeat n s |> self.concat;
 
         addContextFrom =
           std.doc "Copies Nix string context from `src` onto `s` (`s |> String.addContextFrom src`)."

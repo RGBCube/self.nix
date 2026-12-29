@@ -1,40 +1,42 @@
 { std, ... }:
 let
-  raw = std.Type.Data "std.Dag" std.Any;
-  rawNodes = std.Type.unwrap' raw;
-  Node = std.Type.Generic (Node: Node std.Any) (
+  raw = std.Value.Data "std.Dag" std.Any;
+  rawNodes = std.Value.unwrap' raw;
+  mkNode =
     type:
-    std.Type.Struct {
-      index = std.Type.Basic "int";
+    std.Function.callable mkNode
+    // std.Value.Struct {
+      index = std.Value.Basic "int";
       value = type;
-      outgoing = std.List (std.Type.Basic "int");
-    }
-  );
-  Error = std.Type.Generic (Error: Error std.Any) (
+      outgoing = std.List (std.Value.Basic "int");
+    };
+  mkError =
     type:
-    std.trivial.fix (
+    std.Function.callable mkError
+    // std.Function.fix (
       Error:
-      std.Type.Variant { inherit (Error) Cycle Ambiguous; }
+      std.Value.Variant { inherit (Error) Cycle Ambiguous; }
       // {
-        Cycle = std.Type.Data "std.Dag.Error.Cycle" (std.List type);
-        Ambiguous = std.Type.Data "std.Dag.Error.Ambiguous" (std.List type);
+        Cycle = std.Value.Data "std.Dag.Error.Cycle" (std.List type);
+        Ambiguous = std.Value.Data "std.Dag.Error.Ambiguous" (std.List type);
       }
-    )
-  );
+    );
   mkDag =
     type:
-    std.trivial.fix (
+    std.Function.fix (
       Dag:
       let
-        type' = std.Type.from type;
+        type' = std.Value.from type;
       in
-      std.Type.opaque "std.Dag<${std.Type.describe type'}>" (std.Type.Data "std.Dag" (std.List Dag.Node))
+      std.Value.Opaque "std.Dag<${std.Value.describe type'}>" (
+        std.Value.Data "std.Dag" (std.List Dag.Node)
+      )
       // {
-        Node = Node type';
-        Error = Error type';
+        Node = mkNode type';
+        Error = mkError type';
 
         empty = raw std.List.empty;
-        nodes = g: g |> std.Type.check' Dag |> rawNodes;
+        nodes = g: g |> std.Value.check' Dag |> rawNodes;
         values = g: g |> Dag.nodes |> std.List.map ({ value, ... }: value);
 
         from =
@@ -145,8 +147,5 @@ let
     );
 in
 {
-  std.Dag = {
-    type- = mkDag std.Any;
-    __functor = self: type: self // mkDag type;
-  };
+  std.Dag = std.Value.Parameterized (D: D std.Any) mkDag;
 }

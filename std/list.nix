@@ -230,6 +230,13 @@
             ]
             [ 5 ]
           ];
+        pushFrontBack =
+          ([ 2 ] |> self.pushFront 1 |> self.pushBack 3)
+          |> std.test.eq [
+            1
+            2
+            3
+          ];
         window =
           (
             [
@@ -262,7 +269,6 @@
         traversable---- = std.Traversable.Trait;
 
         append = ys: xs: xs ++ ys;
-        pure = self.once;
         alt = self.append;
 
         traverse =
@@ -327,8 +333,8 @@
 
         range = start: end: self.generate (i: start + i) (if end > start then end - start else 0);
 
-        prepend = x: xs: [ x ] ++ xs;
-        push = x: xs: xs ++ [ x ];
+        pushFront = x: xs: [ x ] ++ xs;
+        pushBack = x: xs: xs ++ [ x ];
 
         update =
           index: f: xs:
@@ -340,7 +346,7 @@
           index: f: xs:
           xs
           |> self.update index f
-          |> std.trivial.throwIf (
+          |> std.kernel.throwIf (
             index < 0 || index >= self.length xs
           ) "List.update': index ${toString index} out of bounds";
 
@@ -369,7 +375,7 @@
               len <= 1
               || (
                 self.generate (i: !lt (builtins.elemAt xs (i + 1)) (builtins.elemAt xs i)) (len - 1)
-                |> self.all std.trivial.id
+                |> self.all std.Function.id
               )
             );
         isSorted = std.doc "Returns whether `xs` is sorted in ascending order." (
@@ -520,7 +526,7 @@
             );
 
         chunk' =
-          size: xs: xs |> self.chunk size |> std.trivial.throwIf (size <= 0) "List.chunk': size must be > 0";
+          size: xs: xs |> self.chunk size |> std.kernel.throwIf (size <= 0) "List.chunk': size must be > 0";
 
         window =
           size: xs:
@@ -530,8 +536,7 @@
             self.generate (i: xs |> self.slice i (i + size)) (self.length xs - size + 1);
 
         window' =
-          size: xs:
-          xs |> self.window size |> std.trivial.throwIf (size <= 0) "List.window': size must be > 0";
+          size: xs: xs |> self.window size |> std.kernel.throwIf (size <= 0) "List.window': size must be > 0";
       }
     );
 }

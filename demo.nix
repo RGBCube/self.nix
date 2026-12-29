@@ -3,7 +3,7 @@
 # Top-level namespaces: `std`, `example`, `org`, `be`, `com`, `computer`.
 import ./. (
   { std, ... }:
-  std.merge.fold [
+  std.merge.concat [
     # --- 1. Pure Self demo under `example.*` (RFC 2606): trailing-`-` parents, `resend`
     #        (undirected resend), and `self.<parent>-.<slot>` (directed resend) ---
     {
@@ -20,7 +20,7 @@ import ./. (
               g = 2;
               b = 3;
             })
-            |> std.test.subtypes self.Color;
+            |> std.test.fits self.Color;
           serviceEndpoint = self.service.endpoint.host |> std.test.eq "localhost";
         }
         <| {
@@ -93,12 +93,12 @@ import ./. (
       example.http.Error = std.object (
         { self, std, ... }:
         {
-          variant- = std.Type.Variant {
+          variant- = std.Value.Variant {
             inherit (self) NotFound Server;
           };
 
-          NotFound = std.Type.Unit "example.http.Error.NotFound";
-          Server = std.Type.Data "example.http.Error.Server" std.String;
+          NotFound = std.Value.Unit "example.http.Error.NotFound";
+          Server = std.Value.Data "example.http.Error.Server" std.String;
         }
       );
 
@@ -110,17 +110,17 @@ import ./. (
           ...
         }:
         {
-          variant- = std.Type.Variant {
+          variant- = std.Value.Variant {
             http = example.http.Error;
             inherit (self) Io Cancelled;
           };
 
-          Io = std.Type.Data "example.app.Error.Io" std.String;
-          Cancelled = std.Type.Unit "example.app.Error.Cancelled";
+          Io = std.Value.Data "example.app.Error.Io" std.String;
+          Cancelled = std.Value.Unit "example.app.Error.Cancelled";
         }
       );
 
-      # Nominal typed struct: `Rgb` carries its schema directly on its own `Type.Data`!
+      # Nominal tagged struct: `Rgb` carries its schema directly on its own `Value.Data`!
       example.Color =
         std.doc ''
           RGB or transparent color value.
@@ -128,37 +128,37 @@ import ./. (
         <| std.object (
           { self, std, ... }:
           {
-            variant- = std.Type.Variant {
+            variant- = std.Value.Variant {
               inherit (self) Rgb Transparent;
             };
 
             Rgb =
               std.doc "24-bit RGB color (`{ r; g; b }`)."
-              <| std.Type.Data "example.Color.Rgb" {
+              <| std.Value.Data "example.Color.Rgb" {
                 r = std.Int;
                 g = std.Int;
                 b = std.Int;
               };
-            Transparent = std.doc "Fully transparent color." <| std.Type.Unit "example.Color.Transparent";
+            Transparent = std.doc "Fully transparent color." <| std.Value.Unit "example.Color.Transparent";
           }
         );
 
-      # Union over primitive types (same `Type.Variant` — zero special cases!):
+      # Union over primitive values (same `Value.Variant` — zero special cases!):
       example.Scalar = std.object (
         { std, ... }:
         {
-          variant- = std.Type.Variant {
+          variant- = std.Value.Variant {
             inherit (std) String Int Bool;
           };
         }
       );
 
-      # Direct CUE-style type constraints on slots!
+      # Direct CUE-style value constraints on slots!
       example.service = std.object (
         { example, std, ... }:
         {
           endpoint =
-            (std.Type.Struct {
+            (std.Value.Struct {
               host = std.String;
               port = std.Option std.Int;
             })
@@ -199,7 +199,7 @@ import ./. (
 
             recipients =
               std.doc "SSH public keys allowed to decrypt this secret."
-              <| std.merge.fold [
+              <| std.merge.concat [
                 (std.List std.String)
                 (std.order.early [ "ssh-ed25519 ADMIN" ])
                 (std.resend std.List.unique |> std.order.finalize)

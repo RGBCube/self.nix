@@ -2,54 +2,54 @@
 let
   mkResult =
     ok: err:
-    std.trivial.fix (
+    std.Function.fix (
       Result:
-      std.Type.Variant { inherit (Result) Ok Err; }
+      std.Value.Variant { inherit (Result) Ok Err; }
       // {
-        Ok = std.Type.Data "std.Result.Ok" ok;
-        Err = std.Type.Data "std.Result.Err" err;
+        Ok = std.Value.Data "std.Result.Ok" ok;
+        Err = std.Value.Data "std.Result.Err" err;
 
         any =
           pred:
           Result.match {
             Ok = pred;
-            Err = std.trivial.const false;
+            Err = std.Function.const false;
           };
 
         all =
           pred:
           Result.match {
             Ok = pred;
-            Err = std.trivial.const true;
+            Err = std.Function.const true;
           };
 
         toOption = Result.match {
           Ok = std.Option.Some;
-          Err = std.trivial.const std.Option.None;
+          Err = std.Function.const std.Option.None;
         };
 
         unwrap' = Result.match {
-          Ok = std.trivial.id;
+          Ok = std.Function.id;
           Err = error: throw "Result.unwrap': ${toString error}";
         };
 
         expect' =
           msg:
           Result.match {
-            Ok = std.trivial.id;
+            Ok = std.Function.id;
             Err = error: throw "${msg}: ${toString error}";
           };
 
         unwrapErr' = Result.match {
-          Ok = std.trivial.const (throw "Result.unwrapErr': called on Ok");
-          Err = std.trivial.id;
+          Ok = std.Function.const (throw "Result.unwrapErr': called on Ok");
+          Err = std.Function.id;
         };
 
         unwrapOr =
           default:
           Result.match {
-            Ok = std.trivial.id;
-            Err = std.trivial.const default;
+            Ok = std.Function.id;
+            Err = std.Function.const default;
           };
 
         map =
@@ -70,7 +70,7 @@ let
           default: f:
           Result.match {
             Ok = f;
-            Err = std.trivial.const default;
+            Err = std.Function.const default;
           };
 
         flatMap =
@@ -80,20 +80,15 @@ let
             inherit (Result) Err;
           };
 
-        flatten = Result.flatMap (std.Type.check' std.Result);
+        flatten = Result.flatMap (std.Value.check' std.Result);
 
         toList = Result.match {
-          Ok = std.List.once;
-          Err = std.trivial.const std.List.empty;
+          Ok = std.List.pure;
+          Err = std.Function.const std.List.empty;
         };
       }
     );
 in
 {
-  std.Result = {
-    type- = mkResult std.Any std.Any;
-    __functor =
-      self: ok: err:
-      self // mkResult ok err;
-  };
+  std.Result = std.Value.Parameterized (R: R std.Any std.Any) mkResult;
 }

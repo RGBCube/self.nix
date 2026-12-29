@@ -15,10 +15,10 @@
             {
               applicative- = std.Applicative.Trait;
               traversable- = std.Traversable.Trait;
-              variant- = std.Type.Variant { inherit (self) Valid Invalid; };
+              variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
-              Valid = std.Type.Data "std.Validation.Valid" std.Any;
-              Invalid = std.Type.Data "std.Validation.Invalid" std.Any;
+              Valid = std.Value.Data "std.Validation.Valid" std.Any;
+              Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
 
               pure = self.Valid;
 
@@ -45,7 +45,7 @@
                     e1:
                     va
                     |> self.match {
-                      Valid = std.trivial.const (self.Invalid e1);
+                      Valid = std.Function.const (self.Invalid e1);
                       Invalid = e2: self.Invalid (e1 |> ErrSemigroup.append e2);
                     };
                 };
@@ -54,7 +54,7 @@
                 init: f:
                 self.match {
                   Valid = x: f init x;
-                  Invalid = std.trivial.const init;
+                  Invalid = std.Function.const init;
                 };
 
               traverse =
@@ -78,7 +78,7 @@
                 err:
                 std.Option.match {
                   Some = self.Valid;
-                  None = std.trivial.const (self.Invalid err);
+                  None = std.Function.const (self.Invalid err);
                 };
             }
           );

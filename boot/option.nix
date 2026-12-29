@@ -2,12 +2,12 @@
 let
   mkOption =
     type:
-    std.trivial.fix (
+    std.Function.fix (
       Option:
-      std.Type.Variant { inherit (Option) Some None; }
+      std.Value.Variant { inherit (Option) Some None; }
       // {
-        None = std.Type.Unit "std.Option.None";
-        Some = std.Type.Data "std.Option.Some" type;
+        None = std.Value.Unit "std.Option.None";
+        Some = std.Value.Data "std.Option.Some" type;
 
         fromNullable = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
 
@@ -15,83 +15,80 @@ let
           pred:
           Option.match {
             Some = pred;
-            None = std.trivial.const false;
+            None = std.Function.const false;
           };
 
         all =
           pred:
           Option.match {
             Some = pred;
-            None = std.trivial.const true;
+            None = std.Function.const true;
           };
 
         unwrap' = Option.match {
-          Some = std.trivial.id;
-          None = std.trivial.const (throw "Option.unwrap': called on None");
+          Some = std.Function.id;
+          None = std.Function.const (throw "Option.unwrap': called on None");
         };
 
         expect' =
           msg:
           Option.match {
-            Some = std.trivial.id;
-            None = std.trivial.const (throw msg);
+            Some = std.Function.id;
+            None = std.Function.const (throw msg);
           };
 
         unwrapOr =
           default:
           Option.match {
-            Some = std.trivial.id;
-            None = std.trivial.const default;
+            Some = std.Function.id;
+            None = std.Function.const default;
           };
 
         map =
           f:
           Option.match {
             Some = value: Option.Some (f value);
-            None = std.trivial.const Option.None;
+            None = std.Function.const Option.None;
           };
 
         mapOr =
           default: f:
           Option.match {
             Some = f;
-            None = std.trivial.const default;
+            None = std.Function.const default;
           };
 
         flatMap =
           f:
           Option.match {
             Some = f;
-            None = std.trivial.const Option.None;
+            None = std.Function.const Option.None;
           };
 
         filter =
           pred:
           Option.match {
             Some = value: pred value |> std.Bool.thenSome value;
-            None = std.trivial.const Option.None;
+            None = std.Function.const Option.None;
           };
 
-        flatten = Option.flatMap (std.Type.check' std.Option);
+        flatten = Option.flatMap (std.Value.check' std.Option);
 
-        or =
+        alt =
           other: opt:
           opt
           |> Option.match {
-            Some = std.trivial.const opt;
-            None = std.trivial.const other;
+            Some = std.Function.const opt;
+            None = std.Function.const other;
           };
 
         toList = Option.match {
-          Some = std.List.once;
-          None = std.trivial.const std.List.empty;
+          Some = std.List.pure;
+          None = std.Function.const std.List.empty;
         };
       }
     );
 in
 {
-  std.Option = {
-    type- = mkOption std.Any;
-    __functor = self: type: self // mkOption type;
-  };
+  std.Option = std.Value.Parameterized (O: O std.Any) mkOption;
 }

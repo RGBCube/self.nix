@@ -7,7 +7,7 @@
     <| std.object (
       { self, std, ... }:
       {
-        type- = std.Type.OpenStruct {
+        value- = std.Value.OpenStruct {
           encode = std.Callable;
           decode' = std.Callable;
         };

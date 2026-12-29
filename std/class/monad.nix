@@ -2,29 +2,28 @@
 {
   std.Monad =
     std.doc ''
-      Monad class (`⊑ std.Applicative`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `andThen`, `composeK`.
+      Monad class (`⊑ std.Applicative`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `composeK`.
     ''
     <| std.object (
       { self, std, ... }:
       {
-        type- =
+        value- =
           std.Applicative
-          |> std.Type.unify (
-            std.Type.OpenStruct {
+          |> std.Value.meet (
+            std.Value.OpenStruct {
               flatMap = std.Callable;
             }
           );
 
         Trait =
-          std.doc "Self trait deriving `ap`, `flatten`, `andThen`, and Kleisli `composeK` from `self.pure` and `self.flatMap`."
+          std.doc "Self trait deriving `ap`, `flatten`, and Kleisli `composeK` from `self.pure` and `self.flatMap`."
           <| std.object (
             { self, std, ... }:
             {
               applicative- = std.Applicative.Trait;
 
               ap = std.order.early (ma: mf: mf |> self.flatMap (f: ma |> self.map f));
-              flatten = std.order.early (mma: mma |> self.flatMap std.trivial.id);
-              andThen = std.order.early (mb: ma: ma |> self.flatMap (std.trivial.const mb));
+              flatten = std.order.early (mma: mma |> self.flatMap std.Function.id);
               composeK = std.order.early (
                 g: f: x:
                 f x |> self.flatMap g

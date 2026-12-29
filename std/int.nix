@@ -48,7 +48,7 @@
         parseThrows = std.test.throws ("abc" |> self.parse');
       }
       <| {
-        type- = std.Type.Basic "int";
+        value- = std.Value.Basic "int";
         ord- = std.Ord.Trait;
 
         compare = std.Ordering.fromCmp;
