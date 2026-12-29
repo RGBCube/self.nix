@@ -6,31 +6,37 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          let
+            M = self.target;
+          in
+          {
+            applicative- = std.test.specOf std.Applicative;
+            bindF = std.Value.abstract std.Callable;
+            bindG = std.Value.abstract std.Callable;
+
+            cases.std.Monad = {
+              conforms = M |> std.test.implements std.Monad;
+              leftIdentity = ((M.pure self.x |> M.flatMap self.bindF) == self.bindF self.x) |> std.test.ok;
+              rightIdentity =
+                self.values |> std.test.forAll "std.Monad.rightIdentity" (m: (m |> M.flatMap M.pure) == m);
+              associativity =
+                self.values
+                |> std.test.forAll "std.Monad.associativity" (
+                  m:
+                  ((m |> M.flatMap self.bindF) |> M.flatMap self.bindG)
+                  == (m |> M.flatMap (v: self.bindF v |> M.flatMap self.bindG))
+                );
+            };
+          }
+        )
+      )
+      <| {
         applicative- = std.Applicative;
 
-        flatMap =
-          std.test.law "monad" (
-            {
-              values,
-              x,
-              bindF,
-              bindG,
-              ...
-            }:
-            {
-              leftIdentity = ((self.pure x |> self.flatMap bindF) == bindF x) |> std.test.ok;
-              rightIdentity =
-                values |> std.test.forAll "Monad.rightIdentity" (m: (m |> self.flatMap self.pure) == m);
-              associativity =
-                values
-                |> std.test.forAll "Monad.associativity" (
-                  m: ((m |> self.flatMap bindF) |> self.flatMap bindG) == (m |> self.flatMap (v: bindF v |> self.flatMap bindG))
-                );
-            }
-          )
-          <| std.Value.abstract std.Callable;
-
+        flatMap = std.Value.abstract std.Callable;
         ap = ma: mf: mf |> self.flatMap (f: ma |> self.map f);
         flatten = mma: mma |> self.flatMap std.Function.id;
         composeK =

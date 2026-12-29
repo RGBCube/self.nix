@@ -7,28 +7,39 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws =
-          let
-            fixture = {
-              values = [
-                false
-                true
-              ];
-            };
-          in
-          {
-            lattice = std.test.laws std.Lattice self fixture;
-            ord = std.test.laws std.Ord self fixture;
-            allMonoid = std.test.laws std.Monoid self.All fixture;
-            anyMonoid = std.test.laws std.Monoid self.Any fixture;
+        lattice- = std.test.specOf std.Lattice;
+        ord- = std.test.specOf std.Ord;
+        target = self;
+        values = [
+          false
+          true
+        ];
+
+        cases = {
+          allMonoid = {
+            monoid- = std.test.specOf std.Monoid;
+            target = self.All;
+            values = [
+              false
+              true
+            ];
           };
-        toStringTrue = (true |> self.toString) |> std.test.eq "true";
-        toStringFalse = (false |> self.toString) |> std.test.eq "false";
-        thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
-        thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
-        thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
-        thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
-        thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
+          anyMonoid = {
+            monoid- = std.test.specOf std.Monoid;
+            target = self.Any;
+            values = [
+              false
+              true
+            ];
+          };
+          toStringTrue = (true |> self.toString) |> std.test.eq "true";
+          toStringFalse = (false |> self.toString) |> std.test.eq "false";
+          thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
+          thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
+          thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
+          thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
+          thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
+        };
       }
       <| {
         value- = std.Value.Atom "std.Bool";

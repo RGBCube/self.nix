@@ -8,71 +8,68 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws =
-          let
-            V = self;
-            fixture = {
-              values = [
-                (V.Valid 3)
-                (V.Invalid [ "e1" ])
-              ];
-              x = 5;
-              f = x: x + 1;
-              g = x: x * 2;
-              u = V.Valid (x: x + 10);
-              v = V.Valid (x: x * 3);
-            };
-          in
-          {
-            applicative = std.test.laws std.Applicative V fixture;
-            traversable = std.test.laws std.Traversable V fixture;
-          };
-        diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
-        accumulatesAllErrors =
-          let
-            checkPort = p: if p >= 1 && p <= 65535 then self.Valid p else self.Invalid [ "bad port" ];
-            checkHost = h: if !std.String.isEmpty h then self.Valid h else self.Invalid [ "empty host" ];
-            res =
-              self.pure (host: port: { inherit host port; })
-              |> self.ap (checkHost "")
-              |> self.ap (checkPort 99999);
-          in
-          res
-          |> std.test.eq (
-            self.Invalid [
-              "empty host"
-              "bad port"
-            ]
-          );
-        succeedsWhenAllValid =
-          let
-            res =
-              self.pure (host: port: { inherit host port; })
-              |> self.ap (self.Valid "localhost")
-              |> self.ap (self.Valid 8080);
-          in
-          res
-          |> std.test.eq (
-            self.Valid {
-              host = "localhost";
-              port = 8080;
-            }
-          );
-        customSemigroup =
-          let
-            V = self.of std.String;
-          in
-          (V.Invalid "a;" |> V.ap (V.Invalid "b")) |> std.test.eq (V.Invalid "a;b");
-        conversionsAndUnwrap =
-          (
-            (self.Valid 4 |> self.toOption) == std.Option.Some 4
-            && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
-            && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
-            && (self.Valid 4 |> self.unwrap') == 4
-            && (self.Invalid [ "e" ] |> self.unwrapErr') == [ "e" ]
-            && (self.Valid 4 |> self.swap) == self.Invalid 4
-          )
-          |> std.test.ok;
+        applicative- = std.test.specOf std.Applicative;
+        traversable- = std.test.specOf std.Traversable;
+
+        target = self;
+        values = [
+          (self.Valid 3)
+          (self.Invalid [ "e1" ])
+        ];
+        x = 5;
+        f = x: x + 1;
+        g = x: x * 2;
+        u = self.Valid (x: x + 10);
+        v = self.Valid (x: x * 3);
+
+        cases = {
+          diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
+          accumulatesAllErrors =
+            let
+              checkPort = p: if p >= 1 && p <= 65535 then self.Valid p else self.Invalid [ "bad port" ];
+              checkHost = h: if !std.String.isEmpty h then self.Valid h else self.Invalid [ "empty host" ];
+              res =
+                self.pure (host: port: { inherit host port; })
+                |> self.ap (checkHost "")
+                |> self.ap (checkPort 99999);
+            in
+            res
+            |> std.test.eq (
+              self.Invalid [
+                "empty host"
+                "bad port"
+              ]
+            );
+          succeedsWhenAllValid =
+            let
+              res =
+                self.pure (host: port: { inherit host port; })
+                |> self.ap (self.Valid "localhost")
+                |> self.ap (self.Valid 8080);
+            in
+            res
+            |> std.test.eq (
+              self.Valid {
+                host = "localhost";
+                port = 8080;
+              }
+            );
+          customSemigroup =
+            let
+              V = self.of std.String;
+            in
+            (V.Invalid "a;" |> V.ap (V.Invalid "b")) |> std.test.eq (V.Invalid "a;b");
+          conversionsAndUnwrap =
+            (
+              (self.Valid 4 |> self.toOption) == std.Option.Some 4
+              && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
+              && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
+              && (self.Valid 4 |> self.unwrap') == 4
+              && (self.Invalid [ "e" ] |> self.unwrapErr') == [ "e" ]
+              && (self.Valid 4 |> self.swap) == self.Invalid 4
+            )
+            |> std.test.ok;
+        };
       }
       <| {
         applicative- = std.Applicative;

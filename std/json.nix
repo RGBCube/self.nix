@@ -24,28 +24,31 @@
             value;
       in
       std.test.suite {
-        laws = std.test.laws std.Codec self {
-          values = [
-            null
-            true
-            42
-            "hi"
-            [
-              1
-              "a"
-            ]
-            {
-              a = 1;
-              b = [
-                true
-                null
-                "hi"
-              ];
-            }
-          ];
+        codec- = std.test.specOf std.Codec;
+        target = self;
+        values = [
+          null
+          true
+          42
+          "hi"
+          [
+            1
+            "a"
+          ]
+          {
+            a = 1;
+            b = [
+              true
+              null
+              "hi"
+            ];
+          }
+        ];
+
+        cases = {
+          rejectsFunction = std.test.throws ((x: x) |> self.encode);
+          rejectsPath = std.test.throws (./json.nix |> self.encode);
         };
-        rejectsFunction = std.test.throws ((x: x) |> self.encode);
-        rejectsPath = std.test.throws (./json.nix |> self.encode);
       }
       <| {
         codec- = std.Codec;

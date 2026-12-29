@@ -2,35 +2,37 @@
 {
   std.test =
     std.doc ''
-      In-system mirror-based test framework (`suite`, `law`, `laws`, `run`, `run'`, `runAll`, assertions, and property combinators).
+      In-system mirror-based test framework (`Outcome`, `suite`, `Spec`, `spec`, `specOf`, `run`, `run'`, `runAll`, `runAll'`, assertions, and quantifiers).
 
       Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `org.self.tests`),
       stay lazy until executed, and never pollute `slots.all` or runtime values.
-      Algebraic laws attach directly to the leaf slots that introduce them via `std.test.law` and are discovered automatically by `std.test.laws`.
+      Reusable trait test prototypes are plain Self objects attached via `std.test.spec` (`org.self.spec`),
+      composed via normal `parent-` inheritance with fixture slots (`target`, `values`, ...) on `self` and assertions under `cases`.
     ''
     <| std.object (
       { self, std, ... }:
       let
-        Pass = std.Value.Unit "std.test.Outcome.Pass";
-        Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
-        Outcome = std.Value.Variant { inherit Pass Fail; };
-
         collectSuite =
-          prefix: node:
-          if node |> std.Value.lte Outcome then
+          prefix: keys: node:
+          let
+            name = if std.List.isEmpty keys then prefix else "${prefix}:${keys |> std.String.join "."}";
+          in
+          if node |> std.Value.lte self.Outcome then
             [
               {
-                name = prefix;
+                inherit name;
                 outcome = node;
               }
             ]
+          else if node |> std.Attrs.containsKey "cases" then
+            collectSuite prefix keys node.cases
           else if node |> std.Value.lte std.Attrs then
-            std.keysOf node |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
+            std.keysOf node |> std.List.flatMap (k: collectSuite prefix (keys ++ [ k ]) node.${k})
           else
             [
               {
-                name = prefix;
-                outcome = Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
+                inherit name;
+                outcome = self.Outcome.Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
               }
             ];
 
@@ -41,143 +43,196 @@
             m = std.reflect obj;
             path = std.pathOf obj;
             ownTests =
-              getTests m.meta |> std.Option.mapOr std.List.empty (suite: collectSuite "${path}:" suite);
+              getTests m.meta |> std.Option.mapOr std.List.empty (collectSuite path std.List.empty);
             slotTests =
               m.slots.meta
               |> std.Attrs.entries
               |> std.List.flatMap (
                 { name, value }:
-                getTests value |> std.Option.mapOr std.List.empty (suite: collectSuite "${path}.${name}:" suite)
+                getTests value |> std.Option.mapOr std.List.empty (collectSuite "${path}.${name}" std.List.empty)
               );
             childTests = m.slots.children |> std.Attrs.values |> std.List.flatMap collectObject;
           in
           ownTests ++ slotTests ++ childTests;
       in
-      {
-        inherit Pass Fail Outcome;
+      std.meta {
+        org.self.tests = {
+          outcomeVariant = {
+            passFits = self.Outcome.Pass |> self.fits self.Outcome;
+            failFits = (self.Outcome.Fail "oops") |> self.fits self.Outcome;
+            matchPass =
+              (
+                self.Outcome.Pass
+                |> self.Outcome.match {
+                  Pass = std.Function.const "ok";
+                  Fail = std.Function.id;
+                }
+              )
+              |> self.eq "ok";
+            matchFail =
+              (
+                self.Outcome.Fail "oops"
+                |> self.Outcome.match {
+                  Pass = std.Function.const "ok";
+                  Fail = std.Function.id;
+                }
+              )
+              |> self.eq "oops";
+          };
+          assertions = {
+            okPass = (true |> self.ok) |> self.eq self.Outcome.Pass;
+            okFail = (false |> self.ok) |> self.fits self.Outcome.Fail;
+            notOkPass = (false |> self.notOk) |> self.eq self.Outcome.Pass;
+            notOkFail = (true |> self.notOk) |> self.fits self.Outcome.Fail;
+            okWithMsg = (false |> self.okWith "boom") |> self.eq (self.Outcome.Fail "boom");
+            eqNe =
+              ((1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass) |> self.ok;
+            throwsNotThrows =
+              (
+                (self.throws (throw "boom")) == self.Outcome.Pass
+                && (self.notThrows 42) == self.Outcome.Pass
+                && (self.notThrows (throw "boom") |> std.Value.lte self.Outcome.Fail)
+              )
+              |> self.ok;
+            fitsNotFits =
+              ((1 |> self.fits std.Int) == self.Outcome.Pass && ("a" |> self.notFits std.Int) == self.Outcome.Pass)
+              |> self.ok;
+            equivNotEquiv =
+              (
+                (std.Int |> self.equiv std.Int) == self.Outcome.Pass
+                && (std.Int |> self.notEquiv std.String) == self.Outcome.Pass
+              )
+              |> self.ok;
+            implementsNotImplements =
+              (
+                (std.Int.Sum |> self.implements std.Monoid) == self.Outcome.Pass
+                && ({ } |> self.notImplements std.Monoid) == self.Outcome.Pass
+              )
+              |> self.ok;
+            forAllShortCircuits =
+              (
+                [
+                  1
+                  2
+                  3
+                ]
+                |> self.forAll "lt2" (x: x < 2)
+              )
+              |> self.eq (self.Outcome.Fail "lt2: failed for 2");
+          };
+          runnerReportsFailure =
+            let
+              sample =
+                std.lobby
+                |> std.fork {
+                  probe = self.suite {
+                    good = true |> self.ok;
+                    bad = false |> self.okWith "nope";
+                  } <| { };
+                };
+              report = self.run sample.probe;
+            in
+            (
+              !report.ok
+              && report.passed == 1
+              && report.failed == 1
+              && (std.List.head' report.failures) == {
+                name = ".probe:bad";
+                message = "nope";
+              }
+            )
+            |> self.ok;
+          runThrowsOnFailure =
+            let
+              sample =
+                std.lobby
+                |> std.fork {
+                  probe = self.suite { bad = false |> self.ok; } <| { };
+                };
+            in
+            self.throws (self.run' sample.probe);
+          specOfMissingThrows = self.throws (self.specOf std.Function);
+        };
+      }
+      <| {
+        Outcome =
+          std.doc "Result of a single test assertion (`Pass` or `Fail <message>`)."
+          <| std.object (
+            { self, std, ... }:
+            {
+              variant- = std.Value.Variant { inherit (self) Pass Fail; };
+              Pass = std.Value.Unit "std.test.Outcome.Pass";
+              Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
+            }
+          );
 
         suite = std.doc "Attaches a test suite to any object or slot mirror under `org.self.tests`." (
           tests: std.meta { org.self.tests = tests; }
         );
 
-        law = std.doc "Attaches a localized law check (`fixture -> tests`) to a leaf slot under `org.self.laws.<key>`." (
-          key: fn:
-          std.meta {
-            org.self.laws.${key} = fn;
-          }
+        Spec =
+          std.doc "Base prototype for reusable Self test specifications (`target`, `values`)."
+          <| std.object (
+            { std, ... }:
+            {
+              target = std.Value.abstract std.Any;
+              values = std.Value.abstract std.List;
+            }
+          );
+
+        spec = std.doc "Attaches a reusable Self test specification prototype to an object mirror under `org.self.spec`." (
+          s: std.meta { org.self.spec = s; }
         );
 
-        laws =
-          std.doc
-            "Checks structural conformance and runs all localized leaf-slot laws (own and inherited) of `iface` against `obj` using sample `fixture`."
-            (
-              iface: obj: fixture:
-              let
-                keys =
-                  (std.reflect iface).slots.meta
-                  |> std.Attrs.values
-                  |> std.List.flatMap (
-                    m:
-                    (m ? org.self.laws)
-                    |> std.Bool.thenSome m.org.self.laws
-                    |> std.Option.mapOr std.List.empty std.keysOf
-                  )
-                  |> std.List.unique;
-                hasOwnLaws =
-                  std.isObject obj
-                  && (
-                    let
-                      sm = (std.reflect obj).slots.meta;
-                    in
-                    keys |> std.List.all (key: sm |> std.Attrs.values |> std.List.any (m: m ? org.self.laws.${key}))
-                  );
-                target =
-                  if hasOwnLaws then
-                    obj
-                  else
-                    iface
-                    |> std.fork (
-                      if std.isObject obj then
-                        std.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
-                      else
-                        obj
-                    );
-                slotMeta = (std.reflect target).slots.meta;
-                byKey =
-                  keys
-                  |> std.List.filterMap (
-                    key:
-                    let
-                      slotChecks =
-                        slotMeta
-                        |> std.Attrs.entries
-                        |> std.List.filterMap (
-                          { name, value }:
-                          (value ? org.self.laws.${key})
-                          |> std.Bool.thenSome value.org.self.laws.${key}
-                          |> std.Option.map (lawFn: {
-                            inherit name;
-                            value = lawFn fixture;
-                          })
-                        )
-                        |> std.Attrs.fromEntries;
-                    in
-                    (!std.Attrs.isEmpty slotChecks)
-                    |> std.Bool.thenSome {
-                      name = key;
-                      value = slotChecks;
-                    }
-                  )
-                  |> std.Attrs.fromEntries;
-              in
-              {
-                conforms = obj |> self.implements iface;
-              }
-              // byKey
-            );
-
-        ok = std.doc "Asserts that a boolean is `true`." (
-          cond: if cond then Pass else Fail "assertion failed"
+        specOf = std.doc "Retrieves the reusable Self test specification prototype (`org.self.spec`) of `obj`." (
+          obj:
+          let
+            m = (std.reflect obj).meta;
+          in
+          (m ? org.self.spec)
+          |> std.Bool.thenSome m.org.self.spec
+          |> std.Option.expect' "test.specOf: ${std.pathOf obj} has no org.self.spec"
         );
 
         okWith = std.doc "Asserts that a boolean is `true` with a custom failure message." (
-          msg: cond: if cond then Pass else Fail msg
+          msg: cond: if cond then self.Outcome.Pass else self.Outcome.Fail msg
+        );
+
+        ok = std.doc "Asserts that a boolean is `true`." (self.okWith "assertion failed");
+        notOk = std.doc "Asserts that a boolean is `false`." (
+          cond: !cond |> self.okWith "expected false, got true"
         );
 
         eq = std.doc "Asserts `actual == expected` (`actual |> test.eq expected`)." (
           expected: actual:
-          if actual == expected then
-            Pass
-          else
-            Fail "expected ${std.Value.describe expected}, got ${std.Value.describe actual}"
+          actual == expected
+          |> self.okWith "expected ${std.Value.describe expected}, got ${std.Value.describe actual}"
         );
 
         ne = std.doc "Asserts `actual != unexpected` (`actual |> test.ne unexpected`)." (
           unexpected: actual:
-          if actual != unexpected then
-            Pass
-          else
-            Fail "expected value different from ${std.Value.describe unexpected}"
+          actual != unexpected
+          |> self.okWith "expected value different from ${std.Value.describe unexpected}"
         );
 
         throws = std.doc "Asserts that forcing `expr` throws an evaluation error." (
-          expr: if !(builtins.tryEval expr).success then Pass else Fail "expected expression to throw"
+          expr: !(builtins.tryEval expr).success |> self.okWith "expected expression to throw"
+        );
+
+        notThrows = std.doc "Asserts that forcing `expr` succeeds without throwing." (
+          expr: (builtins.tryEval expr).success |> self.okWith "expected expression not to throw"
         );
 
         fits = std.doc "Asserts `a ⊑ b` in the value lattice (`a |> test.fits b`)." (
           super: sub:
-          if sub |> std.Value.lte super then
-            Pass
-          else
-            Fail "expected ${std.Value.describe sub} ⊑ ${std.Value.describe super}"
+          sub |> std.Value.lte super
+          |> self.okWith "expected ${std.Value.describe sub} ⊑ ${std.Value.describe super}"
         );
 
         notFits = std.doc "Asserts `a ⋢ b` in the value lattice (`a |> test.notFits b`)." (
           super: sub:
-          if !(sub |> std.Value.lte super) then
-            Pass
-          else
-            Fail "expected ${std.Value.describe sub} ⋢ ${std.Value.describe super}"
+          !(sub |> std.Value.lte super)
+          |> self.okWith "expected ${std.Value.describe sub} ⋢ ${std.Value.describe super}"
         );
 
         implements =
@@ -185,41 +240,43 @@
             "Asserts that object/module `obj` implements structural interface `iface` (`obj |> test.implements iface`)."
             (
               iface: obj:
-              if obj |> std.Value.implements iface then
-                Pass
-              else
-                Fail "expected ${std.Value.describe obj} to implement ${std.Value.describe iface}"
+              obj |> std.Value.implements iface
+              |> self.okWith "expected ${std.Value.describe obj} to implement ${std.Value.describe iface}"
+            );
+
+        notImplements =
+          std.doc
+            "Asserts that object/module `obj` does not implement structural interface `iface` (`obj |> test.notImplements iface`)."
+            (
+              iface: obj:
+              !(obj |> std.Value.implements iface)
+              |> self.okWith "expected ${std.Value.describe obj} not to implement ${std.Value.describe iface}"
             );
 
         equiv = std.doc "Asserts `a ≡ b` in the value lattice (`a |> test.equiv b`)." (
           other: a:
-          if a |> std.Value.eq other then
-            Pass
-          else
-            Fail "expected ${std.Value.describe a} ≡ ${std.Value.describe other}"
+          a |> std.Value.eq other
+          |> self.okWith "expected ${std.Value.describe a} ≡ ${std.Value.describe other}"
         );
 
-        forAll = std.doc "Checks predicate `pred` across every element of `xs`." (
+        notEquiv = std.doc "Asserts `a ≢ b` in the value lattice (`a |> test.notEquiv b`)." (
+          other: a:
+          !(a |> std.Value.eq other)
+          |> self.okWith "expected ${std.Value.describe a} ≢ ${std.Value.describe other}"
+        );
+
+        forAll = std.doc "Checks predicate `pred` across every element of `xs` (short-circuiting on first failure)." (
           label: pred: xs:
           xs
-          |> std.List.map (
-            x: if pred x then Pass else Fail "${label}: failed for ${std.Value.describe x}"
+          |> std.List.find (x: !pred x)
+          |> std.Option.mapOr self.Outcome.Pass (
+            x: self.Outcome.Fail "${label}: failed for ${std.Value.describe x}"
           )
-          |> std.List.find (r: r |> std.Value.lte Fail)
-          |> std.Option.unwrapOr Pass
         );
 
         forAllPairs = std.doc "Checks binary predicate `pred a b` across all pairs in `xs × xs`." (
           label: pred: xs:
-          xs
-          |> std.List.flatMap (
-            a:
-            xs
-            |> std.List.map (b: {
-              inherit a b;
-            })
-          )
-          |> self.forAll label ({ a, b }: pred a b)
+          xs |> std.List.product xs |> self.forAll label ({ fst, snd }: pred fst snd)
         );
 
         forAllTriples =
@@ -230,12 +287,14 @@
               |> std.List.flatMap (
                 a:
                 xs
-                |> std.List.flatMap (
-                  b:
-                  xs
-                  |> std.List.map (c: {
-                    inherit a b c;
-                  })
+                |> std.List.product xs
+                |> std.List.map (
+                  { fst, snd }:
+                  {
+                    inherit a;
+                    b = fst;
+                    c = snd;
+                  }
                 )
               )
               |> self.forAll label (
@@ -248,46 +307,6 @@
               )
             );
 
-        associative = std.doc "Checks `((a |> op b) |> op c) == (a |> op (b |> op c))` across all triples." (
-          label: op: self.forAllTriples label (a: b: c: ((a |> op b) |> op c) == (a |> op (b |> op c)))
-        );
-
-        commutative = std.doc "Checks `(a |> op b) == (b |> op a)` across all pairs." (
-          label: op: self.forAllPairs label (a: b: (a |> op b) == (b |> op a))
-        );
-
-        idempotent = std.doc "Checks `(a |> op a) == a` across all elements." (
-          label: op: self.forAll label (a: (a |> op a) == a)
-        );
-
-        reflexive = std.doc "Checks `a |> rel a` across all elements." (
-          label: rel: self.forAll label (a: a |> rel a)
-        );
-
-        symmetric = std.doc "Checks `(a |> rel b) == (b |> rel a)` across all pairs." (
-          label: rel: self.forAllPairs label (a: b: (a |> rel b) == (b |> rel a))
-        );
-
-        transitive = std.doc "Checks `(a |> rel b) && (b |> rel c) => (a |> rel c)` across all triples." (
-          label: rel:
-          self.forAllTriples label (
-            a: b: c:
-            !((a |> rel b) && (b |> rel c)) || (a |> rel c)
-          )
-        );
-
-        leftIdentity = std.doc "Checks `(id |> op x) == x` across all elements." (
-          label: id: op: self.forAll label (x: (id |> op x) == x)
-        );
-
-        rightIdentity = std.doc "Checks `(x |> op id) == x` across all elements." (
-          label: id: op: self.forAll label (x: (x |> op id) == x)
-        );
-
-        roundtrip = std.doc "Checks `(x |> encode |> decode) == x` across all elements." (
-          label: encode: decode: self.forAll label (x: (x |> encode |> decode) == x)
-        );
-
         run =
           std.doc
             "Runs all mirror-attached tests under `node`, returning `{ ok; passed; failed; failures; }`."
@@ -295,20 +314,20 @@
               node:
               let
                 entries = collectObject node;
-                split = entries |> std.List.partition ({ outcome, ... }: outcome |> std.Value.lte Pass);
                 failures =
-                  split.rest
-                  |> std.List.map (
+                  entries
+                  |> std.List.filterMap (
                     { name, outcome }:
-                    {
-                      inherit name;
-                      message = outcome |> std.Value.unwrap' Fail;
+                    outcome
+                    |> self.Outcome.match {
+                      Pass = std.Function.const std.Option.None;
+                      Fail = message: std.Option.Some { inherit name message; };
                     }
                   );
               in
               {
                 ok = std.List.isEmpty failures;
-                passed = std.List.length split.matched;
+                passed = std.List.length entries - std.List.length failures;
                 failed = std.List.length failures;
                 inherit failures;
               }

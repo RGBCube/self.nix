@@ -10,44 +10,48 @@
         firstMismatch = pred: self.fold (-1) (i: x: if i < 0 then if pred x then i - 1 else -i - 1 else i);
       in
       std.test.suite {
-        laws =
-          let
-            fixture = {
-              values = [
-                [ ]
-                [ 1 ]
-                [
-                  2
-                  3
-                ]
-              ];
-              x = 3;
-              f = x: x + 1;
-              g = x: x * 2;
-              u = [
-                (x: x + 1)
-                (x: x * 2)
-              ];
-              v = [
-                (x: x - 3)
-              ];
-              bindF = x: [
-                x
-                (x + 1)
-              ];
-              bindG = x: [
-                (x * 10)
-              ];
-            };
-          in
-          {
-            monoid = std.test.laws std.Monoid self fixture;
-            dualMonoid = std.test.laws std.Monoid self.Dual fixture;
-            monad = std.test.laws std.Monad self fixture;
-            alternative = std.test.laws std.Alternative self fixture;
-            traversable = std.test.laws std.Traversable self fixture;
+        monoid- = std.test.specOf std.Monoid;
+        monad- = std.test.specOf std.Monad;
+        alternative- = std.test.specOf std.Alternative;
+        traversable- = std.test.specOf std.Traversable;
+
+        target = self;
+        values = [
+          [ ]
+          [ 1 ]
+          [
+            2
+            3
+          ]
+        ];
+        x = 3;
+        f = x: x + 1;
+        g = x: x * 2;
+        u = [
+          (x: x + 1)
+          (x: x * 2)
+        ];
+        v = [ (x: x - 3) ];
+        bindF = x: [
+          x
+          (x + 1)
+        ];
+        bindG = x: [ (x * 10) ];
+
+        cases = {
+          dualMonoid = {
+            monoid- = std.test.specOf std.Monoid;
+            target = self.Dual;
+            values = [
+              [ ]
+              [ 1 ]
+              [
+                2
+                3
+              ]
+            ];
           };
-        parameterizedType =
+          parameterizedType =
           let
             ListInt = self std.Int;
           in
@@ -245,6 +249,7 @@
               "b"
             ];
           };
+        };
       }
       <| (
         std.Value.Parameterized (L: L std.Any) (type: std.Value.List { tail = type; })

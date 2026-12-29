@@ -7,56 +7,54 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws =
-          let
-            fixture = {
-              values = [
-                (self.Ok 3)
-                (self.Err "e")
-              ];
-              x = 5;
-              f = x: x + 1;
-              g = x: x * 2;
-              u = self.Ok (x: x + 10);
-              v = self.Ok (x: x * 2);
-              bindF = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
-              bindG = x: self.Ok (x * 2);
-            };
-          in
-          {
-            monad = std.test.laws std.Monad self fixture;
-            traversable = std.test.laws std.Traversable self fixture;
-          };
-        sequenceOk =
-          (
-            [
-              (self.Ok 1)
-              (self.Ok 2)
-            ]
-            |> std.List.sequence self
-          )
-          |> std.test.eq (
-            self.Ok [
-              1
-              2
-            ]
-          );
-        sequenceErr =
-          (
-            [
-              (self.Ok 1)
-              (self.Err "bad")
-            ]
-            |> std.List.sequence self
-          )
-          |> std.test.eq (self.Err "bad");
-        unwrapOkOrErr =
-          ((self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr)) |> std.test.eq 8;
-        swap = (self.Ok 1 |> self.swap) |> std.test.eq (self.Err 1);
-        fromOptionSome = (std.Option.Some 7 |> self.fromOption "missing") |> std.test.eq (self.Ok 7);
-        fromOptionNone = (std.Option.None |> self.fromOption "missing") |> std.test.eq (self.Err "missing");
-        toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
-        flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
+        monad- = std.test.specOf std.Monad;
+        traversable- = std.test.specOf std.Traversable;
+
+        target = self;
+        values = [
+          (self.Ok 3)
+          (self.Err "e")
+        ];
+        x = 5;
+        f = x: x + 1;
+        g = x: x * 2;
+        u = self.Ok (x: x + 10);
+        v = self.Ok (x: x * 2);
+        bindF = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
+        bindG = x: self.Ok (x * 2);
+
+        cases = {
+          sequenceOk =
+            (
+              [
+                (self.Ok 1)
+                (self.Ok 2)
+              ]
+              |> std.List.sequence self
+            )
+            |> std.test.eq (
+              self.Ok [
+                1
+                2
+              ]
+            );
+          sequenceErr =
+            (
+              [
+                (self.Ok 1)
+                (self.Err "bad")
+              ]
+              |> std.List.sequence self
+            )
+            |> std.test.eq (self.Err "bad");
+          unwrapOkOrErr =
+            ((self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr)) |> std.test.eq 8;
+          swap = (self.Ok 1 |> self.swap) |> std.test.eq (self.Err 1);
+          fromOptionSome = (std.Option.Some 7 |> self.fromOption "missing") |> std.test.eq (self.Ok 7);
+          fromOptionNone = (std.Option.None |> self.fromOption "missing") |> std.test.eq (self.Err "missing");
+          toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
+          flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
+        };
       }
       <| (
         std.Value.Parameterized (R: R std.Any std.Any) (

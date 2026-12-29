@@ -6,15 +6,27 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        append =
-          std.test.law "semigroup" (
-            { values, ... }:
-            {
-              associativity = values |> std.test.associative "Semigroup.associativity" self.append;
-            }
-          )
-          <| std.Value.abstract std.Callable;
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          {
+            spec- = std.test.Spec;
+
+            cases.std.Semigroup = {
+              conforms = self.target |> std.test.implements std.Semigroup;
+              associativity =
+                self.values
+                |> std.test.forAllTriples "std.Semigroup.associativity" (
+                  a: b: c:
+                  ((a |> self.target.append b) |> self.target.append c)
+                  == (a |> self.target.append (b |> self.target.append c))
+                );
+            };
+          }
+        )
+      )
+      <| {
+        append = std.Value.abstract std.Callable;
 
         concat1 =
           xs:

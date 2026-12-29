@@ -701,82 +701,84 @@
             B = self.Bound;
           in
           std.test.suite {
-            laws = std.test.laws std.Lattice V {
-              values = [
-                std.Never
-                std.Any
-                std.Int
-                std.Float
-                (std.Int |> V.join std.Float)
-                std.String
-                1
-                "hi"
-                (B.gte 0)
-                (B.lte 10)
-                (B.gte 0 |> V.meet (B.lte 10))
-                (std.Int |> V.join std.String)
-                ({ a = std.Int; } |> V.open)
-                { a = 1; }
-              ];
-            };
+            lattice- = std.test.specOf std.Lattice;
+            target = V;
+            values = [
+              std.Never
+              std.Any
+              std.Int
+              std.Float
+              (std.Int |> V.join std.Float)
+              std.String
+              1
+              "hi"
+              (B.gte 0)
+              (B.lte 10)
+              (B.gte 0 |> V.meet (B.lte 10))
+              (std.Int |> V.join std.String)
+              ({ a = std.Int; } |> V.open)
+              { a = 1; }
+            ];
 
-            validatePath =
-              let
-                schema = {
-                  server = {
-                    port = std.Int |> V.meet (B.gte 1) |> V.meet (B.lte 65535);
+            cases = {
+              validatePath =
+                let
+                  schema = {
+                    server = {
+                      port = std.Int |> V.meet (B.gte 1) |> V.meet (B.lte 65535);
+                    };
                   };
-                };
-                err = { server.port = 99999; } |> V.validate schema |> std.Result.unwrapErr';
-              in
-              err.path
-              |> std.test.eq [
-                "server"
-                "port"
-              ];
+                  err = { server.port = 99999; } |> V.validate schema |> std.Result.unwrapErr';
+                in
+                err.path
+                |> std.test.eq [
+                  "server"
+                  "port"
+                ];
 
-            callableFunctor =
-              let
-                fnAttrs = {
-                  a = 1;
-                  __functor = self: x: x + self.a;
-                };
-                schema = std.Callable |> V.meet ({ a = std.Int; } |> V.open);
-              in
-              (
-                (fnAttrs |> V.lte schema)
-                && (({ __functor = std.Function; } |> V.open) |> V.lte std.Callable)
-                && (std.Callable |> V.disjoint std.Int)
-              )
-              |> std.test.ok;
-
-            predicatesAndHelpers = {
-              isNeverTrue = (V.isNever std.Never) |> std.test.ok;
-              isNeverFalse = !(V.isNever std.Int) |> std.test.ok;
-              isAnyTrue = (V.isAny std.Any) |> std.test.ok;
-              isAnyFalse = !(V.isAny std.Int) |> std.test.ok;
-              isConcreteTrue = (V.isConcrete { a = [ 1 "hi" ]; }) |> std.test.ok;
-              isConcreteFalse = !(V.isConcrete { a = std.Int; }) |> std.test.ok;
-              isLatticeTrue = (V.isLattice std.Int) |> std.test.ok;
-              isLatticeFalse = !(V.isLattice 42) |> std.test.ok;
-              checkOk = (42 |> V.check std.Int) |> std.test.eq (std.Option.Some 42);
-              checkBad = ("hi" |> V.check std.Int) |> std.test.eq std.Option.None;
-              checkThrows = std.test.throws ("hi" |> V.check' std.Int);
-              unwrapOk = (std.Option.Some 7 |> V.unwrap std.Option.Some) |> std.test.eq (std.Option.Some 7);
-              unwrapBad = (std.Option.None |> V.unwrap std.Option.Some) |> std.test.eq std.Option.None;
-              unwrapThrows = std.test.throws (std.Option.None |> V.unwrap' std.Option.Some);
-              openCloseAttrs =
+              callableFunctor =
+                let
+                  fnAttrs = {
+                    a = 1;
+                    __functor = self: x: x + self.a;
+                  };
+                  schema = std.Callable |> V.meet ({ a = std.Int; } |> V.open);
+                in
                 (
-                  ({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open))
-                  && !({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open |> V.close))
+                  (fnAttrs |> V.lte schema)
+                  && (({ __functor = std.Function; } |> V.open) |> V.lte std.Callable)
+                  && (std.Callable |> V.disjoint std.Int)
                 )
                 |> std.test.ok;
-              openCloseList =
-                (
-                  ([ 1 "x" ] |> V.lte ([ std.Int ] |> V.open))
-                  && !([ 1 2 ] |> V.lte (V.List { elems = [ std.Int ]; tail = std.Int; } |> V.close))
-                )
-                |> std.test.ok;
+
+              predicatesAndHelpers = {
+                isNeverTrue = (V.isNever std.Never) |> std.test.ok;
+                isNeverFalse = !(V.isNever std.Int) |> std.test.ok;
+                isAnyTrue = (V.isAny std.Any) |> std.test.ok;
+                isAnyFalse = !(V.isAny std.Int) |> std.test.ok;
+                isConcreteTrue = (V.isConcrete { a = [ 1 "hi" ]; }) |> std.test.ok;
+                isConcreteFalse = !(V.isConcrete { a = std.Int; }) |> std.test.ok;
+                isLatticeTrue = (V.isLattice std.Int) |> std.test.ok;
+                isLatticeFalse = !(V.isLattice 42) |> std.test.ok;
+                checkOk = (42 |> V.check std.Int) |> std.test.eq (std.Option.Some 42);
+                checkBad = ("hi" |> V.check std.Int) |> std.test.eq std.Option.None;
+                checkThrows = std.test.throws ("hi" |> V.check' std.Int);
+                unwrapOk = (std.Option.Some 7 |> V.unwrap std.Option.Some) |> std.test.eq (std.Option.Some 7);
+                unwrapBad = (std.Option.None |> V.unwrap std.Option.Some) |> std.test.eq std.Option.None;
+                unwrapThrows = std.test.throws (std.Option.None |> V.unwrap' std.Option.Some);
+                openCloseAttrs =
+                  (
+                    ({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open))
+                    && !({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open |> V.close))
+                  )
+                  |> std.test.ok;
+                openCloseList =
+                  (
+                    ([ 1 "x" ] |> V.lte ([ std.Int ] |> V.open))
+                    && !([ 1 2 ] |> V.lte (V.List { elems = [ std.Int ]; tail = std.Int; } |> V.close))
+                  )
+                  |> std.test.ok;
+              };
             };
           }
           <| {

@@ -7,52 +7,37 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = {
-          ord = std.test.laws std.Ord self {
-            values = [
-              (-5)
-              0
-              1
-              42
-            ];
-          };
-          sum = std.test.laws std.Monoid self.Sum {
-            values = [
-              (-3)
-              0
-              2
-              7
-            ];
-          };
-          product = std.test.laws std.Monoid self.Product {
-            values = [
-              (-2)
-              0
-              1
-              3
-            ];
-          };
+        ord- = std.test.specOf std.Ord;
+        target = self;
+        values = [
+          (-5)
+          0
+          1
+          42
+        ];
+
+        cases = {
+          arith =
+            (
+              10
+              |> self.add 5
+              |> self.sub 3
+              |> self.mul 2
+            )
+            |> std.test.eq 24;
+          divSafe = (7 |> self.div 2) |> std.test.eq (std.Option.Some 3);
+          divZero = (7 |> self.div 0) |> std.test.eq std.Option.None;
+          divZeroThrows = std.test.throws (7 |> self.div' 0);
+          modSafe = (7 |> self.mod 3) |> std.test.eq (std.Option.Some 1);
+          modZero = (7 |> self.mod 0) |> std.test.eq std.Option.None;
+          negAbs = ((-5 |> self.abs) + (3 |> self.neg)) |> std.test.eq 2;
+          clamp = (15 |> self.clamp 0 10) |> std.test.eq 10;
+          parity = ((4 |> self.isEven) && (5 |> self.isOdd)) |> std.test.ok;
+          parseOk = ("-42" |> self.parse) |> std.test.eq (std.Option.Some (-42));
+          parseBad = ("042" |> self.parse) |> std.test.eq std.Option.None;
+          parseThrows = std.test.throws ("abc" |> self.parse');
+          toFloat = (42 |> self.toFloat) |> std.test.fits std.Float;
         };
-        arith =
-          (
-            10
-            |> self.add 5
-            |> self.sub 3
-            |> self.mul 2
-          )
-          |> std.test.eq 24;
-        divSafe = (7 |> self.div 2) |> std.test.eq (std.Option.Some 3);
-        divZero = (7 |> self.div 0) |> std.test.eq std.Option.None;
-        divZeroThrows = std.test.throws (7 |> self.div' 0);
-        modSafe = (7 |> self.mod 3) |> std.test.eq (std.Option.Some 1);
-        modZero = (7 |> self.mod 0) |> std.test.eq std.Option.None;
-        negAbs = ((-5 |> self.abs) + (3 |> self.neg)) |> std.test.eq 2;
-        clamp = (15 |> self.clamp 0 10) |> std.test.eq 10;
-        parity = ((4 |> self.isEven) && (5 |> self.isOdd)) |> std.test.ok;
-        parseOk = ("-42" |> self.parse) |> std.test.eq (std.Option.Some (-42));
-        parseBad = ("042" |> self.parse) |> std.test.eq std.Option.None;
-        parseThrows = std.test.throws ("abc" |> self.parse');
-        toFloat = (42 |> self.toFloat) |> std.test.fits std.Float;
       }
       <| {
         value- = std.Value.Atom "std.Int";
@@ -89,8 +74,18 @@
         Sum =
           std.doc "Additive integer Monoid (`empty = 0`, `append = +`)."
           <| std.object (
-            { std, ... }:
-            {
+            { self, std, ... }:
+            std.test.suite {
+              monoid- = std.test.specOf std.Monoid;
+              target = self;
+              values = [
+                (-3)
+                0
+                2
+                7
+              ];
+            }
+            <| {
               monoid- = std.Monoid;
               empty = 0;
               append = y: x: x + y;
@@ -100,8 +95,18 @@
         Product =
           std.doc "Multiplicative integer Monoid (`empty = 1`, `append = *`)."
           <| std.object (
-            { std, ... }:
-            {
+            { self, std, ... }:
+            std.test.suite {
+              monoid- = std.test.specOf std.Monoid;
+              target = self;
+              values = [
+                (-2)
+                0
+                1
+                3
+              ];
+            }
+            <| {
               monoid- = std.Monoid;
               empty = 1;
               append = y: x: x * y;

@@ -22,64 +22,59 @@
           |> org.nixos.nix.String.copyContextFrom s;
       in
       std.test.suite {
-        laws = {
-          monoid = std.test.laws std.Monoid self {
-            values = [
-              ""
+        monoid- = std.test.specOf std.Monoid;
+        ord- = std.test.specOf std.Ord;
+        target = self;
+        values = [
+          ""
+          "a"
+          "ab"
+          "b"
+        ];
+
+        cases = {
+          slice = ("abcdef" |> self.slice 1 4) |> std.test.eq "bcd";
+          stripStart = ("hello world" |> self.stripStart "hello ") |> std.test.eq (std.Option.Some "world");
+          stripEnd = ("hello.nix" |> self.stripEnd ".nix") |> std.test.eq (std.Option.Some "hello");
+          caseConv = ("Hello" |> self.toUpper |> self.toLower) |> std.test.eq "hello";
+          contains = ("foobar" |> self.contains "oba") |> std.test.ok;
+          split =
+            ("a,b,c" |> self.split ",")
+            |> std.test.eq [
               "a"
-              "bc"
-            ];
-          };
-          ord = std.test.laws std.Ord self {
-            values = [
-              ""
-              "a"
-              "ab"
               "b"
+              "c"
             ];
-          };
+          lines =
+            ("a\nb\r\nc\n" |> self.lines)
+            |> std.test.eq [
+              "a"
+              "b"
+              "c"
+            ];
+          linesEmpty = ("" |> self.lines) |> std.test.eq std.List.empty;
+          words =
+            ("  foo\tbar\nbaz " |> self.words)
+            |> std.test.eq [
+              "foo"
+              "bar"
+              "baz"
+            ];
+          trim = ("  hi \n" |> self.trim) |> std.test.eq "hi";
+          trimMatches = ("///foo///" |> self.trimMatches "/") |> std.test.eq "foo";
+          trimAny =
+            (
+              ".rs.foo.nix"
+              |> self.trimAny [
+                ".rs"
+                ".nix"
+                "."
+              ]
+            )
+            |> std.test.eq "foo";
+          trimBy = ("0004200" |> self.trimBy (std.cmp.eq "0")) |> std.test.eq "42";
+          times = ("ab" |> self.times 3) |> std.test.eq "ababab";
         };
-        slice = ("abcdef" |> self.slice 1 4) |> std.test.eq "bcd";
-        stripStart = ("hello world" |> self.stripStart "hello ") |> std.test.eq (std.Option.Some "world");
-        stripEnd = ("hello.nix" |> self.stripEnd ".nix") |> std.test.eq (std.Option.Some "hello");
-        caseConv = ("Hello" |> self.toUpper |> self.toLower) |> std.test.eq "hello";
-        contains = ("foobar" |> self.contains "oba") |> std.test.ok;
-        split =
-          ("a,b,c" |> self.split ",")
-          |> std.test.eq [
-            "a"
-            "b"
-            "c"
-          ];
-        lines =
-          ("a\nb\r\nc\n" |> self.lines)
-          |> std.test.eq [
-            "a"
-            "b"
-            "c"
-          ];
-        linesEmpty = ("" |> self.lines) |> std.test.eq std.List.empty;
-        words =
-          ("  foo\tbar\nbaz " |> self.words)
-          |> std.test.eq [
-            "foo"
-            "bar"
-            "baz"
-          ];
-        trim = ("  hi \n" |> self.trim) |> std.test.eq "hi";
-        trimMatches = ("///foo///" |> self.trimMatches "/") |> std.test.eq "foo";
-        trimAny =
-          (
-            ".rs.foo.nix"
-            |> self.trimAny [
-              ".rs"
-              ".nix"
-              "."
-            ]
-          )
-          |> std.test.eq "foo";
-        trimBy = ("0004200" |> self.trimBy (std.cmp.eq "0")) |> std.test.eq "42";
-        times = ("ab" |> self.times 3) |> std.test.eq "ababab";
       }
       <| {
         value- = std.Value.Atom "std.String";

@@ -6,93 +6,70 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        top =
-          std.test.law "lattice" (
-            { values, ... }:
-            {
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          let
+            L = self.target;
+          in
+          {
+            spec- = std.test.Spec;
+
+            cases.std.Lattice = {
+              conforms = L |> std.test.implements std.Lattice;
               topBound =
-                values
-                |> std.test.forAll "Lattice.topBound" (
-                  a: (a |> self.lte self.top) && (a |> self.meet self.top |> self.eq a)
-                );
-            }
-          )
-          <| std.Value.abstract std.Any;
-
-        bottom =
-          std.test.law "lattice" (
-            { values, ... }:
-            {
+                self.values
+                |> std.test.forAll "std.Lattice.topBound" (a: (a |> L.lte L.top) && (a |> L.meet L.top |> L.eq a));
               bottomBound =
-                values
-                |> std.test.forAll "Lattice.bottomBound" (
-                  a: (self.bottom |> self.lte a) && (a |> self.join self.bottom |> self.eq a)
+                self.values
+                |> std.test.forAll "std.Lattice.bottomBound" (
+                  a: (L.bottom |> L.lte a) && (a |> L.join L.bottom |> L.eq a)
                 );
-            }
-          )
-          <| std.Value.abstract std.Any;
-
-        lte =
-          std.test.law "lattice" (
-            { values, ... }:
-            {
-              reflexivity = values |> std.test.reflexive "Lattice.reflexivity" self.lte;
+              reflexivity = self.values |> std.test.forAll "std.Lattice.reflexivity" (a: a |> L.lte a);
               orderConsistency =
-                values
-                |> std.test.forAllPairs "Lattice.orderConsistency" (
+                self.values
+                |> std.test.forAllPairs "std.Lattice.orderConsistency" (
                   a: b:
                   let
-                    le = a |> self.lte b;
+                    le = a |> L.lte b;
                   in
-                  le == (a |> self.meet b |> self.eq a) && le == (a |> self.join b |> self.eq b)
+                  le == (a |> L.meet b |> L.eq a) && le == (a |> L.join b |> L.eq b)
                 );
-            }
-          )
-          <| std.Value.abstract std.Callable;
-
-        meet =
-          std.test.law "lattice" (
-            { values, ... }:
-            {
               meetComm =
-                values
-                |> std.test.forAllPairs "Lattice.meetComm" (a: b: a |> self.meet b |> self.eq (b |> self.meet a));
-              meetIdemp = values |> std.test.forAll "Lattice.meetIdemp" (a: a |> self.meet a |> self.eq a);
+                self.values
+                |> std.test.forAllPairs "std.Lattice.meetComm" (a: b: a |> L.meet b |> L.eq (b |> L.meet a));
+              meetIdemp = self.values |> std.test.forAll "std.Lattice.meetIdemp" (a: a |> L.meet a |> L.eq a);
               meetAssoc =
-                values
-                |> std.test.forAllTriples "Lattice.meetAssoc" (
+                self.values
+                |> std.test.forAllTriples "std.Lattice.meetAssoc" (
                   a: b: c:
-                  (a |> self.meet b) |> self.meet c |> self.eq (a |> self.meet (b |> self.meet c))
+                  (a |> L.meet b) |> L.meet c |> L.eq (a |> L.meet (b |> L.meet c))
+                );
+              joinComm =
+                self.values
+                |> std.test.forAllPairs "std.Lattice.joinComm" (a: b: a |> L.join b |> L.eq (b |> L.join a));
+              joinIdemp = self.values |> std.test.forAll "std.Lattice.joinIdemp" (a: a |> L.join a |> L.eq a);
+              joinAssoc =
+                self.values
+                |> std.test.forAllTriples "std.Lattice.joinAssoc" (
+                  a: b: c:
+                  (a |> L.join b) |> L.join c |> L.eq (a |> L.join (b |> L.join c))
                 );
               absorption =
-                values
-                |> std.test.forAllPairs "Lattice.absorption" (
-                  a: b:
-                  (a |> self.meet (a |> self.join b) |> self.eq a)
-                  && (a |> self.join (a |> self.meet b) |> self.eq a)
+                self.values
+                |> std.test.forAllPairs "std.Lattice.absorption" (
+                  a: b: (a |> L.meet (a |> L.join b) |> L.eq a) && (a |> L.join (a |> L.meet b) |> L.eq a)
                 );
-            }
-          )
-          <| std.Value.abstract std.Callable;
-
-        join =
-          std.test.law "lattice" (
-            { values, ... }:
-            {
-              joinComm =
-                values
-                |> std.test.forAllPairs "Lattice.joinComm" (a: b: a |> self.join b |> self.eq (b |> self.join a));
-              joinIdemp = values |> std.test.forAll "Lattice.joinIdemp" (a: a |> self.join a |> self.eq a);
-              joinAssoc =
-                values
-                |> std.test.forAllTriples "Lattice.joinAssoc" (
-                  a: b: c:
-                  (a |> self.join b) |> self.join c |> self.eq (a |> self.join (b |> self.join c))
-                );
-            }
-          )
-          <| std.Value.abstract std.Callable;
+            };
+          }
+        )
+      )
+      <| {
+        top = std.Value.abstract std.Any;
+        bottom = std.Value.abstract std.Any;
+        lte = std.Value.abstract std.Callable;
+        meet = std.Value.abstract std.Callable;
+        join = std.Value.abstract std.Callable;
 
         gte = b: a: b |> self.lte a;
         eq = b: a: (a |> self.lte b) && (b |> self.lte a);

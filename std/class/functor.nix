@@ -6,25 +6,32 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        map =
-          std.test.law "functor" (
-            {
-              values,
-              f,
-              g,
-              ...
-            }:
-            {
-              identity = values |> std.test.forAll "Functor.identity" (v: (v |> self.map std.Function.id) == v);
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          {
+            spec- = std.test.Spec;
+            f = std.Value.abstract std.Callable;
+            g = std.Value.abstract std.Callable;
+
+            cases.std.Functor = {
+              conforms = self.target |> std.test.implements std.Functor;
+              identity =
+                self.values
+                |> std.test.forAll "std.Functor.identity" (v: (v |> self.target.map std.Function.id) == v);
               composition =
-                values
-                |> std.test.forAll "Functor.composition" (
-                  v: (v |> self.map (std.Function.compose f g)) == (v |> self.map g |> self.map f)
+                self.values
+                |> std.test.forAll "std.Functor.composition" (
+                  v:
+                  (v |> self.target.map (std.Function.compose self.f self.g))
+                  == (v |> self.target.map self.g |> self.target.map self.f)
                 );
-            }
-          )
-          <| std.Value.abstract std.Callable;
+            };
+          }
+        )
+      )
+      <| {
+        map = std.Value.abstract std.Callable;
 
         as = value: fa: fa |> self.map (std.Function.const value);
         void = fa: fa |> self.as std.Unit;

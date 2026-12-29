@@ -7,21 +7,24 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = std.test.laws std.Monoid self {
-          values = [
-            self.Less
-            self.Equal
-            self.Greater
-          ];
+        monoid- = std.test.specOf std.Monoid;
+        target = self;
+        values = [
+          self.Less
+          self.Equal
+          self.Greater
+        ];
+
+        cases = {
+          invert = self.invert self.Less |> std.test.eq self.Greater;
+          lexicographic =
+            (self.concat [
+              self.Equal
+              self.Less
+              self.Greater
+            ])
+            |> std.test.eq self.Less;
         };
-        invert = self.invert self.Less |> std.test.eq self.Greater;
-        lexicographic =
-          (self.concat [
-            self.Equal
-            self.Less
-            self.Greater
-          ])
-          |> std.test.eq self.Less;
       }
       <| {
         variant- = std.Value.Variant { inherit (self) Less Equal Greater; };
@@ -63,47 +66,47 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          {
+            eq- = std.test.specOf std.Eq;
+
+            cases.std.Ord = {
+              conforms = self.target |> std.test.implements std.Ord;
+              antisymmetry =
+                self.values
+                |> std.test.forAllPairs "std.Ord.antisymmetry" (
+                  a: b: (a |> self.target.compare b) == (b |> self.target.compare a |> std.Ordering.invert)
+                );
+              eqConsistency =
+                self.values
+                |> std.test.forAllPairs "std.Ord.eqConsistency" (
+                  a: b: (a |> self.target.eq b) == ((a |> self.target.compare b) == std.Ordering.Equal)
+                );
+              totality =
+                self.values
+                |> std.test.forAllPairs "std.Ord.totality" (
+                  a: b: (a |> self.target.lte b) || (b |> self.target.lte a)
+                );
+              transitivity =
+                self.values
+                |> std.test.forAllTriples "std.Ord.transitivity" (
+                  a: b: c:
+                  !((a |> self.target.lte b) && (b |> self.target.lte c)) || (a |> self.target.lte c)
+                );
+              sortIsSorted = self.values |> self.target.sort |> self.target.isSorted |> std.test.ok;
+            };
+          }
+        )
+      )
+      <| {
         eq- = std.Eq;
 
-        compare =
-          std.test.law "ord" (
-            { values, ... }:
-            {
-              antisymmetry =
-                values
-                |> std.test.forAllPairs "Ord.antisymmetry" (
-                  a: b: (a |> self.compare b) == (b |> self.compare a |> std.Ordering.invert)
-                );
-            }
-          )
-          <| std.Value.abstract std.Callable;
-
-        eq =
-          std.test.law "ord" (
-            { values, ... }:
-            {
-              eqConsistency =
-                values
-                |> std.test.forAllPairs "Ord.eqConsistency" (
-                  a: b: (a |> self.eq b) == ((a |> self.compare b) == std.Ordering.Equal)
-                );
-            }
-          )
-          <| (other: x: (x |> self.compare other) == std.Ordering.Equal);
-
+        compare = std.Value.abstract std.Callable;
+        eq = other: x: (x |> self.compare other) == std.Ordering.Equal;
         lt = other: x: (x |> self.compare other) == std.Ordering.Less;
-
-        lte =
-          std.test.law "ord" (
-            { values, ... }:
-            {
-              totality = values |> std.test.forAllPairs "Ord.totality" (a: b: (a |> self.lte b) || (b |> self.lte a));
-              transitivity = values |> std.test.transitive "Ord.transitivity" self.lte;
-            }
-          )
-          <| (other: x: (x |> self.compare other) != std.Ordering.Greater);
-
+        lte = other: x: (x |> self.compare other) != std.Ordering.Greater;
         gt = other: x: (x |> self.compare other) == std.Ordering.Greater;
         gte = other: x: (x |> self.compare other) != std.Ordering.Less;
         min = other: x: if x |> self.lte other then x else other;
@@ -111,16 +114,7 @@
         clamp =
           lo: hi: x:
           x |> self.max lo |> self.min hi;
-
-        sort =
-          std.test.law "ord" (
-            { values, ... }:
-            {
-              sortIsSorted = values |> self.sort |> self.isSorted |> std.test.ok;
-            }
-          )
-          <| (xs: xs |> std.List.sortBy (a: b: a |> self.lt b));
-
+        sort = xs: xs |> std.List.sortBy (a: b: a |> self.lt b);
         isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
       }
     );

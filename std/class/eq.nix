@@ -6,26 +6,36 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        eq =
-          std.test.law "eq" (
-            { values, ... }:
-            {
-              reflexivity = values |> std.test.reflexive "Eq.reflexivity" self.eq;
-              symmetry = values |> std.test.symmetric "Eq.symmetry" self.eq;
-              transitivity = values |> std.test.transitive "Eq.transitivity" self.eq;
-            }
-          )
-          <| std.Value.abstract std.Callable;
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          {
+            spec- = std.test.Spec;
 
-        ne =
-          std.test.law "eq" (
-            { values, ... }:
-            {
-              negation = values |> std.test.forAllPairs "Eq.negation" (a: b: (a |> self.ne b) == !(a |> self.eq b));
-            }
-          )
-          <| (other: x: !(x |> self.eq other));
+            cases.std.Eq = {
+              conforms = self.target |> std.test.implements std.Eq;
+              reflexivity = self.values |> std.test.forAll "std.Eq.reflexivity" (a: a |> self.target.eq a);
+              symmetry =
+                self.values
+                |> std.test.forAllPairs "std.Eq.symmetry" (a: b: (a |> self.target.eq b) == (b |> self.target.eq a));
+              transitivity =
+                self.values
+                |> std.test.forAllTriples "std.Eq.transitivity" (
+                  a: b: c:
+                  !((a |> self.target.eq b) && (b |> self.target.eq c)) || (a |> self.target.eq c)
+                );
+              negation =
+                self.values
+                |> std.test.forAllPairs "std.Eq.negation" (
+                  a: b: (a |> self.target.ne b) == !(a |> self.target.eq b)
+                );
+            };
+          }
+        )
+      )
+      <| {
+        eq = std.Value.abstract std.Callable;
+        ne = other: x: !(x |> self.eq other);
       }
     );
 }

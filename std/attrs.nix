@@ -7,94 +7,84 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = {
-          monoid = std.test.laws std.Monoid self {
-            values = [
-              { }
-              { a = 1; }
+        monoid- = std.test.specOf std.Monoid;
+        target = self;
+        values = [
+          { }
+          { a = 1; }
+          {
+            a = 2;
+            b = 3;
+          }
+        ];
+
+        cases = {
+          setPath =
+            ({ } |> self.setPath [ "a" "b" ] 42)
+            |> std.test.eq {
+              a.b = 42;
+            };
+          getPath =
+            (
               {
-                a = 2;
-                b = 3;
+                a.b = 42;
               }
-            ];
-          };
-          valuesTraversable = std.test.laws std.Traversable self.Values {
-            values = [
-              { }
+              |> self.getPath [
+                "a"
+                "b"
+              ]
+            )
+            |> std.test.eq (std.Option.Some 42);
+          removePath =
+            (
               {
+                a = {
+                  b = 1;
+                  c = 2;
+                };
+              }
+              |> self.removePath [
+                "a"
+                "b"
+              ]
+            )
+            |> std.test.eq { a.c = 2; };
+          selectAndOmit =
+            let
+              m = {
                 a = 1;
                 b = 2;
-              }
-            ];
-            f = x: x + 1;
-            g = x: x * 2;
-          };
-        };
-        setPath =
-          ({ } |> self.setPath [ "a" "b" ] 42)
-          |> std.test.eq {
-            a.b = 42;
-          };
-        getPath =
-          (
-            {
-              a.b = 42;
-            }
-            |> self.getPath [
-              "a"
-              "b"
-            ]
-          )
-          |> std.test.eq (std.Option.Some 42);
-        removePath =
-          (
-            {
-              a = {
-                b = 1;
-                c = 2;
+                c = 3;
               };
-            }
-            |> self.removePath [
-              "a"
-              "b"
-            ]
-          )
-          |> std.test.eq { a.c = 2; };
-        selectAndOmit =
-          let
-            m = {
-              a = 1;
-              b = 2;
-              c = 3;
+            in
+            ((m |> self.select [ "a" "c" ]) == { a = 1; c = 3; } && (m |> self.omit [ "b" ]) == { a = 1; c = 3; })
+            |> std.test.ok;
+          mapKeys =
+            ({ a = 1; b = 2; } |> self.mapKeys (k: "k_${k}"))
+            |> std.test.eq {
+              k_a = 1;
+              k_b = 2;
             };
-          in
-          ((m |> self.select [ "a" "c" ]) == { a = 1; c = 3; } && (m |> self.omit [ "b" ]) == { a = 1; c = 3; })
-          |> std.test.ok;
-        mapKeys =
-          ({ a = 1; b = 2; } |> self.mapKeys (k: "k_${k}"))
-          |> std.test.eq {
-            k_a = 1;
-            k_b = 2;
-          };
-        traverseValidation =
-          let
-            V = std.Validation;
-            checkPos = x: if x > 0 then V.Valid x else V.Invalid [ "bad:${toString x}" ];
-          in
-          (
-            {
-              a = 1;
-              b = -2;
-              c = 0;
-            }
-            |> self.Values.traverse V checkPos
-          )
-          |> std.test.eq (
-            V.Invalid [
-              "bad:-2"
-              "bad:0"
-            ]
-          );
+          traverseValidation =
+            let
+              V = std.Validation;
+              checkPos = x: if x > 0 then V.Valid x else V.Invalid [ "bad:${toString x}" ];
+            in
+            (
+              {
+                a = 1;
+                b = -2;
+                c = 0;
+              }
+              |> self.Values.traverse V checkPos
+            )
+            |> std.test.eq (
+              V.Invalid [
+                "bad:-2"
+                "bad:0"
+              ]
+            );
+        };
       }
       <| (
         std.Value.Parameterized (A: A std.Any) (type: std.Value.Attrs { rest = type; })
@@ -258,19 +248,32 @@
         Values =
           std.doc "Value-focused `Functor`, `Foldable`, and `Traversable` dictionary for attrsets (like Haskell's `Map k`)."
           <| std.object (
-            { std, ... }:
-            {
+            { self, std, ... }:
+            std.test.suite {
+              traversable- = std.test.specOf std.Traversable;
+              target = self;
+              values = [
+                { }
+                {
+                  a = 1;
+                  b = 2;
+                }
+              ];
+              f = x: x + 1;
+              g = x: x * 2;
+            }
+            <| {
               traversable- = std.Traversable;
 
-              map = self.mapValues;
+              map = std.Attrs.mapValues;
               fold =
                 init: f: attrs:
-                attrs |> self.values |> std.List.fold init f;
+                attrs |> std.Attrs.values |> std.List.fold init f;
               traverse =
                 A: f: attrs:
                 attrs
-                |> self.entries
-                |> std.List.fold (A.pure self.empty) (
+                |> std.Attrs.entries
+                |> std.List.fold (A.pure std.Attrs.empty) (
                   acc:
                   { name, value }:
                   A.pure (m: v: m // { ${name} = v; }) |> A.ap acc |> A.ap (f value)

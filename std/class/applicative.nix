@@ -6,55 +6,48 @@
     ''
     <| std.object (
       { self, std, ... }:
-      {
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          let
+            A = self.target;
+          in
+          {
+            functor- = std.test.specOf std.Functor;
+            x = std.Value.abstract std.Any;
+            u = std.Value.abstract std.Any;
+            v = std.Value.abstract std.Any;
+
+            cases.std.Applicative = {
+              conforms = A |> std.test.implements std.Applicative;
+              identity =
+                self.values
+                |> std.test.forAll "std.Applicative.identity" (w: (A.pure std.Function.id |> A.ap w) == w);
+              homomorphism = ((A.pure self.f |> A.ap (A.pure self.x)) == A.pure (self.f self.x)) |> std.test.ok;
+              interchange =
+                ((self.u |> A.ap (A.pure self.x)) == (A.pure (fn: fn self.x) |> A.ap self.u)) |> std.test.ok;
+              composition =
+                self.values
+                |> std.test.forAll "std.Applicative.composition" (
+                  w:
+                  (A.pure std.Function.compose |> A.ap self.u |> A.ap self.v |> A.ap w)
+                  == (self.u |> A.ap (self.v |> A.ap w))
+                );
+              functorConsistency =
+                self.values
+                |> std.test.forAll "std.Applicative.functorConsistency" (
+                  w: (w |> A.map self.f) == (A.pure self.f |> A.ap w)
+                );
+            };
+          }
+        )
+      )
+      <| {
         functor- = std.Functor;
 
         pure = std.Value.abstract std.Callable;
-
-        ap =
-          std.test.law "applicative" (
-            {
-              values,
-              f,
-              x,
-              u,
-              v,
-              ...
-            }:
-            {
-              identity =
-                values |> std.test.forAll "Applicative.identity" (w: (self.pure std.Function.id |> self.ap w) == w);
-              homomorphism = ((self.pure f |> self.ap (self.pure x)) == self.pure (f x)) |> std.test.ok;
-              interchange = ((u |> self.ap (self.pure x)) == (self.pure (fn: fn x) |> self.ap u)) |> std.test.ok;
-              composition =
-                values
-                |> std.test.forAll "Applicative.composition" (
-                  w:
-                  (
-                    self.pure std.Function.compose
-                    |> self.ap u
-                    |> self.ap v
-                    |> self.ap w
-                  ) == (u |> self.ap (v |> self.ap w))
-                );
-            }
-          )
-          <| std.Value.abstract std.Callable;
-
-        map =
-          std.test.law "applicative" (
-            {
-              values,
-              f,
-              ...
-            }:
-            {
-              functorConsistency =
-                values
-                |> std.test.forAll "Applicative.functorConsistency" (w: (w |> self.map f) == (self.pure f |> self.ap w));
-            }
-          )
-          <| (f: fa: self.pure f |> self.ap fa);
+        ap = std.Value.abstract std.Callable;
+        map = f: fa: self.pure f |> self.ap fa;
 
         lift2 =
           f: fa: fb:
