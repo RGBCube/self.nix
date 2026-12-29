@@ -1,4 +1,4 @@
-{ std, org, ... }:
+{ std, ... }:
 {
   org.nixos.nix = {
     Null = {
@@ -12,13 +12,8 @@
       };
     };
 
-    Derivation = {
-      value- = std.Value.Refine "org.nixos.nix.Derivation" org.nixos.nix.Derivation.is std.Any;
-
-      is =
-        attrs:
-        builtins.isAttrs attrs && (attrs |> std.Attrs.get "type" |> std.Option.any (std.cmp.eq "derivation"));
-    };
+    Derivation =
+      std.Any |> std.Value.Refine "org.nixos.nix.Derivation" std.boundary.implicit.derivation;
 
     String = {
       value- = std.Value.Basic "std.String";
@@ -45,5 +40,6 @@
     };
   };
 
-  std.boundary.implicit.derivation = org.nixos.nix.Derivation.is;
+  std.boundary.implicit.derivation =
+    attrs: builtins.isAttrs attrs && (attrs ? type) && attrs.type == "derivation";
 }

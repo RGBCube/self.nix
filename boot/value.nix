@@ -5,6 +5,8 @@ let
     name: pred: attrs:
     (attrs |> std.Attrs.containsKey name) && pred attrs.${name};
 
+  isOpaque = value: !std.kernel.isEvaluated value && std.kernel.isAtomic value;
+
   isSome = opt: opt |> hasAnd "__tag__" (std.cmp.eq "std.Option.Some");
   optValue = opt: opt.__value__;
 
@@ -65,15 +67,12 @@ let
       (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
     then
       isConcrete value.__value__
-    else if value |> std.Attrs.containsKey "__tag__" then
+    else if isOpaque value then
       true
     else if builtins.isList value then
       value |> std.List.all isConcrete
     else if builtins.isAttrs value then
-      if org.nixos.nix.Derivation.is value then
-        true
-      else
-        std.kernel.keysOf value |> std.List.all (name: isConcrete value.${name})
+      std.kernel.keysOf value |> std.List.all (name: isConcrete value.${name})
     else
       true;
 
@@ -89,11 +88,7 @@ let
         name = value.__tag__;
         inner = value.__value__;
       }
-    else if
-      builtins.isAttrs value
-      && !(value |> std.Attrs.containsKey "__tag__")
-      && !org.nixos.nix.Derivation.is value
-    then
+    else if builtins.isAttrs value && !isOpaque value then
       {
         kind = "struct";
         fields = std.kernel.keysOf value |> std.Attrs.fromKeys (name: value.${name});
@@ -165,8 +160,10 @@ let
         value.__tag__
     else if std.kernel.isEvaluated value then
       std.pathOf value
-    else if org.nixos.nix.Derivation.is value then
-      "<derivation ${value |> std.Attrs.get "name" |> std.Option.unwrapOr "unnamed"}>"
+    else if isOpaque value then
+      "<${value |> std.Attrs.get "type" |> std.Option.unwrapOr "opaque"}${
+        value |> std.Attrs.get "name" |> std.Option.mapOr "" (n: " ${n}")
+      }>"
     else if builtins.isList value then
       "[ ${value |> std.List.map describeValue |> std.String.join ", "} ]"
     else if builtins.isAttrs value then
