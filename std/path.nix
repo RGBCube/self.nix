@@ -4,9 +4,20 @@
     std.doc ''
       Nix path type and filesystem operations (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseName`, `append`, `toString`).
     ''
-    <| (
-      std.Type "std.Path" builtins.isPath
-      // {
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        memberOf = ./path.nix |> std.test.subtypes self;
+        notString = "./path.nix" |> std.test.notSubtypes self;
+        exists = (./path.nix |> self.exists) |> std.test.ok;
+        baseName = (./path.nix |> self.baseName) |> std.test.eq "path.nix";
+        append = ((./. |> self.append "/path.nix") == ./path.nix) |> std.test.ok;
+        readLines =
+          (./path.nix |> self.readLines |> std.List.head) |> std.test.eq (std.Option.Some "{ std, ... }:");
+      }
+      <| {
+        type- = std.Type.Basic "path";
+
         exists = std.doc "Returns whether `path` exists on disk." builtins.pathExists;
         read = std.doc "Reads `path` as a string." builtins.readFile;
         readTrimmed = std.doc "Reads `path` and strips a single trailing newline." (

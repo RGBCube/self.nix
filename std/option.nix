@@ -1,155 +1,175 @@
 { std, ... }:
 {
-  # Note: inside pre-Self bootstrap, `Option` / `Result` / `Dag.Error` spread
-  # `Type.Variant { ... } // { ... }` directly; user Self objects delegate via `variant-`.
   std.Option =
     std.doc ''
-      Optional value (`std.Option.Some` or `std.Option.None`), callable as `std.Option T`.
+      Optional value (`std.Option.Some` or `std.Option.None`, callable as `std.Option T`, `Monad`, `Alternative`, `Traversable`, `First`/`Last` Monoids).
     ''
-    <| (
-      std.trivial.functor (
-        type:
-        std.Type.Variant {
-          Some = std.Option.Some type;
-          inherit (std.Option) None;
-        }
-      )
-      // std.Type.Variant {
-        inherit (std.Option) Some None;
-      }
-      // {
-        Some = std.Type.Data "std.Option.Some" std.Any;
-        None = std.Type.Unit "std.Option.None";
-
-        fromNullable = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
-
-        any =
-          pred:
-          std.Option.match {
-            Some = pred;
-            None = std.trivial.const false;
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        laws = {
+          applicative = std.Applicative.laws self {
+            values = [
+              self.None
+              (self.Some 3)
+            ];
+            f = x: x + 1;
+            g = x: x * 2;
+            x = 5;
+            u = self.Some (x: x + 10);
+            v = self.Some (x: x * 2);
           };
-
-        all =
-          pred:
-          std.Option.match {
-            Some = pred;
-            None = std.trivial.const true;
+          monad = std.Monad.laws self {
+            values = [
+              self.None
+              (self.Some 3)
+            ];
+            a = 4;
+            f = x: if x > 0 then self.Some (x + 1) else self.None;
+            g = x: self.Some (x * 2);
           };
-
-        collect = std.List.fold (std.Option.Some std.List.empty) (
-          acc: opt: acc |> std.Option.flatMap (xs: opt |> std.Option.map (x: xs ++ [ x ]))
-        );
-
-        unwrap' = std.Option.match {
-          Some = std.trivial.id;
-          None = std.trivial.const (throw "Option.unwrap': called on None");
+          alternative = std.Alternative.laws self [
+            self.None
+            (self.Some 1)
+            (self.Some 2)
+          ];
+          foldable = std.Foldable.laws self {
+            values = [
+              self.None
+              (self.Some 3)
+            ];
+            f = x: x + 1;
+          };
+          traversable = std.Traversable.laws self {
+            values = [
+              self.None
+              (self.Some 3)
+            ];
+          };
+          firstMonoid = std.Monoid.laws self.First [
+            self.None
+            (self.Some 1)
+            (self.Some 2)
+          ];
+          lastMonoid = std.Monoid.laws self.Last [
+            self.None
+            (self.Some 1)
+            (self.Some 2)
+          ];
         };
+        collectAllSome =
+          (
+            [
+              (self.Some 1)
+              (self.Some 2)
+            ]
+            |> self.collect
+          )
+          |> std.test.eq (
+            self.Some [
+              1
+              2
+            ]
+          );
+        collectWithNone =
+          (
+            [
+              (self.Some 1)
+              self.None
+            ]
+            |> self.collect
+          )
+          |> std.test.eq self.None;
+        xorBothSome = (self.Some 1 |> self.xor (self.Some 2)) |> std.test.eq self.None;
+        xorOneSome = (self.Some 1 |> self.xor self.None) |> std.test.eq (self.Some 1);
+        okOr = (self.None |> self.okOr "err") |> std.test.eq (std.Result.Err "err");
+        choice =
+          (self.choice [
+            self.None
+            (self.Some 7)
+            (self.Some 9)
+          ])
+          |> std.test.eq (self.Some 7);
+      }
+      <| {
+        monad- = std.Monad.Trait;
+        alternative-- = std.Alternative.Trait;
+        traversable--- = std.Traversable.Trait;
 
-        expect' =
-          msg:
-          std.Option.match {
-            Some = std.trivial.id;
-            None = std.trivial.const (throw msg);
+        pure = self.Some;
+        empty = self.None;
+        alt = self.or;
+
+        fold =
+          init: f:
+          self.match {
+            Some = x: f init x;
+            None = std.trivial.const init;
           };
 
-        unwrapOr =
-          default:
-          std.Option.match {
-            Some = std.trivial.id;
-            None = std.trivial.const default;
+        traverse =
+          A: f:
+          self.match {
+            Some = x: f x |> A.map self.Some;
+            None = std.trivial.const (A.pure self.None);
           };
 
-        map =
-          f:
-          std.Option.match {
-            Some = value: std.Option.Some (f value);
-            None = std.trivial.const std.Option.None;
-          };
-
-        mapOr =
-          default: f:
-          std.Option.match {
-            Some = f;
-            None = std.trivial.const default;
-          };
-
-        flatMap =
-          f:
-          std.Option.match {
-            Some = f;
-            None = std.trivial.const std.Option.None;
-          };
-
-        filter =
-          pred:
-          std.Option.match {
-            Some = value: pred value |> std.Bool.thenSome value;
-            None = std.trivial.const std.Option.None;
-          };
-
-        flatten = std.Option.flatMap (std.Type.check' std.Option);
+        collect = std.List.sequence self;
 
         and =
           other:
-          std.Option.match {
+          self.match {
             Some = std.trivial.const other;
-            None = std.trivial.const std.Option.None;
-          };
-
-        or =
-          other: opt:
-          opt
-          |> std.Option.match {
-            Some = std.trivial.const opt;
-            None = std.trivial.const other;
+            None = std.trivial.const self.None;
           };
 
         xor =
           other: opt:
           opt
-          |> std.Option.match {
-            Some = std.trivial.const (
-              if other |> std.Type.memberOf std.Option.Some then std.Option.None else opt
-            );
+          |> self.match {
+            Some = std.trivial.const (if other |> std.Type.memberOf self.Some then self.None else opt);
             None = std.trivial.const other;
           };
 
-        zip =
-          other:
-          std.Option.match {
-            Some =
-              fst:
-              other
-              |> std.Option.map (snd: {
-                inherit fst snd;
-              });
-            None = std.trivial.const std.Option.None;
-          };
-
-        zipWith =
-          f: other:
-          std.Option.match {
-            Some = a: other |> std.Option.map (b: f a b);
-            None = std.trivial.const std.Option.None;
-          };
-
-        toList = std.Option.match {
-          Some = std.List.once;
-          None = std.trivial.const std.List.empty;
-        };
-
-        toNullable = std.Option.match {
+        toNullable = self.match {
           Some = std.trivial.id;
           None = std.trivial.const null;
         };
 
         okOr =
           err:
-          std.Option.match {
+          self.match {
             Some = std.Result.Ok;
             None = std.trivial.const (std.Result.Err err);
           };
+
+        First =
+          std.doc "Left-biased `Option` Monoid (keeps the first `Some`)."
+          <| std.object (
+            { std, ... }:
+            {
+              monoid- = std.Monoid.Trait;
+              empty = self.None;
+              append = self.or;
+            }
+          );
+
+        Last =
+          std.doc "Right-biased `Option` Monoid (keeps the last `Some`)."
+          <| std.object (
+            { std, ... }:
+            {
+              monoid- = std.Monoid.Trait;
+              empty = self.None;
+              append =
+                b: a:
+                b
+                |> self.match {
+                  Some = std.trivial.const b;
+                  None = std.trivial.const a;
+                };
+            }
+          );
       }
     );
 }

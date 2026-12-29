@@ -1,14 +1,14 @@
 # Pure Self-in-Nix kernel & standard library — zero `nixpkgs/lib`, zero external imports,
 # only Nix `builtins`!
 #
-# Calling `import ./. rootModule` boots a fresh Self lobby with `std` seeded directly
-# inside and evaluates `rootModule` (`{ std, self, ... }: ...`) inside it.
-# Raw internals are never exposed outside the system — everything inside uses `std`.
+# Two-stage architecture:
+#   Stage 0 (`boot/`): minimal pure-Nix seed needed to boot the Self evaluator & type lattice.
+#   Stage 1 (`std/`):  full Self-hosted standard library (algebraic classes, in-system tests,
+#                      rich data types) evaluated BY the Self kernel itself!
+#
+# Calling `import ./. rootModule` boots the full Self lobby and forks `rootModule` inside it.
 rootModule:
 let
-  # Lazy two-view bootstrap: `rawModules` retains all `std.doc`, `std.boundary`, and layered
-  # `{ std.<Name> = ...; }` modules for the Self lobby, while `std = (stripSelf rawRoot).std`
-  # overlays them into plain functions/values for internal use.
   mergeRec =
     a: b:
     a
@@ -18,106 +18,159 @@ let
         builtins.hasAttr k a
         && builtins.isAttrs a.${k}
         && !(builtins.hasAttr "__type__" a.${k})
+        && !(builtins.hasAttr "__lattice__" a.${k})
         && builtins.isAttrs v
         && !(builtins.hasAttr "__type__" v)
+        && !(builtins.hasAttr "__lattice__" v)
       then
         mergeRec a.${k} v
       else
         v
     ) b;
 
+  isEmptyMerge =
+    value:
+    builtins.isAttrs value
+    && builtins.hasAttr "_self" value
+    && !(builtins.hasAttr "_merge" value)
+    && !(builtins.hasAttr "_object" value)
+    && !(builtins.hasAttr "_resend" value)
+    && !(builtins.hasAttr "_boundary" value);
+
+  isParentKey =
+    name:
+    let
+      len = builtins.stringLength name;
+    in
+    len > 0 && builtins.substring (len - 1) 1 name == "-";
+
   stripSelf =
     value:
-    if !builtins.isAttrs value || builtins.hasAttr "__type__" value then
+    if
+      !builtins.isAttrs value || builtins.hasAttr "__type__" value || builtins.hasAttr "__lattice__" value
+    then
       value
     else if builtins.hasAttr "_self" value then
       if builtins.hasAttr "_boundary" value then
         value._boundary
       else if builtins.hasAttr "_merge" value then
-        if builtins.length value._merge == 1 then
-          stripSelf (builtins.head value._merge)
+        let
+          m = value._merge;
+        in
+        if isEmptyMerge m.fst then
+          stripSelf m.snd
+        else if isEmptyMerge m.snd then
+          stripSelf m.fst
         else
-          builtins.foldl' (acc: x: mergeRec acc (stripSelf x)) { } value._merge
+          mergeRec (stripSelf m.fst) (stripSelf m.snd)
       else
-        value
+        { }
     else
-      builtins.mapAttrs (_: stripSelf) value;
+      let
+        keys = builtins.attrNames value;
+        parentKeys = builtins.filter isParentKey keys;
+        ownKeys = builtins.filter (k: !isParentKey k) keys;
+        parents = builtins.foldl' (acc: k: mergeRec acc (stripSelf value.${k})) { } parentKeys;
+        own = builtins.listToAttrs (
+          builtins.map (name: {
+            inherit name;
+            value = stripSelf value.${name};
+          }) ownKeys
+        );
+      in
+      mergeRec parents own;
 
-  mkDoc =
-    text: value:
-    (
-      if builtins.isAttrs value && builtins.hasAttr "_self" value then
-        value
-      else
-        {
-          _self = true;
-          _merge = [ value ];
-        }
-    )
-    // {
-      _doc = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
-    };
+  # Stage 0: minimal pure-Nix bootstrap seed.
+  bootModules = builtins.map (file: import file { std = bootStd; }) [
+    ./boot/trivial.nix
+    ./boot/cmp.nix
+    ./boot/type.nix
+    ./boot/bool.nix
+    ./boot/option.nix
+    ./boot/result.nix
+    ./boot/list.nix
+    ./boot/attrs.nix
+    ./boot/string.nix
+    ./boot/dag.nix
+    ./boot/kernel.nix
+    ./boot/self.nix
+  ];
 
-  rawModules =
-    builtins.map (file: import file { inherit std; }) [
-      ./std/trivial.nix
-      ./std/cmp.nix
-      ./std/type.nix
-      ./std/bool.nix
-      ./std/int.nix
-      ./std/float.nix
-      ./std/option.nix
-      ./std/result.nix
-      ./std/list.nix
-      ./std/attrs.nix
-      ./std/string.nix
-      ./std/path.nix
-      ./std/json.nix
-      ./std/toml.nix
-      ./std/semver.nix
-      ./std/dag.nix
-      ./std/kernel.nix
-      ./std/self.nix
-    ]
-    ++ [
-      {
-        std.doc = mkDoc "Attaches documentation text to any value or Self object." mkDoc;
-      }
-    ];
+  bootStd = (builtins.foldl' (acc: m: mergeRec acc (stripSelf m)) { } bootModules).std;
 
-  rawRoot = {
-    _self = true;
-    _merge = rawModules;
-  };
-
-  std = (stripSelf rawRoot).std;
-
-  baseStd = std.kernel.runtime.evalObject {
-    inherit baseStd;
+  bootBaseStd = bootStd.kernel.runtime.evalObject {
+    baseStd = bootBaseStd;
     path = [ "std" ];
     defs =
-      rawModules
-      |> std.List.filterMap (std.Attrs.get "std")
-      |> std.merge
-      |> std.kernel.def.flatten { };
+      bootModules
+      |> bootStd.List.filterMap (bootStd.Attrs.get "std")
+      |> bootStd.merge.fold
+      |> bootStd.kernel.def.flatten { };
   };
 
-  baseLobby = std.kernel.runtime.evalObject {
-    inherit baseStd;
-    defs =
+  # Stage 1: full Self-hosted standard library evaluated BY the Self kernel.
+  stage1Modules = builtins.map import [
+    ./std/test.nix
+    ./std/class/eq.nix
+    ./std/class/ord.nix
+    ./std/class/semigroup.nix
+    ./std/class/monoid.nix
+    ./std/class/lattice.nix
+    ./std/class/functor.nix
+    ./std/class/applicative.nix
+    ./std/class/monad.nix
+    ./std/class/alternative.nix
+    ./std/class/foldable.nix
+    ./std/class/traversable.nix
+    ./std/class/codec.nix
+    ./std/validation.nix
+    ./std/self.nix
+    ./std/trivial.nix
+    ./std/cmp.nix
+    ./std/bool.nix
+    ./std/int.nix
+    ./std/float.nix
+    ./std/list.nix
+    ./std/attrs.nix
+    ./std/string.nix
+    ./std/option.nix
+    ./std/result.nix
+    ./std/path.nix
+    ./std/json.nix
+    ./std/toml.nix
+    ./std/semver.nix
+    ./std/dag.nix
+    ./std/type.nix
+    ./std/kernel.nix
+  ];
+
+  bootLobby = bootStd.kernel.runtime.evalObject {
+    baseStd = bootBaseStd;
+    defs = bootModules |> bootStd.merge.fold |> bootStd.kernel.def.flatten { };
+  };
+
+  stdLobby =
+    bootLobby
+    |> bootStd.fork (
       (
-        rawModules
+        (stage1Modules |> bootStd.List.map bootStd.object)
         ++ [
-          (std.object (
+          (bootStd.object (
             { self, ... }:
             {
-              std.lobby = std.doc "The root lobby object of the current evaluation context." <| self;
+              std.lobby = bootStd.doc "The root lobby object of the current evaluation context." <| self;
             }
           ))
         ]
       )
-      |> std.merge
-      |> std.kernel.def.flatten { };
+      |> bootStd.merge.fold
+    );
+
+  # Expose the full Stage-1 `std` as `baseStd` for user modules and forks.
+  userBase = stdLobby // {
+    __mirror__ = (bootStd.reflect stdLobby) // {
+      baseStd = stdLobby.std;
+    };
   };
 in
-baseLobby |> std.fork (std.object rootModule)
+userBase |> bootStd.fork (bootStd.object rootModule)

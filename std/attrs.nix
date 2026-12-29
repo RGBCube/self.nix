@@ -2,79 +2,94 @@
 {
   std.Attrs =
     std.doc ''
-      Attribute set type (callable as `std.Attrs V`) and pipe-last attrs operations.
+      Attribute set type (`Monoid`, callable as `std.Attrs V`, plus `Values` `Traversable`) and pipe-last attrs operations.
     ''
-    <| (
-      std.trivial.functor (
-        type:
-        let
-          type' = std.Type.from type;
-        in
-        std.Type "std.Attrs<${std.Type.describe type'}>" (
-          value:
-          (value |> std.Type.memberOf std.Attrs)
-          && (std.kernel.keysOf value |> std.List.all (name: value.${name} |> std.Type.memberOf type'))
-        )
-      )
-      // std.Type "std.Attrs" (
-        value: builtins.isAttrs value && !(value |> std.Attrs.containsKey "__type__")
-      )
-      // {
-        empty = std.boundary { };
-        isEmpty = std.cmp.eq std.Attrs.empty;
-        length = attrs: attrs |> std.Attrs.keys |> std.List.length;
-
-        keys = builtins.attrNames;
-        values = builtins.attrValues;
-        fromEntries = builtins.listToAttrs;
-        map = builtins.mapAttrs;
-        remove = key: attrs: builtins.removeAttrs attrs [ key ];
-        removeMany = keys: attrs: builtins.removeAttrs attrs keys;
-
-        fromKeys =
-          f: keys:
-          keys
-          |> std.List.map (name: {
-            inherit name;
-            value = f name;
-          })
-          |> std.Attrs.fromEntries;
-
-        isDerivation = attrs: attrs |> std.Attrs.get "type" |> std.Option.any (std.cmp.eq "derivation");
-
-        entries = attrs: attrs |> std.Attrs.map (name: value: { inherit name value; }) |> std.Attrs.values;
-
-        containsKey = key: attrs: attrs ? ${key};
-        containsValue = value: attrs: attrs |> std.Attrs.values |> std.List.contains value;
-        get = key: attrs: (attrs |> std.Attrs.containsKey key) |> std.Bool.thenSome attrs.${key};
-        get' =
-          key: attrs: attrs |> std.Attrs.get key |> std.Option.expect' "Attrs.get': missing key '${key}'";
-
-        filter =
-          pred: attrs:
-          attrs
-          |> std.Attrs.removeMany (
-            attrs |> std.Attrs.keys |> std.List.filter (name: !pred name attrs.${name})
-          );
-
-        filterMap =
-          f: attrs:
-          attrs
-          |> std.Attrs.entries
-          |> std.List.filterMap (
-            { name, value }:
-            f name value
-            |> std.Option.map (mapped: {
-              inherit name;
-              value = mapped;
-            })
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        laws = {
+          monoid = std.Monoid.laws self [
+            { }
+            { a = 1; }
+            {
+              a = 2;
+              b = 3;
+            }
+          ];
+          valuesFunctor = std.Functor.laws self.Values {
+            values = [
+              { }
+              {
+                a = 1;
+                b = 2;
+              }
+            ];
+            f = x: x + 1;
+            g = x: x * 2;
+          };
+          valuesFoldable = std.Foldable.laws self.Values {
+            values = [
+              { }
+              {
+                a = 1;
+                b = 2;
+              }
+            ];
+            f = x: x * 10;
+          };
+          valuesTraversable = std.Traversable.laws self.Values {
+            values = [
+              { }
+              {
+                a = 1;
+                b = 2;
+              }
+            ];
+          };
+        };
+        setPath =
+          ({ } |> self.setPath [ "a" "b" ] 42)
+          |> std.test.eq {
+            a.b = 42;
+          };
+        getPath =
+          (
+            {
+              a.b = 42;
+            }
+            |> self.getPath [
+              "a"
+              "b"
+            ]
           )
-          |> std.Attrs.fromEntries;
+          |> std.test.eq (std.Option.Some 42);
+        traverseValidation =
+          let
+            V = std.Validation;
+            checkPos = x: if x > 0 then V.Valid x else V.Invalid [ "bad:${toString x}" ];
+          in
+          (
+            {
+              a = 1;
+              b = -2;
+              c = 0;
+            }
+            |> self.Values.traverse V checkPos
+          )
+          |> std.test.eq (
+            V.Invalid [
+              "bad:-2"
+              "bad:0"
+            ]
+          );
+      }
+      <| {
+        monoid- = std.Monoid.Trait;
 
-        select =
-          keys: attrs: attrs |> std.Attrs.intersect (keys |> std.Attrs.fromKeys (std.trivial.const null));
+        append = self.merge;
 
-        merge = overrides: base: base // overrides;
+        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.trivial.const null));
+
         mergeAll =
           xs:
           let
@@ -88,8 +103,8 @@
                 in
                 binaryMerge start mid // binaryMerge mid end;
           in
-          if std.List.isEmpty xs then std.Attrs.empty else binaryMerge 0 (std.List.length xs);
-        intersect = mask: attrs: builtins.intersectAttrs mask attrs;
+          if std.List.isEmpty xs then self.empty else binaryMerge 0 (std.List.length xs);
+
         zipWith = builtins.zipAttrsWith;
 
         upsert =
@@ -98,38 +113,37 @@
 
         default =
           key: value: attrs:
-          if attrs |> std.Attrs.containsKey key then attrs else attrs // { ${key} = value; };
+          if attrs |> self.containsKey key then attrs else attrs // { ${key} = value; };
 
         update =
           key: f: attrs:
-          if attrs |> std.Attrs.containsKey key then attrs // { ${key} = f attrs.${key}; } else attrs;
+          if attrs |> self.containsKey key then attrs // { ${key} = f attrs.${key}; } else attrs;
 
         update' =
           key: f: attrs:
-          if attrs |> std.Attrs.containsKey key then
+          if attrs |> self.containsKey key then
             attrs // { ${key} = f attrs.${key}; }
           else
             throw "Attrs.update': missing key '${key}'";
 
         rename =
           old: new: attrs:
-          if attrs |> std.Attrs.containsKey old then
-            (attrs |> std.Attrs.remove old) // { ${new} = attrs.${old}; }
+          if attrs |> self.containsKey old then
+            (attrs |> self.remove old) // { ${new} = attrs.${old}; }
           else
             attrs;
 
         getPath =
           path: attrs:
-          path
-          |> std.List.fold (std.Option.Some attrs) (acc: key: acc |> std.Option.flatMap (std.Attrs.get key));
+          path |> std.List.fold (std.Option.Some attrs) (acc: key: acc |> std.Option.flatMap (self.get key));
 
         getPath' =
           path: attrs:
           attrs
-          |> std.Attrs.getPath path
+          |> self.getPath path
           |> std.Option.expect' "Attrs.getPath': missing path '${path |> std.String.join "."}'";
 
-        containsPath = path: attrs: attrs |> std.Attrs.getPath path |> std.Type.memberOf std.Option.Some;
+        containsPath = path: attrs: attrs |> self.getPath path |> std.Type.memberOf std.Option.Some;
 
         setPath =
           std.doc "Sets `value` at nested `path` inside `attrs`, creating intermediate attrsets as needed."
@@ -144,8 +158,8 @@
                   else
                     let
                       k = builtins.elemAt path i;
-                      base = if cur |> std.Type.memberOf std.Attrs then cur else std.Attrs.empty;
-                      child = base |> std.Attrs.get k |> std.Option.unwrapOr std.Attrs.empty;
+                      base = if cur |> std.Type.memberOf self then cur else self.empty;
+                      child = base |> self.get k |> std.Option.unwrapOr self.empty;
                     in
                     base // { ${k} = go (i + 1) child; };
               in
@@ -155,16 +169,41 @@
         fromPath =
           std.doc
             "Builds a nested attrset placing `value` at `path` (e.g. `fromPath [ \"a\" \"b\" ] 1 == { a.b = 1; }`)."
-            (path: value: std.Attrs.empty |> std.Attrs.setPath path value);
+            (path: value: self.empty |> self.setPath path value);
+
+        mapValues = std.doc "Maps a function over attrset values (`attrs |> Attrs.mapValues f`)." (
+          f: builtins.mapAttrs (_: f)
+        );
 
         mapEntries =
           f: attrs:
           attrs
-          |> std.Attrs.map f
-          |> std.Attrs.values
-          |> std.Attrs.fromEntries;
+          |> self.map f
+          |> self.values
+          |> self.fromEntries;
+
+        Values =
+          std.doc "Value-focused `Functor`, `Foldable`, and `Traversable` dictionary for attrsets (like Haskell's `Map k`)."
+          <| std.object (
+            { std, ... }:
+            {
+              traversable- = std.Traversable.Trait;
+
+              map = self.mapValues;
+              fold =
+                init: f: attrs:
+                attrs |> self.values |> std.List.fold init f;
+              traverse =
+                A: f: attrs:
+                attrs
+                |> self.entries
+                |> std.List.fold (A.pure self.empty) (
+                  acc:
+                  { name, value }:
+                  A.pure (m: v: m // { ${name} = v; }) |> A.ap acc |> A.ap (f value)
+                );
+            }
+          );
       }
     );
-
-  std.boundary.implicit.derivation = std.Attrs.isDerivation;
 }

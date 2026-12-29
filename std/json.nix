@@ -1,42 +1,69 @@
 { std, ... }:
-let
-  stripMirrors =
-    value:
-    if std.kernel.isEvaluated value then
-      std.kernel.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
-    else if value |> std.Type.memberOf std.Attrs then
-      value |> std.Attrs.map (_: stripMirrors)
-    else if value |> std.Type.memberOf std.List then
-      value |> std.List.map stripMirrors
-    else
-      value;
-in
 {
   std.Json =
     std.doc ''
-      JSON value type (`null | Bool | Int | Float | String | List<Json> | Attrs<Json>`) and `encode` / `decode'`.
+      JSON value type (`null | Bool | Int | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode`, `decode'`, `roundtrip`).
     ''
-    <| (
-      std.Type.Variant {
-        Null = null;
-        Bool = std.Bool;
-        Int = std.Int;
-        Float = std.Float;
-        String = std.String;
-        Array = std.List std.Json;
-        Object = std.Attrs std.Json;
+    <| std.object (
+      { self, std, ... }:
+      let
+        stripMirrors =
+          value:
+          if std.kernel.isEvaluated value then
+            std.kernel.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
+          else if value |> std.Type.memberOf std.Attrs then
+            value |> std.Attrs.map (_: stripMirrors)
+          else if value |> std.Type.memberOf std.List then
+            value |> std.List.map stripMirrors
+          else
+            value;
+      in
+      std.test.suite {
+        laws = std.Codec.laws self [
+          null
+          true
+          42
+          "hi"
+          [
+            1
+            "a"
+          ]
+          {
+            a = 1;
+            b = [
+              true
+              null
+              "hi"
+            ];
+          }
+        ];
+        rejectsFunction = std.test.throws ((x: x) |> self.encode);
+        rejectsPath = std.test.throws (./json.nix |> self.encode);
       }
-      // {
-        __description__ = "std.Json";
+      <| {
+        codec- = std.Codec.Trait;
+        type- = std.Type.named "std.Json" (
+          std.Type.Variant {
+            Null = null;
+            Bool = std.Bool;
+            Int = std.Int;
+            Float = std.Float;
+            String = std.String;
+            Array = std.List self;
+            Object = std.Attrs self;
+          }
+        );
+
         encode =
           std.doc "Validates `value` against `std.Json`, strips Self mirrors, and encodes to a JSON string."
             (
               value:
               value
-              |> std.Type.check' std.Json
+              |> std.Type.check' self
               |> stripMirrors
               |> builtins.toJSON
             );
+
         decode' = std.doc "Parses a JSON string into a Nix value (throws on invalid JSON)." builtins.fromJSON;
       }
     );

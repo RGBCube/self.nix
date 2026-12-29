@@ -1,15 +1,15 @@
 { std, ... }:
 {
-  std.cmp =
-    std.doc ''
-      Pipe-last comparison predicates (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `x |> cmp.gt 2` checks `x > 2`.
-    ''
-    <| {
-      eq = other: x: x == other;
-      ne = other: x: x != other;
-      gt = bound: x: x > bound;
-      gte = bound: x: x >= bound;
-      lt = bound: x: x < bound;
-      lte = bound: x: x <= bound;
-    };
+  std.cmp = std.object (
+    { self, std, ... }:
+    std.test.suite {
+      eq = (3 |> self.eq 3) |> std.test.ok;
+      ne = (3 |> self.ne 4) |> std.test.ok;
+      gt = (5 |> self.gt 3) |> std.test.ok;
+      gte = (3 |> self.gte 3) |> std.test.ok;
+      lt = (2 |> self.lt 3) |> std.test.ok;
+      lte = (3 |> self.lte 3) |> std.test.ok;
+    }
+    <| { }
+  );
 }

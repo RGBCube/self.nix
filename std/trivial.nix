@@ -1,28 +1,27 @@
 { std, ... }:
 {
-  std.trivial =
-    std.doc ''
-      Core combinators (`id`, `const`, `functor`, `undefined`, `throwIf`, `fix`, `flip`, `compose`).
-    ''
-    <| {
-      id = x: x;
-      const = x: _: x;
-      functor = fn: { __functor = std.trivial.const fn; };
-      undefined = std.boundary (throw "std.trivial.undefined: accessed uninitialized/unit value");
-      throwIf =
-        cond: msg: value:
-        if cond then throw msg else value;
-      fix =
-        f:
+  std.trivial = std.object (
+    { self, std, ... }:
+    std.test.suite {
+      id = (42 |> self.id) |> std.test.eq 42;
+      const = (self.const 7 "ignored") |> std.test.eq 7;
+      callable =
         let
-          x = f x;
+          inc = self.callable (x: x + 1) // {
+            step = 1;
+          };
         in
-        x;
-      flip =
-        f: b: a:
-        f a b;
-      compose =
-        f: g: x:
-        f (g x);
-    };
+        ((inc 41 == 42) && inc.step == 1) |> std.test.ok;
+      flip = (self.flip (a: b: "${a}-${b}") "b" "a") |> std.test.eq "a-b";
+      compose = (self.compose (x: x * 2) (x: x + 1) 4) |> std.test.eq 10;
+      fix =
+        let
+          fact = self.fix (f: n: if n <= 1 then 1 else n * f (n - 1));
+        in
+        (fact 5) |> std.test.eq 120;
+      throwIfFalse = (42 |> self.throwIf false "boom") |> std.test.eq 42;
+      throwIfTrue = std.test.throws (42 |> self.throwIf true "boom");
+    }
+    <| { }
+  );
 }

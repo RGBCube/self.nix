@@ -3,73 +3,92 @@
 # Top-level namespaces: `std`, `example`, `org`, `be`, `com`, `computer`.
 import ./. (
   { std, ... }:
-  std.merge [
+  std.merge.fold [
     # --- 1. Pure Self demo under `example.*` (RFC 2606): trailing-`-` parents, `resend`
     #        (undirected resend), and `self.<parent>-.<slot>` (directed resend) ---
     {
-      example.traits.greeter = std.object (
+      example = std.object (
         { self, std, ... }:
-        {
-          name = std.order.early "world";
-          greeting = "hello, ${self.name}";
+        std.test.suite {
+          alice = self.alice.greeting |> std.test.eq "HELLO, ALICE!";
+          bob = self.bob.greeting |> std.test.eq ">>> HELLO, BOB! <<<";
+          charlie = self.charlie.greeting |> std.test.eq "hello, charlie / bonjour, charlie";
+          ambiguousThrows = std.test.throws self.ambiguous.greeting;
+          colorVariant =
+            (self.Color.Rgb {
+              r = 1;
+              g = 2;
+              b = 3;
+            })
+            |> std.test.subtypes self.Color;
+          serviceEndpoint = self.service.endpoint.host |> std.test.eq "localhost";
         }
-      );
+        <| {
+          traits.greeter = std.object (
+            { self, std, ... }:
+            {
+              name = std.order.early "world";
+              greeting = "hello, ${self.name}";
+            }
+          );
 
-      example.traits.french = std.object (
-        { self, std, ... }:
-        {
-          name = std.order.early "monde";
-          greeting = "bonjour, ${self.name}";
-        }
-      );
+          traits.french = std.object (
+            { self, std, ... }:
+            {
+              name = std.order.early "monde";
+              greeting = "bonjour, ${self.name}";
+            }
+          );
 
-      example.traits.loud = std.object (
-        { std, ... }:
-        {
-          greeting = std.resend (prev: "${std.String.toUpper prev}!");
-        }
-      );
+          traits.loud = std.object (
+            { std, ... }:
+            {
+              greeting = std.resend (prev: "${std.String.toUpper prev}!");
+            }
+          );
 
-      example.alice = std.object (
-        { example, ... }:
-        {
-          a-loud- = example.traits.loud;
-          z-greeter-- = example.traits.greeter;
-          name = "alice";
-        }
-      );
+          alice = std.object (
+            { example, ... }:
+            {
+              a-loud- = example.traits.loud;
+              z-greeter-- = example.traits.greeter;
+              name = "alice";
+            }
+          );
 
-      example.bob = std.object (
-        { example, std, ... }:
-        {
-          greeter-- = example.traits.greeter;
-          loud- = example.traits.loud;
-          name = "bob";
-          greeting = std.resend (prev: ">>> ${prev} <<<");
-        }
-      );
+          bob = std.object (
+            { example, ... }:
+            {
+              greeter-- = example.traits.greeter;
+              loud- = example.traits.loud;
+              name = "bob";
+              greeting = std.resend (prev: ">>> ${prev} <<<");
+            }
+          );
 
-      example.charlie = std.object (
-        { self, example, ... }:
-        {
-          english- = example.traits.greeter;
-          french- = example.traits.french;
-          name = "charlie";
-          greeting = "${self.english-.greeting} / ${self.french-.greeting}";
-        }
-      );
+          charlie = std.object (
+            { self, example, ... }:
+            {
+              english- = example.traits.greeter;
+              french- = example.traits.french;
+              name = "charlie";
+              greeting = "${self.english-.greeting} / ${self.french-.greeting}";
+            }
+          );
 
-      example.ambiguous = std.object (
-        { example, ... }:
-        {
-          english- = example.traits.greeter;
-          french- = example.traits.french;
-          name = "ambiguous";
+          ambiguous = std.object (
+            { example, ... }:
+            {
+              english- = example.traits.greeter;
+              french- = example.traits.french;
+              name = "ambiguous";
+            }
+          );
         }
       );
     }
 
-    # --- 2. Unified value/type subtyping showcase: nested `variant-`, unit ADTs, typed `data` ---
+    # --- 2. Unified value/type subtyping showcase: nested `variant-`, unit values, typed `data` ---
     {
       example.http.Error = std.object (
         { self, std, ... }:
@@ -134,33 +153,35 @@ import ./. (
         }
       );
 
-      # Contract checking a plain struct schema with `std.Option std.Int` + `example.Color`!
+      # Direct CUE-style type constraints on slots!
       example.service = std.object (
         { example, std, ... }:
         {
-          endpoint = std.merge [
-            (std.contract {
+          endpoint =
+            (std.Type.Struct {
               host = std.String;
               port = std.Option std.Int;
             })
-            (std.order.early (
-              std.boundary {
-                host = "localhost";
-                port = std.Option.Some 8080;
-              }
-            ))
-          ];
+            |> std.merge (
+              std.order.early (
+                std.boundary {
+                  host = "localhost";
+                  port = std.Option.Some 8080;
+                }
+              )
+            );
 
-          accent = std.merge [
-            (std.contract example.Color)
-            (std.order.early (
-              example.Color.Rgb {
-                r = 255;
-                g = 128;
-                b = 0;
-              }
-            ))
-          ];
+          accent =
+            example.Color
+            |> std.merge (
+              std.order.early (
+                example.Color.Rgb {
+                  r = 255;
+                  g = 128;
+                  b = 0;
+                }
+              )
+            );
         }
       );
     }
@@ -178,16 +199,13 @@ import ./. (
 
             recipients =
               std.doc "SSH public keys allowed to decrypt this secret."
-              <| std.merge [
-                (std.contract (std.List std.String))
+              <| std.merge.fold [
+                (std.List std.String)
                 (std.order.early [ "ssh-ed25519 ADMIN" ])
                 (std.resend std.List.unique |> std.order.finalize)
               ];
 
-            ciphertext = std.merge [
-              (std.contract std.String)
-              (std.order.early "")
-            ];
+            ciphertext = std.String |> std.merge (std.order.early "");
 
             edit = "rage --decrypt [${self.ciphertext}] --recipients ${self.recipients |> std.String.join ","}";
 
@@ -197,8 +215,25 @@ import ./. (
         );
 
       be.rgbcu.secret.wifi = std.object (
-        { org, std, ... }:
         {
+          self,
+          org,
+          std,
+          ...
+        }:
+        std.test.suite {
+          recipientsDeduped =
+            self.recipients
+            |> std.test.eq [
+              "ssh-ed25519 ADMIN"
+              "ssh-ed25519 PALA"
+            ];
+          docInherited =
+            ((std.reflect self).slots.meta.recipients.org.markdown.documentation)
+            |> std.test.eq "SSH public keys allowed to decrypt this secret.";
+          ownDocAbsent = (std.docOf self) |> std.test.eq std.Option.None;
+        }
+        <| {
           secret- = org.age-encryption.secret;
           recipients = std.resend (
             prev:
@@ -226,7 +261,11 @@ import ./. (
     {
       org.kotlinlang.ktfmt = std.object (
         { self, std, ... }:
-        {
+        std.test.suite {
+          versionOverridden = self.release.version |> std.test.eq "0.55";
+          hashPreserved = self.release.hash |> std.test.eq "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
+        }
+        <| {
           release = {
             version = "0.54" |> std.order.label "ktfmt";
             hash = "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
@@ -268,31 +307,35 @@ import ./. (
     # --- 6. Self-hosted `MOUNT`: CoW-forked lobby via `std.fork` ---
     {
       computer.helium = std.object (
-        { std, ... }:
+        { self, std, ... }:
         let
           ctx =
             std.lobby
             |> std.fork (
-              std.merge [
-                {
-                  computer.helium = std.object (
-                    { self, org, ... }:
-                    {
-                      package = "helium-browser-1.0 (nixpkgs=${org.nixos.nixpkgs.source.rev})";
-                      version = "1.0";
-                      builds.std.check = "check-helium-${self.version}";
-                      # Helium's own internal updater (must NOT run when mounted into ncc!)
-                      runs.std.update.source.flake = "WRONG: mutate /nix/store/fake-helium";
-                    }
-                  );
-                  # Repo-local pin that stays scoped to Helium's fork and never leaks into ncc:
-                  org.helium-internal.secretFlag = true;
-                }
-                { computer.helium.mount- = null; }
-              ]
+              {
+                computer.helium = std.object (
+                  { self, org, ... }:
+                  {
+                    package = "helium-browser-1.0 (nixpkgs=${org.nixos.nixpkgs.source.rev})";
+                    version = "1.0";
+                    builds.std.check = "check-helium-${self.version}";
+                    # Helium's own internal updater (must NOT run when mounted into ncc!)
+                    runs.std.update.source.flake = "WRONG: mutate /nix/store/fake-helium";
+                  }
+                );
+                # Repo-local pin that stays scoped to Helium's fork and never leaks into ncc:
+                org.helium-internal.secretFlag = true;
+              }
+              |> std.merge { computer.helium.mount- = std.Option.None; }
             );
         in
-        {
+        std.test.suite {
+          readsHostNixpkgs = self.package |> std.test.eq "helium-browser-1.0 (nixpkgs=08188e722768)";
+          overridesUpdater = self.runs.std.update.source.flake |> std.test.eq "update-ncc-helium-pin";
+          internalScoped = !(std.lobby.org |> std.Attrs.containsKey "helium-internal") |> std.test.ok;
+          buildsCollected = (std.BUILDS.std.check { }).items |> std.test.eq [ "check-helium-1.0" ];
+        }
+        <| {
           mount- = std.boundary ctx.computer.helium;
 
           source = {
