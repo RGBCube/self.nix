@@ -73,7 +73,7 @@
       docOf =
         std.doc
           "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
-          (obj: docOfMeta (self.reflect obj).meta);
+          (obj: (self.reflect obj).meta |> docOfMeta);
 
       aggregate =
         std.doc "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), built on `std.reflect`."

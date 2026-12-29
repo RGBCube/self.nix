@@ -397,8 +397,8 @@ let
             };
           };
 
-          BUILDS = self.boundary (self.buildsOf self.lobby);
-          RUNS = self.boundary (self.runsOf self.lobby);
+          BUILDS = self.lobby |> self.buildsOf |> self.boundary;
+          RUNS = self.lobby |> self.runsOf |> self.boundary;
         }
       );
     }

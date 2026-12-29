@@ -81,7 +81,7 @@
               antisymmetry =
                 values
                 |> std.test.forAllPairs "Ord.antisymmetry" (
-                  a: b: (a |> self.compare b) == std.Ordering.invert (b |> self.compare a)
+                  a: b: (a |> self.compare b) == (b |> self.compare a |> std.Ordering.invert)
                 );
             }
           )
@@ -124,7 +124,7 @@
           std.test.law "ord" (
             { values, ... }:
             {
-              sortIsSorted = self.sort values |> self.isSorted |> std.test.ok;
+              sortIsSorted = values |> self.sort |> self.isSorted |> std.test.ok;
             }
           )
           <| (xs: xs |> std.List.sortBy (a: b: a |> self.lt b));

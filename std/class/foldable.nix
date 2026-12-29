@@ -47,7 +47,7 @@
             {
               lengthConsistency =
                 values
-                |> std.test.forAll "Foldable.length" (ta: self.length ta == std.List.length (self.toList ta));
+                |> std.test.forAll "Foldable.length" (ta: (ta |> self.length) == (ta |> self.toList |> std.List.length));
             }
           )
           <| (ta: ta |> self.fold 0 (n: _: n + 1));
@@ -61,7 +61,7 @@
             {
               isEmptyConsistency =
                 values
-                |> std.test.forAll "Foldable.isEmpty" (ta: self.isEmpty ta == std.List.isEmpty (self.toList ta));
+                |> std.test.forAll "Foldable.isEmpty" (ta: (ta |> self.isEmpty) == (ta |> self.toList |> std.List.isEmpty));
             }
           )
           <| (ta: ta |> self.fold true (_: _: false));

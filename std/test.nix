@@ -32,7 +32,7 @@
             [
               {
                 name = prefix;
-                outcome = Fail "expected std.test.Outcome or test group, got ${std.Value.describe (std.Value.Singleton node)}";
+                outcome = Fail "expected std.test.Outcome or test group, got ${node |> std.Value.Singleton |> std.Value.describe}";
               }
             ];
 
@@ -151,7 +151,7 @@
           if actual == expected then
             Pass
           else
-            Fail "expected ${std.Value.describe (std.Value.Singleton expected)}, got ${std.Value.describe (std.Value.Singleton actual)}"
+            Fail "expected ${expected |> std.Value.Singleton |> std.Value.describe}, got ${actual |> std.Value.Singleton |> std.Value.describe}"
         );
 
         ne = std.doc "Asserts `actual != unexpected` (`actual |> test.ne unexpected`)." (
@@ -159,7 +159,7 @@
           if actual != unexpected then
             Pass
           else
-            Fail "expected value different from ${std.Value.describe (std.Value.Singleton unexpected)}"
+            Fail "expected value different from ${unexpected |> std.Value.Singleton |> std.Value.describe}"
         );
 
         throws = std.doc "Asserts that forcing `expr` throws an evaluation error." (
@@ -206,7 +206,7 @@
           xs
           |> std.List.map (
             x:
-            if pred x then Pass else Fail "${label}: failed for ${std.Value.describe (std.Value.Singleton x)}"
+            if pred x then Pass else Fail "${label}: failed for ${x |> std.Value.Singleton |> std.Value.describe}"
           )
           |> std.List.find (r: r |> std.Value.lte Fail)
           |> std.Option.unwrapOr Pass
@@ -336,10 +336,10 @@
         );
 
         runAll =
-          std.doc "Runs all mirror-attached tests in `std.lobby`." <| std.boundary (self.run std.lobby);
+          std.doc "Runs all mirror-attached tests in `std.lobby`." <| (std.lobby |> self.run |> std.boundary);
         runAll' =
           std.doc "Runs all mirror-attached tests in `std.lobby`, throwing on any failure."
-          <| std.boundary (self.run' std.lobby);
+          <| (std.lobby |> self.run' |> std.boundary);
       }
     );
 }

@@ -1,4 +1,4 @@
-{ std, org, ... }:
+{ std, ... }:
 let
   # Private bootstrap helpers: avoid `Type` <-> `Option` mutual recursion.
   hasAnd =
@@ -193,34 +193,34 @@ let
     else if node.kind == "refine" || node.kind == "named" then
       node.name
     else if node.kind == "data" then
-      "${node.name}<${describeNode (nodeOf node.inner)}>"
+      "${node.name}<${node.inner |> nodeOf |> describeNode}>"
     else if node.kind == "list" then
       if std.List.isEmpty node.elems && isSome node.tail then
-        "std.List<${describeNode (nodeOf (optValue node.tail))}>"
+        "std.List<${node.tail |> optValue |> nodeOf |> describeNode}>"
       else
         let
           parts =
-            (node.elems |> std.List.map (e: describeNode (nodeOf e)))
-            ++ (if isSome node.tail then [ "...${describeNode (nodeOf (optValue node.tail))}" ] else [ ]);
+            (node.elems |> std.List.map (e: e |> nodeOf |> describeNode))
+            ++ (if isSome node.tail then [ "...${node.tail |> optValue |> nodeOf |> describeNode}" ] else [ ]);
         in
         "[ ${parts |> std.String.join ", "} ]"
     else if node.kind == "struct" then
       if std.Attrs.isEmpty node.fields && std.Attrs.isEmpty node.optional && isSome node.rest then
-        "std.Attrs<${describeNode (nodeOf (optValue node.rest))}>"
+        "std.Attrs<${node.rest |> optValue |> nodeOf |> describeNode}>"
       else
         let
           reqParts =
             node.fields
             |> std.Attrs.entries
-            |> std.List.map ({ name, value }: "${name}: ${describeNode (nodeOf value)}");
+            |> std.List.map ({ name, value }: "${name}: ${value |> nodeOf |> describeNode}");
           optParts =
             node.optional
             |> std.Attrs.entries
-            |> std.List.map ({ name, value }: "${name}?: ${describeNode (nodeOf value)}");
+            |> std.List.map ({ name, value }: "${name}?: ${value |> nodeOf |> describeNode}");
           restPart =
             if isSome node.rest then
               let
-                r = nodeOf (optValue node.rest);
+                r = node.rest |> optValue |> nodeOf;
               in
               [ (if r.kind == "any" then "..." else "...${describeNode r}") ]
             else
@@ -228,9 +228,9 @@ let
         in
         "{ ${(reqParts ++ optParts ++ restPart) |> std.String.join "; "} }"
     else if node.kind == "and" then
-      node.items |> std.List.map (x: describeNode (nodeOf x)) |> std.String.join " & "
+      node.items |> std.List.map (x: x |> nodeOf |> describeNode) |> std.String.join " & "
     else if node.kind == "or" then
-      node.items |> std.List.map (x: describeNode (nodeOf x)) |> std.String.join " | "
+      node.items |> std.List.map (x: x |> nodeOf |> describeNode) |> std.String.join " | "
     else
       "<type>";
 
@@ -767,7 +767,7 @@ let
               if !(a.fields |> std.Attrs.containsKey k) then
                 std.Result.Err {
                   path = path ++ [ k ];
-                  expected = describeNode (nodeOf b.fields.${k});
+                  expected = b.fields.${k} |> nodeOf |> describeNode;
                   got = "<missing>";
                   reason = "missing required field '${k}'";
                 }
@@ -805,7 +805,7 @@ let
                 std.Result.Err {
                   path = path ++ [ k ];
                   expected = "<disallowed>";
-                  got = describeNode (nodeOf a.fields.${k});
+                  got = a.fields.${k} |> nodeOf |> describeNode;
                   reason = "unexpected field '${k}' in closed struct";
                 }
               else
@@ -1098,7 +1098,7 @@ in
       unwrapNode (nodeOf schema) value
       |> std.kernel.throwIf (!(value |> std.Value.lte schema)) "expected ${std.Value.describe schema}";
 
-    describe = value: describeNode (nodeOf value);
+    describe = value: value |> nodeOf |> describeNode;
   };
 
   std.boundary.implicit.tag = std.Attrs.containsKey "__tag__";

@@ -235,7 +235,7 @@
                 a = 1;
                 b = 2;
               }
-              |> std.test.notFits (V.close (V.OpenStruct { a = std.Int; }));
+              |> std.test.notFits (V.OpenStruct { a = std.Int; } |> V.close);
           };
 
           # Lists: closed tuples, open lists, prefix + tail (CUE `value_test.go:1193-1233, 1437-1510`)

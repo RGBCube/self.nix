@@ -364,7 +364,8 @@
           if self.isEmpty xs then
             std.Option.None
           else
-            self.tail' xs
+            xs
+            |> self.tail'
             |> self.fold (self.head' xs) (acc: x: if lt acc x then x else acc)
             |> std.Option.Some
         );
@@ -395,7 +396,8 @@
                   first = self.head' xs;
                 in
                 (
-                  self.tail' xs
+                  xs
+                  |> self.tail'
                   |>
                     self.fold
                       {
@@ -471,13 +473,12 @@
           if self.length xs <= 1 then
             xs
           else
-            self.tail' (
-              xs
-              |> self.flatMap (x: [
-                sep
-                x
-              ])
-            );
+            xs
+            |> self.flatMap (x: [
+              sep
+              x
+            ])
+            |> self.tail';
 
         chunk =
           size: xs:

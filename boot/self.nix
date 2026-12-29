@@ -10,7 +10,7 @@
 
   std.merge = {
     __functor = self: self.append;
-    empty = std.boundary (std.kernel.tag.mark { });
+    empty = { } |> std.kernel.tag.mark |> std.boundary;
     append = snd: fst: std.kernel.tag.wrap std.kernel.tag.types.merge { inherit fst snd; };
     concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
   };
