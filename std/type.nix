@@ -214,7 +214,7 @@ in
       }
     );
 
-  std.boundary.implicit.adt = std.Attrs.containsKey "__type__";
+  std.boundary.implicit.type = std.Attrs.containsKey "__type__";
 
   std.Any =
     std.doc ''

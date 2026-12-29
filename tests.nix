@@ -215,9 +215,9 @@ let
     (assertEq "std.boundary.implicit collects predicates registered across modules (kernel/attrs/type)"
       (sorted (lobby.std.reflect lobby.std.boundary.implicit).slots.all)
       [
-        "adt"
         "derivation"
         "evaluated"
+        "type"
       ]
     )
     (assertEq "std.String slots.all has only String ops (type protocol lives in slots.meta!)"

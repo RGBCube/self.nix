@@ -17,7 +17,7 @@
         implicit =
           std.doc ''
             Extensible predicates (`value -> Bool`) for attrsets automatically treated as boundary values rather than open Self objects.
-            Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `type` registers `adt`).
+            Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `type` registers `type`).
           ''
           <| { };
       }
