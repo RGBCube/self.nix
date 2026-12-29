@@ -38,18 +38,18 @@ let
         { example, std, ... }:
         std.merge [
           { base- = std.order.early example.base; }
-          { x = std.refine (prev: prev + 10); }
+          { x = std.resend (prev: prev + 10); }
           (std.when true { x = std.order.late 42; })
           { y = 7; }
           # Atomic ADT replacement: overriding `Some 8080` with `None` must replace, NOT field-merge!
           { maybePort = std.Option.None; }
         ]
       );
-      example.refinedOption = std.object (
+      example.resentOption = std.object (
         { example, std, ... }:
         {
           base- = example.base;
-          maybePort = std.refine (std.Option.map (port: port + 1));
+          maybePort = std.resend (std.Option.map (port: port + 1));
         }
       );
       example.overriddenParent = std.object (
@@ -62,10 +62,10 @@ let
       # Systemd-style DAG ordering: nest `between` infinitely without magic numbers!
       example.betweenChain = std.merge [
         ("start" |> std.order.label "base")
-        (std.refine (prev: "${prev}->a") |> std.order.after "base" |> std.order.label "a")
-        (std.refine (prev: "${prev}->b") |> std.order.after "a" |> std.order.label "b")
-        (std.refine (prev: "${prev}->mid") |> std.order.between "a" "b" |> std.order.label "mid")
-        (std.refine (prev: "${prev}->mid2") |> std.order.between "a" "mid" |> std.order.label "mid2")
+        (std.resend (prev: "${prev}->a") |> std.order.after "base" |> std.order.label "a")
+        (std.resend (prev: "${prev}->b") |> std.order.after "a" |> std.order.label "b")
+        (std.resend (prev: "${prev}->mid") |> std.order.between "a" "b" |> std.order.label "mid")
+        (std.resend (prev: "${prev}->mid2") |> std.order.between "a" "mid" |> std.order.label "mid2")
       ];
       # Cycle detection: `a` after `b` AND `b` after `a`!
       example.cycle = std.merge [
@@ -78,7 +78,7 @@ let
           "a"
           "a"
         ])
-        (std.refine std.List.unique |> std.order.after std.order.normal)
+        (std.resend std.List.unique |> std.order.after std.order.normal)
       ];
       example.badType = std.object (
         { example, ... }:
@@ -93,35 +93,35 @@ let
           base- = example.base;
         }
       );
-      example.ambiguousRefine = std.object (
+      example.ambiguousResend = std.object (
         { example, std, ... }:
         {
           a- = {
-            x = std.refine (prev: prev + 1);
+            x = std.resend (prev: prev + 1);
           };
           b- = {
-            x = std.refine (prev: prev * 2);
+            x = std.resend (prev: prev * 2);
           };
           base-- = example.base;
         }
       );
-      example.orderedRefine = std.object (
+      example.orderedResend = std.object (
         { example, std, ... }:
         {
           a-- = {
-            x = std.refine (prev: prev + 1);
+            x = std.resend (prev: prev + 1);
           };
           b- = {
-            x = std.refine (prev: prev * 2);
+            x = std.resend (prev: prev * 2);
           };
           base--- = example.base;
         }
       );
-      # Orthogonal `_self` descriptor carrying BOTH `_merge` AND `_refine` on one record!
+      # Orthogonal `_self` descriptor carrying BOTH `_merge` AND `_resend` on one record!
       example.combinedDescriptor = {
         _self = true;
         _merge = [ (std.order.early 10) ];
-        _refine = prev: prev * 3;
+        _resend = prev: prev * 3;
       };
       # Struct contract violation tests (plain attrs schemas — no `std.Type.Struct` needed!)
       example.badEndpointField = std.object (
@@ -1787,8 +1787,8 @@ let
     (assertEq "atomic ADT slot override replaces Some with None cleanly (no field-merge)" (
       dagTest.example.child.maybePort == lobby.std.Option.None
     ) true)
-    (assertEq "atomic ADT slot supports refine via Option.map" (
-      dagTest.example.refinedOption.maybePort |> lobby.std.Option.unwrap'
+    (assertEq "atomic ADT slot supports resend via Option.map" (
+      dagTest.example.resentOption.maybePort |> lobby.std.Option.unwrap'
     ) 8081)
     (assertEq "std.Option std.Int validates option (accepts Some int & None, rejects Some str)" (
       (lobby.std.Option.Some 7 |> lobby.std.Type.memberOf (lobby.std.Option lobby.std.Int))
@@ -1806,15 +1806,15 @@ let
       )
     ) true)
 
-    # 2. Trailing-`-` parents, `refine` (undirected resend), and `self.<p>-` (directed resend)
-    (assertEq "alice greeting (trailing `-` order + refine + late self)" lobby.example.alice.greeting
+    # 2. Trailing-`-` parents, `resend` (undirected resend), and `self.<p>-` (directed resend)
+    (assertEq "alice greeting (trailing `-` order + resend + late self)" lobby.example.alice.greeting
       "HELLO, ALICE!"
     )
     (assertEq "alice directed resend via self.z-greeter-- sees pre-loud greeting"
       lobby.example.alice.z-greeter--.greeting
       "hello, alice"
     )
-    (assertEq "bob greeting (child depth automatically refines parent)" lobby.example.bob.greeting
+    (assertEq "bob greeting (child depth automatically resends to parent)" lobby.example.bob.greeting
       ">>> HELLO, BOB! <<<"
     )
     (assertEq "charlie directed resend via self.english- + self.french-" lobby.example.charlie.greeting
@@ -1827,12 +1827,12 @@ let
       (builtins.tryEval lobby.example.ambiguous.greeting).success
       false
     )
-    (assertEq "ambiguous unordered refines throw an error"
-      (builtins.tryEval dagTest.example.ambiguousRefine.x).success
+    (assertEq "ambiguous unordered resends throw an error"
+      (builtins.tryEval dagTest.example.ambiguousResend.x).success
       false
     )
-    (assertEq "trailing `-` ordered refines compose cleanly: (1 + 1) * 2 = 4"
-      dagTest.example.orderedRefine.x
+    (assertEq "trailing `-` ordered resends compose cleanly: (1 + 1) * 2 = 4"
+      dagTest.example.orderedResend.x
       4
     )
     (assertEq "order.early cleanly yields to normal definition on a parent slot"
@@ -1841,7 +1841,7 @@ let
     )
 
     # 3. Trait delegation (`org.age-encryption.secret`) without polluting unrelated nodes
-    (assertEq "wifi recipients refined + deduped via std.order.finalize + checked via std.contract"
+    (assertEq "wifi recipients resent + deduped via std.order.finalize + checked via std.contract"
       lobby.be.rgbcu.secret.wifi.recipients
       [
         "ssh-ed25519 ADMIN"
@@ -1956,7 +1956,7 @@ let
     )
 
     # 7. Systemd-style DAG ordering (`between`, cycles, `order.normal`) + lobby-bootstrapped `std.contract`
-    (assertEq "merge + order.late beats normal refine" dagTest.example.child.x 42)
+    (assertEq "merge + order.late beats normal resend" dagTest.example.child.x 42)
     (assertEq "order.between inserts infinitely without numbers" dagTest.example.betweenChain
       "start->a->mid2->mid->b"
     )
@@ -1973,11 +1973,11 @@ let
     (assertEq "std.contract rejects invalid type" (builtins.tryEval dagTest.example.badType.y).success
       false
     )
-    (assertEq "bare std.contract requires a value automatically (via refine)"
+    (assertEq "bare std.contract requires a value automatically (via resend)"
       (builtins.tryEval dagTest.example.missingRequired.required).success
       false
     )
-    (assertEq "orthogonal _self descriptor composes _merge + _refine in one record"
+    (assertEq "orthogonal _self descriptor composes _merge + _resend in one record"
       dagTest.example.combinedDescriptor
       30
     )

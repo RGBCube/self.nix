@@ -3,9 +3,9 @@
   std.object =
     std.doc "Marks a lambda (`{ std, self, ... }: ...`) as a Self object definition."
     <| std.kernel.tag.instance std.kernel.tag.types.object;
-  std.refine =
+  std.resend =
     std.doc "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."
-    <| std.kernel.tag.instance std.kernel.tag.types.refine;
+    <| std.kernel.tag.instance std.kernel.tag.types.resend;
   std.merge =
     std.doc "Merges a list of slot or object definitions (`merge [ ]` is the monoid identity)."
     <| std.kernel.tag.instance std.kernel.tag.types.merge;
@@ -71,7 +71,7 @@
   std.contract =
     std.doc
       ''
-        Type/invariant check built on `std.refine` + `std.order`.
+        Type/invariant check built on `std.resend` + `std.order`.
         Accepts any type or value (via `std.Type.from`); a bare `contract T` with no default makes the slot required.
       ''
       (
@@ -79,7 +79,7 @@
         let
           type' = std.Type.from type;
         in
-        std.refine (std.Type.check' type')
+        std.resend (std.Type.check' type')
         |> std.order {
           labels = [ "contract" ];
           after = [

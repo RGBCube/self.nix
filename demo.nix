@@ -4,7 +4,7 @@
 import ./. (
   { std, ... }:
   std.merge [
-    # --- 1. Pure Self demo under `example.*` (RFC 2606): trailing-`-` parents, `refine`
+    # --- 1. Pure Self demo under `example.*` (RFC 2606): trailing-`-` parents, `resend`
     #        (undirected resend), and `self.<parent>-.<slot>` (directed resend) ---
     {
       example.traits.greeter = std.object (
@@ -26,7 +26,7 @@ import ./. (
       example.traits.loud = std.object (
         { std, ... }:
         {
-          greeting = std.refine (prev: "${std.String.toUpper prev}!");
+          greeting = std.resend (prev: "${std.String.toUpper prev}!");
         }
       );
 
@@ -45,7 +45,7 @@ import ./. (
           greeter-- = example.traits.greeter;
           loud- = example.traits.loud;
           name = "bob";
-          greeting = std.refine (prev: ">>> ${prev} <<<");
+          greeting = std.resend (prev: ">>> ${prev} <<<");
         }
       );
 
@@ -181,7 +181,7 @@ import ./. (
               <| std.merge [
                 (std.contract (std.List std.String))
                 (std.order.early [ "ssh-ed25519 ADMIN" ])
-                (std.refine std.List.unique |> std.order.finalize)
+                (std.resend std.List.unique |> std.order.finalize)
               ];
 
             ciphertext = std.merge [
@@ -200,7 +200,7 @@ import ./. (
         { org, std, ... }:
         {
           secret- = org.age-encryption.secret;
-          recipients = std.refine (
+          recipients = std.resend (
             prev:
             prev
             ++ [

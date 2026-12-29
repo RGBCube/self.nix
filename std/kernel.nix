@@ -7,7 +7,7 @@
     <| {
       tag.types = {
         object = "_object";
-        refine = "_refine";
+        resend = "_resend";
         merge = "_merge";
         raw = "_raw";
         order = "_order";
@@ -204,8 +204,8 @@
           )
           ++ (
             value
-            |> std.kernel.tag.get std.kernel.tag.types.refine
-            |> std.Option.map (fn: next // { value = std.refine fn; })
+            |> std.kernel.tag.get std.kernel.tag.types.resend
+            |> std.Option.map (fn: next // { value = std.resend fn; })
             |> std.Option.toList
           )
           ++ (
@@ -225,12 +225,12 @@
       def.apply =
         path: acc: node:
         node.value
-        |> std.kernel.tag.get std.kernel.tag.types.refine
+        |> std.kernel.tag.get std.kernel.tag.types.resend
         |> std.Option.match {
           Some =
             fn:
             acc
-            |> std.Option.expect' "refine used on ${std.kernel.renderPath path} with no earlier definition"
+            |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
             |> fn
             |> std.Option.Some;
           None = std.trivial.const (
@@ -256,7 +256,7 @@
           |> std.Dag.extendEdges (
             u: v: !(explicitGraph |> std.Dag.reaches v u) && std.kernel.def.implicitEdge u.value v.value
           )
-          |> std.Dag.popSinks (entry: entry.value |> std.kernel.tag.isInstance std.kernel.tag.types.refine)
+          |> std.Dag.popSinks (entry: entry.value |> std.kernel.tag.isInstance std.kernel.tag.types.resend)
           |> std.Result.match {
             Ok =
               chain:

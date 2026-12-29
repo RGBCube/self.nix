@@ -4,7 +4,7 @@
 # Run all assertions
 nix eval --json --file tests.nix
 
-# Inspect Self delegation, refine (undirected resend), self.<p>- (directed resend), & ambiguity error
+# Inspect Self delegation, std.resend (undirected resend), self.<p>- (directed resend), & ambiguity error
 nix eval --file demo.nix example.alice.greeting
 nix eval --file demo.nix example.alice.z-greeter--.greeting
 nix eval --file demo.nix example.bob.greeting
