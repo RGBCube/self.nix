@@ -105,8 +105,8 @@
               |> self.ok;
             implementsNotImplements =
               (
-                (std.Int.Sum |> self.implements std.Monoid) == self.Outcome.Pass
-                && ({ } |> self.notImplements std.Monoid) == self.Outcome.Pass
+                (std.Int.Sum |> self.implements std.Reducible) == self.Outcome.Pass
+                && ({ } |> self.notImplements std.Reducible) == self.Outcome.Pass
               )
               |> self.ok;
             forAllShortCircuits =

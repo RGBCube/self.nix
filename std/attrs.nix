@@ -2,12 +2,12 @@
 {
   std.Attrs =
     std.doc ''
-      Attribute set type (`Monoid`, callable as `std.Attrs V`, plus `Values` `Traversable`) and pipe-last attrs operations.
+      Attribute set type (`Reducible`, callable as `std.Attrs V`, plus `Values` `Traversable`) and pipe-last attrs operations.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        monoid- = std.test.specOf std.Monoid;
+        reducible- = std.test.specOf std.Reducible;
         target = self;
         values = [
           { }
@@ -89,7 +89,7 @@
       <| (
         std.Value.Parameterized (A: A std.Any) (type: std.Value.Attrs { rest = type; })
         // {
-          monoid- = std.Monoid;
+          reducible- = std.Reducible;
 
         length = attrs: attrs |> self.keys |> std.List.length;
         remove = key: attrs: builtins.removeAttrs attrs [ key ];
@@ -247,10 +247,11 @@
           |> self.fromEntries;
 
         Values =
-          std.doc "Value-focused `Functor`, `Foldable`, and `Traversable` dictionary for attrsets (like Haskell's `Map k`)."
+          std.doc "Value-focused `Producer`, `Filterable`, `Foldable`, and `Traversable` dictionary for attrsets (like Haskell's `Map k`)."
           <| std.object (
             { self, std, ... }:
             std.test.suite {
+              filterable- = std.test.specOf std.Filterable;
               traversable- = std.test.specOf std.Traversable;
               target = self;
               values = [
@@ -262,11 +263,14 @@
               ];
               f = x: x + 1;
               g = x: x * 2;
+              pred = x: x > 1;
             }
             <| {
+              filterable- = std.Filterable;
               traversable- = std.Traversable;
 
               map = std.Attrs.mapValues;
+              filterMap = f: std.Attrs.filterMap (_: f);
               fold =
                 init: f: attrs:
                 attrs |> std.Attrs.values |> std.List.fold init f;
@@ -277,7 +281,7 @@
                 |> std.List.fold (A.pure std.Attrs.empty) (
                   acc:
                   { name, value }:
-                  A.pure (m: v: m // { ${name} = v; }) |> A.ap acc |> A.ap (f value)
+                  A.pure (m: v: m // { ${name} = v; }) |> A.apply acc |> A.apply (f value)
                 );
             }
           );

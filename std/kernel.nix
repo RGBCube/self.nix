@@ -75,17 +75,17 @@
                   { a = 1; }
                   { a = 2; }
                 ];
-                test.incompleteMonoid = std.object (
+                test.incompleteReducible = std.object (
                   { std, ... }:
                   {
-                    monoid- = std.Monoid;
+                    reducible- = std.Reducible;
                     append = y: x: x + y;
                   }
                 );
-                test.incompleteMonad = std.object (
+                test.incompleteChainable = std.object (
                   { std, ... }:
                   {
-                    monad- = std.Monad;
+                    chainable- = std.Chainable;
                     pure = x: [ x ];
                   }
                 );
@@ -123,8 +123,8 @@
         atomicTaggedReplacement = sandbox.test.child.maybePort |> std.test.eq std.Option.None;
         ambiguousSiblingThrows = std.test.throws sandbox.test.ambiguousSibling.a;
         dictNotLattice = !(std.Value.isLattice std.Int.Sum) |> std.test.ok;
-        incompleteMonoidFails = !(sandbox.test.incompleteMonoid |> std.Value.implements std.Monoid) |> std.test.ok;
-        incompleteMonadFails = !(sandbox.test.incompleteMonad |> std.Value.implements std.Monad) |> std.test.ok;
+        incompleteReducibleFails = !(sandbox.test.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
+        incompleteChainableFails = !(sandbox.test.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
         implicitAtomFrozen =
           (
             !std.isObject std.atom.implicit

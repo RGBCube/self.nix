@@ -2,7 +2,7 @@
 {
   std.Lattice =
     std.doc ''
-      Bounded lattice trait (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` monoid views.
+      Bounded lattice trait (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` Reducible views.
     ''
     <| std.object (
       { self, std, ... }:
@@ -77,22 +77,22 @@
         joinAll = xs: xs |> std.List.fold self.bottom (acc: x: acc |> self.join x);
 
         Meet =
-          std.doc "Meet Monoid of `self` (`empty = top`, `append = meet`)."
+          std.doc "Meet Reducible of `self` (`empty = top`, `append = meet`)."
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = self.top;
               append = self.meet;
             }
           );
 
         Join =
-          std.doc "Join Monoid of `self` (`empty = bottom`, `append = join`)."
+          std.doc "Join Reducible of `self` (`empty = bottom`, `append = join`)."
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = self.bottom;
               append = self.join;
             }

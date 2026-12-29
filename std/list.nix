@@ -2,7 +2,7 @@
 {
   std.List =
     std.doc ''
-      List type (`Monoid`, `Monad`, `Alternative`, `Traversable`, callable as `std.List T`) and pipe-last list operations.
+      List type (`Reducible`, `Chainable`, `FallbackEmpty`, `Filterable`, `Traversable`, callable as `std.List T`) and pipe-last list operations.
     ''
     <| std.object (
       { self, std, ... }:
@@ -10,9 +10,10 @@
         firstMismatch = pred: self.fold (-1) (i: x: if i < 0 then if pred x then i - 1 else -i - 1 else i);
       in
       std.test.suite {
-        monoid- = std.test.specOf std.Monoid;
-        monad- = std.test.specOf std.Monad;
-        alternative- = std.test.specOf std.Alternative;
+        reducible- = std.test.specOf std.Reducible;
+        chainable- = std.test.specOf std.Chainable;
+        fallbackEmpty- = std.test.specOf std.FallbackEmpty;
+        filterable- = std.test.specOf std.Filterable;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -27,6 +28,7 @@
         x = 3;
         f = x: x + 1;
         g = x: x * 2;
+        pred = x: x > 1;
         u = [
           (x: x + 1)
           (x: x * 2)
@@ -39,8 +41,8 @@
         bindG = x: [ (x * 10) ];
 
         cases = {
-          dualMonoid = {
-            monoid- = std.test.specOf std.Monoid;
+          dualReducible = {
+            reducible- = std.test.specOf std.Reducible;
             target = self.Dual;
             values = [
               [ ]
@@ -51,6 +53,23 @@
               ]
             ];
           };
+          unfoldCountdown =
+            (
+              3
+              |> self.unfold (
+                n:
+                (n > 0)
+                |> std.Bool.thenSome {
+                  value = n;
+                  next = n - 1;
+                }
+              )
+            )
+            |> std.test.eq [
+              3
+              2
+              1
+            ];
           parameterizedType =
           let
             ListInt = self std.Int;
@@ -254,9 +273,10 @@
       <| (
         std.Value.Parameterized (L: L std.Any) (type: std.Value.List { tail = type; })
         // {
-          monoid- = std.Monoid;
-          monad- = std.Monad;
-          alternative- = std.Alternative;
+          reducible- = std.Reducible;
+          chainable- = std.Chainable;
+          fallbackEmpty- = std.FallbackEmpty;
+          filterable- = std.Filterable;
           traversable- = std.Traversable;
 
           NonEmpty =
@@ -270,7 +290,21 @@
             );
 
         append = ys: xs: xs ++ ys;
-        alt = self.append;
+        or = self.append;
+
+        unfold = std.doc "Builds a list from an initial `seed` using `step : s -> Option { value; next; }` (dual of `List.fold`)." (
+          step:
+          let
+            go =
+              seed:
+              step seed
+              |> std.Option.match {
+                Some = { value, next }: [ value ] ++ go next;
+                None = std.Function.const self.empty;
+              };
+          in
+          go
+        );
 
         repeat = n: x: self.generate (std.Function.const x) (if n > 0 then n else 0);
 
@@ -298,7 +332,7 @@
           self.generate (i: xs |> self.get' (lastIndex - i)) (lastIndex + 1);
 
         traverse =
-          A: f: self.fold (A.pure self.empty) (acc: x: A.pure (xs: v: xs ++ [ v ]) |> A.ap acc |> A.ap (f x));
+          A: f: self.fold (A.pure self.empty) (acc: x: A.pure (xs: v: xs ++ [ v ]) |> A.apply acc |> A.apply (f x));
 
         sortBy = std.doc "Sorts a list using a strict `<` comparator (`a: b: Bool`)." builtins.sort;
         sort = std.doc "Sorts a list in ascending order using `<`." (self.sortBy (a: b: a < b));

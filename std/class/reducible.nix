@@ -1,8 +1,8 @@
 { std, ... }:
 {
-  std.Monoid =
+  std.Reducible =
     std.doc ''
-      Monoid trait (`semigroup-`): `empty` + associative `append`, deriving `concat`, `when`, `times`, and `Dual`.
+      Combinable with identity (`combinable-`): `empty` + associative `append`, deriving `concat`, `when`, `times`, and `Dual`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -10,16 +10,20 @@
         std.object (
           { self, std, ... }:
           {
-            semigroup- = std.test.specOf std.Semigroup;
+            combinable- = std.test.specOf std.Combinable;
 
-            cases.std.Monoid = {
-              conforms = self.target |> std.test.implements std.Monoid;
+            cases.std.Reducible = {
+              conforms = self.target |> std.test.implements std.Reducible;
               leftIdentity =
                 self.values
-                |> std.test.forAll "std.Monoid.leftIdentity" (x: (self.target.empty |> self.target.append x) == x);
+                |> std.test.forAll "std.Reducible.leftIdentity" (
+                  x: (self.target.empty |> self.target.append x) == x
+                );
               rightIdentity =
                 self.values
-                |> std.test.forAll "std.Monoid.rightIdentity" (x: (x |> self.target.append self.target.empty) == x);
+                |> std.test.forAll "std.Reducible.rightIdentity" (
+                  x: (x |> self.target.append self.target.empty) == x
+                );
               concatConsistency =
                 (
                   self.target.concat self.values
@@ -31,7 +35,7 @@
         )
       )
       <| {
-        semigroup- = std.Semigroup;
+        combinable- = std.Combinable;
 
         empty = std.Value.abstract std.Any;
         concat = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.append x);
@@ -39,9 +43,9 @@
         times = n: x: std.List.repeat n x |> self.concat;
 
         Dual =
-          std.doc "Dual Monoid of `self` with flipped `append` order."
+          std.doc "Dual Reducible of `self` with flipped `append` order."
           <| std.atom (
-            std.Monoid
+            std.Reducible
             |> std.fork {
               inherit (self) empty;
               append = b: a: b |> self.append a;

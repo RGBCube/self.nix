@@ -2,12 +2,12 @@
 {
   std.Float =
     std.doc ''
-      Floating-point number value (`Num`, `Ord`, `Sum`/`Product` Monoids) and floating-point operations.
+      Floating-point number value (`Numeric`, `Orderable`, `Sum`/`Product` Reducibles) and floating-point operations.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        num- = std.test.specOf std.Num;
+        numeric- = std.test.specOf std.Numeric;
         target = self;
         values = [
           (-1.5)
@@ -31,7 +31,7 @@
       }
       <| {
         value- = std.Value.Atom "std.Float";
-        num- = std.Num;
+        numeric- = std.Numeric;
 
         compare = std.Ordering.fromCmp;
         zero = 0.0;

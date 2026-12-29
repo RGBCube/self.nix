@@ -13,7 +13,7 @@
         <| std.object (
           { self, std, ... }:
           std.test.suite {
-            conformsMonoid = self |> std.test.implements std.Monoid;
+            conformsReducible = self |> std.test.implements std.Reducible;
             emptyIdentity =
               let
                 forked =
@@ -38,7 +38,7 @@
             whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
           }
           <| {
-            monoid- = std.Monoid;
+            reducible- = std.Reducible;
           }
         );
 

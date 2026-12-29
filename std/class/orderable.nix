@@ -2,12 +2,14 @@
 {
   std.Ordering =
     std.doc ''
-      Three-way comparison result (`Less | Equal | Greater`), forming a lexicographic `Monoid` (`Equal` is identity).
+      Three-way comparison result (`Less | Equal | Greater`), forming a lexicographic `Reducible`, `Bounded`, and `Steppable`.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        monoid- = std.test.specOf std.Monoid;
+        reducible- = std.test.specOf std.Reducible;
+        bounded- = std.test.specOf std.Bounded;
+        steppable- = std.test.specOf std.Steppable;
         target = self;
         values = [
           self.Less
@@ -24,11 +26,20 @@
               self.Greater
             ])
             |> std.test.eq self.Less;
+          stepRange =
+            (self.minBound |> self.range self.maxBound)
+            |> std.test.eq [
+              self.Less
+              self.Equal
+              self.Greater
+            ];
         };
       }
       <| {
         variant- = std.Value.Variant { inherit (self) Less Equal Greater; };
-        monoid- = std.Monoid;
+        reducible- = std.Reducible;
+        bounded- = std.Bounded;
+        steppable- = std.Steppable;
 
         Less = std.Value.Unit "std.Ordering.Less";
         Equal = std.Value.Unit "std.Ordering.Equal";
@@ -36,6 +47,22 @@
 
         empty = self.Equal;
         append = b: a: if a == self.Equal then b else a;
+
+        minBound = self.Less;
+        maxBound = self.Greater;
+        compare = other: x: self.toInt x |> self.fromCmp (self.toInt other);
+
+        next = self.match {
+          Less = std.Function.const (std.Option.Some self.Equal);
+          Equal = std.Function.const (std.Option.Some self.Greater);
+          Greater = std.Function.const std.Option.None;
+        };
+
+        prev = self.match {
+          Less = std.Function.const std.Option.None;
+          Equal = std.Function.const (std.Option.Some self.Less);
+          Greater = std.Function.const (std.Option.Some self.Equal);
+        };
 
         invert = self.match {
           Less = std.Function.const self.Greater;
@@ -60,9 +87,9 @@
       }
     );
 
-  std.Ord =
+  std.Orderable =
     std.doc ''
-      Total ordering trait (`eq-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`.
+      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `mapInput`, and `thenBy`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -70,28 +97,28 @@
         std.object (
           { self, std, ... }:
           {
-            eq- = std.test.specOf std.Eq;
+            equatable- = std.test.specOf std.Equatable;
 
-            cases.std.Ord = {
-              conforms = self.target |> std.test.implements std.Ord;
+            cases.std.Orderable = {
+              conforms = self.target |> std.test.implements std.Orderable;
               antisymmetry =
                 self.values
-                |> std.test.forAllPairs "std.Ord.antisymmetry" (
+                |> std.test.forAllPairs "std.Orderable.antisymmetry" (
                   a: b: (a |> self.target.compare b) == (b |> self.target.compare a |> std.Ordering.invert)
                 );
               eqConsistency =
                 self.values
-                |> std.test.forAllPairs "std.Ord.eqConsistency" (
+                |> std.test.forAllPairs "std.Orderable.eqConsistency" (
                   a: b: (a |> self.target.eq b) == ((a |> self.target.compare b) == std.Ordering.Equal)
                 );
               totality =
                 self.values
-                |> std.test.forAllPairs "std.Ord.totality" (
+                |> std.test.forAllPairs "std.Orderable.totality" (
                   a: b: (a |> self.target.lte b) || (b |> self.target.lte a)
                 );
               transitivity =
                 self.values
-                |> std.test.forAllTriples "std.Ord.transitivity" (
+                |> std.test.forAllTriples "std.Orderable.transitivity" (
                   a: b: c:
                   !((a |> self.target.lte b) && (b |> self.target.lte c)) || (a |> self.target.lte c)
                 );
@@ -101,7 +128,7 @@
         )
       )
       <| {
-        eq- = std.Eq;
+        equatable- = std.Equatable;
 
         compare = std.Value.abstract std.Callable;
         eq = other: x: (x |> self.compare other) == std.Ordering.Equal;
@@ -116,6 +143,20 @@
           x |> self.max lo |> self.min hi;
         sort = xs: xs |> std.List.sortBy (a: b: a |> self.lt b);
         isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
+
+        mapInput =
+          key:
+          std.Orderable
+          |> std.fork {
+            compare = other: x: key x |> self.compare (key other);
+          };
+
+        thenBy =
+          otherOrd:
+          std.Orderable
+          |> std.fork {
+            compare = other: x: (x |> self.compare other) |> std.Ordering.append (x |> otherOrd.compare other);
+          };
       }
     );
 }

@@ -173,6 +173,8 @@
           "std.Any"
         else if node.kind == "callable" then
           "std.Callable"
+        else if node.kind == "fn" then
+          "(${node.arg |> nodeOf |> describeNode} -> ${node.ret |> nodeOf |> describeNode})"
         else if node.kind == "atom" then
           node.name
         else if node.kind == "scalar" then
@@ -280,7 +282,10 @@
           isCallable rawA
           || (a.kind == "atom" && a.name == "std.Function")
           || a.kind == "callable"
+          || a.kind == "fn"
           || (a.kind == "attrs" && (a.fields |> hasAnd "__functor" (f: sub seen f rawB)))
+        else if a.kind == "fn" && b.kind == "fn" then
+          sub seen b.arg a.arg && sub seen a.ret b.ret
         else if a.kind == "named" && b.kind == "named" then
           let
             pair = "${a.name}<=${b.name}";
@@ -478,6 +483,12 @@
           std.Option.Some neverNode
         else if a.kind == "bound" && b.kind == "bound" then
           simplifyBoundPair a b
+        else if a.kind == "fn" && b.kind == "fn" then
+          std.Option.Some (mkLattice {
+            kind = "fn";
+            arg = join a.arg b.arg;
+            ret = meet a.ret b.ret;
+          })
         else if (a.kind == "callable" && canBeCallable b.kind) || (b.kind == "callable" && canBeCallable a.kind) then
           std.Option.None
         else if a.kind == "list" && b.kind == "list" then
@@ -691,7 +702,7 @@
 
           Abstract nodes carry `{ __lattice__; }` (inherited via Self `value-` parents, tracked in `slots.dunder`), while concrete values sit directly in the lattice.
           Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isNever`, `isAny`, `isConcrete`, `isLattice`.
-          Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
+          Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Fn`, `fn`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
           Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
         ''
         <| std.object (
@@ -751,6 +762,23 @@
                 )
                 |> std.test.ok;
 
+              typedFunctionContract =
+                let
+                  inc = V.fn std.Int std.Int (x: x + 1);
+                  badRet = V.fn std.Int std.Int (x: toString x);
+                in
+                (
+                  (inc 41) == 42
+                  && (inc |> V.lte (V.Fn std.Int std.Int))
+                  && (inc |> V.lte (V.Fn std.Int std.Any))
+                  && (inc |> V.lte std.Callable)
+                  && (V.Fn std.Any std.Int |> V.lte (V.Fn std.Int std.Any))
+                  && !(V.Fn std.Int std.Any |> V.lte (V.Fn std.Any std.Int))
+                  && !(builtins.tryEval (inc "nope")).success
+                  && !(builtins.tryEval (badRet 1)).success
+                )
+                |> std.test.ok;
+
               predicatesAndHelpers = {
                 isNeverTrue = (V.isNever std.Never) |> std.test.ok;
                 isNeverFalse = !(V.isNever std.Int) |> std.test.ok;
@@ -788,6 +816,17 @@
                 kind = "atom";
                 inherit name;
               };
+
+            Fn =
+              arg: ret:
+              mkLattice {
+                kind = "fn";
+                inherit arg ret;
+              };
+
+            fn =
+              arg: ret: f:
+              std.Function.callable (x: f (x |> self.check' arg) |> self.check' ret) // self.Fn arg ret;
 
             Bound =
               let
@@ -1166,7 +1205,7 @@
 
       Unit =
         std.doc ''
-          Single-inhabitant unit value (used by `Functor.void` and `Alternative.guard` instead of `null`).
+          Single-inhabitant unit value (used by `Producer.void` and `FallbackEmpty.guard` instead of `null`).
         ''
         <| { __tag__ = "std.Unit"; };
 

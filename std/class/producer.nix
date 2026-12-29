@@ -1,8 +1,8 @@
 { std, ... }:
 {
-  std.Functor =
+  std.Producer =
     std.doc ''
-      Covariant functor trait (`fa |> map f`), deriving `as`, `void`, `flap`.
+      Covariant producer trait (`fa |> map f`), deriving `as`, `void`, `feed`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -14,14 +14,14 @@
             f = std.Value.abstract std.Callable;
             g = std.Value.abstract std.Callable;
 
-            cases.std.Functor = {
-              conforms = self.target |> std.test.implements std.Functor;
+            cases.std.Producer = {
+              conforms = self.target |> std.test.implements std.Producer;
               identity =
                 self.values
-                |> std.test.forAll "std.Functor.identity" (v: (v |> self.target.map std.Function.id) == v);
+                |> std.test.forAll "std.Producer.identity" (v: (v |> self.target.map std.Function.id) == v);
               composition =
                 self.values
-                |> std.test.forAll "std.Functor.composition" (
+                |> std.test.forAll "std.Producer.composition" (
                   v:
                   (v |> self.target.map (std.Function.compose self.f self.g))
                   == (v |> self.target.map self.g |> self.target.map self.f)
@@ -35,7 +35,7 @@
 
         as = value: fa: fa |> self.map (std.Function.const value);
         void = fa: fa |> self.as std.Unit;
-        flap = x: fa: fa |> self.map (f: f x);
+        feed = x: fa: fa |> self.map (f: f x);
       }
     );
 }

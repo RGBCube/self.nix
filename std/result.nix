@@ -2,14 +2,14 @@
 {
   std.Result =
     std.doc ''
-      Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Monad`, `Traversable`).
+      Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Chainable`, `Fallback`, `BiProducer`, `Traversable`).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        monad- = std.test.specOf std.Monad;
-        alt- = std.test.specOf std.Alt;
-        bifunctor- = std.test.specOf std.Bifunctor;
+        chainable- = std.test.specOf std.Chainable;
+        fallback- = std.test.specOf std.Fallback;
+        biproducer- = std.test.specOf std.BiProducer;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -73,22 +73,22 @@
           )
         )
         // {
-          monad- = std.Monad;
-          alt- = std.Alt;
-          bifunctor- = std.Bifunctor;
+          chainable- = std.Chainable;
+          fallback- = std.Fallback;
+          biproducer- = std.BiProducer;
           traversable- = std.Traversable;
 
           pure = self.Ok;
 
-          bimap =
+          mapBoth =
             f: g:
             self.match {
               Ok = value: self.Ok (f value);
               Err = error: self.Err (g error);
             };
 
-          map = self.first;
-          mapErr = self.second;
+          map = self.mapFirst;
+          mapErr = self.mapSecond;
 
           flatMap =
             f:
@@ -210,15 +210,13 @@
             inherit (self) Err;
           };
 
-        alt =
+        or =
           other: res:
           res
           |> self.match {
             Ok = std.Function.const res;
             Err = std.Function.const other;
           };
-
-        or = std.doc "Returns the first `Ok` (alias of `Result.alt`, symmetric with `Option.or`)." self.alt;
 
         swap = self.match {
           Ok = self.Err;

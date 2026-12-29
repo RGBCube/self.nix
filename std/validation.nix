@@ -2,15 +2,15 @@
 {
   std.Validation =
     std.doc ''
-      Accumulating validation (`Valid | Invalid`), an `Applicative` (NOT a `Monad`) that collects ALL errors using an error `Semigroup` (default `std.List`).
-      Use `std.Validation.of Semigroup` for a custom error semigroup (e.g. `std.String` or `std.List`).
+      Accumulating validation (`Valid | Invalid`), an `Applicable` (NOT a `Chainable`) that collects ALL errors using an error `Combinable` (default `std.List`).
+      Use `std.Validation.of Combinable` for a custom error combinable (e.g. `std.String` or `std.List`).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        applicative- = std.test.specOf std.Applicative;
-        alt- = std.test.specOf std.Alt;
-        bifunctor- = std.test.specOf std.Bifunctor;
+        applicable- = std.test.specOf std.Applicable;
+        fallback- = std.test.specOf std.Fallback;
+        biproducer- = std.test.specOf std.BiProducer;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -34,8 +34,8 @@
               checkHost = h: if !std.String.isEmpty h then self.Valid h else self.Invalid [ "empty host" ];
               res =
                 self.pure (host: port: { inherit host port; })
-                |> self.ap (checkHost "")
-                |> self.ap (checkPort 99999);
+                |> self.apply (checkHost "")
+                |> self.apply (checkPort 99999);
             in
             res
             |> std.test.eq (
@@ -48,8 +48,8 @@
             let
               res =
                 self.pure (host: port: { inherit host port; })
-                |> self.ap (self.Valid "localhost")
-                |> self.ap (self.Valid 8080);
+                |> self.apply (self.Valid "localhost")
+                |> self.apply (self.Valid 8080);
             in
             res
             |> std.test.eq (
@@ -58,11 +58,11 @@
                 port = 8080;
               }
             );
-          customSemigroup =
+          customCombinable =
             let
               V = self.of std.String;
             in
-            (V.Invalid "a;" |> V.ap (V.Invalid "b")) |> std.test.eq (V.Invalid "a;b");
+            (V.Invalid "a;" |> V.apply (V.Invalid "b")) |> std.test.eq (V.Invalid "a;b");
           conversionsAndUnwrap =
             (
               (self.Valid 4 |> self.toOption) == std.Option.Some 4
@@ -86,16 +86,16 @@
         };
       }
       <| {
-        applicative- = std.Applicative;
-        alt- = std.Alt;
-        bifunctor- = std.Bifunctor;
+        applicable- = std.Applicable;
+        fallback- = std.Fallback;
+        biproducer- = std.BiProducer;
         traversable- = std.Traversable;
         variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
-        errSemigroup = std.List;
+        errCombinable = std.List;
 
-        of = std.doc "Constructs a `Validation` applicative accumulating errors via `ErrSemigroup`." (
-          ErrSemigroup: self |> std.fork { errSemigroup = ErrSemigroup; }
+        of = std.doc "Constructs a `Validation` applicable accumulating errors via `ErrCombinable`." (
+          ErrCombinable: self |> std.fork { errCombinable = ErrCombinable; }
         );
 
         Valid = std.Value.Data "std.Validation.Valid" std.Any;
@@ -103,17 +103,17 @@
 
         pure = self.Valid;
 
-        bimap =
+        mapBoth =
           f: g:
           self.match {
             Valid = v: self.Valid (f v);
             Invalid = e: self.Invalid (g e);
           };
 
-        map = self.first;
-        mapErr = self.second;
+        map = self.mapFirst;
+        mapErr = self.mapSecond;
 
-        alt =
+        or =
           other: val:
           val
           |> self.match {
@@ -121,9 +121,7 @@
             Invalid = std.Function.const other;
           };
 
-        or = std.doc "Returns the first `Valid` (alias of `Validation.alt`)." self.alt;
-
-        ap =
+        apply =
           va: vf:
           vf
           |> self.match {
@@ -133,7 +131,7 @@
               va
               |> self.match {
                 Valid = std.Function.const (self.Invalid e1);
-                Invalid = e2: self.Invalid (e1 |> self.errSemigroup.append e2);
+                Invalid = e2: self.Invalid (e1 |> self.errCombinable.append e2);
               };
           };
 

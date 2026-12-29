@@ -2,7 +2,7 @@
 {
   std.String =
     std.doc ''
-      String type (`Monoid`, `Ord`) and pipe-last string operations.
+      String type (`Reducible`, `Orderable`) and pipe-last string operations.
     ''
     <| std.object (
       {
@@ -22,8 +22,8 @@
           |> org.nixos.nix.String.copyContextFrom s;
       in
       std.test.suite {
-        monoid- = std.test.specOf std.Monoid;
-        ord- = std.test.specOf std.Ord;
+        reducible- = std.test.specOf std.Reducible;
+        orderable- = std.test.specOf std.Orderable;
         target = self;
         values = [
           ""
@@ -78,8 +78,8 @@
       }
       <| {
         value- = std.Value.Atom "std.String";
-        monoid- = std.Monoid;
-        ord- = std.Ord;
+        reducible- = std.Reducible;
+        orderable- = std.Orderable;
 
         match =
           std.doc
@@ -142,7 +142,7 @@
                   trimmed =
                     s
                     |> self.stripEnd "\r\n"
-                    |> std.Option.alt (s |> self.stripEnd "\n")
+                    |> std.Option.or (s |> self.stripEnd "\n")
                     |> std.Option.unwrapOr s;
                 in
                 builtins.split "\r?\n" trimmed

@@ -83,21 +83,30 @@ let
           builtins.map import [
             ./std/value.nix
             ./std/test.nix
-            ./std/class/eq.nix
-            ./std/class/ord.nix
-            ./std/class/num.nix
-            ./std/class/semigroup.nix
-            ./std/class/monoid.nix
+            ./std/class/equatable.nix
+            ./std/class/orderable.nix
+            ./std/class/bounded.nix
+            ./std/class/steppable.nix
+            ./std/class/numeric.nix
+            ./std/class/combinable.nix
+            ./std/class/reducible.nix
             ./std/class/lattice.nix
-            ./std/class/functor.nix
-            ./std/class/bifunctor.nix
-            ./std/class/alt.nix
-            ./std/class/applicative.nix
-            ./std/class/monad.nix
-            ./std/class/alternative.nix
+            ./std/class/producer.nix
+            ./std/class/consumer.nix
+            ./std/class/biproducer.nix
+            ./std/class/adapter.nix
+            ./std/class/filterable.nix
+            ./std/class/fallback.nix
+            ./std/class/applicable.nix
+            ./std/class/fallback-empty.nix
+            ./std/class/chainable.nix
             ./std/class/foldable.nix
             ./std/class/traversable.nix
+            ./std/class/encoder.nix
+            ./std/class/decoder.nix
             ./std/class/codec.nix
+            ./std/predicate.nix
+            ./std/optics.nix
             ./std/validation.nix
             ./std/self.nix
             ./std/function.nix

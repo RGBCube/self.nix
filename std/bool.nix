@@ -2,13 +2,14 @@
 {
   std.Bool =
     std.doc ''
-      Boolean value (`Lattice`, `Ord`, `All`/`Any` Monoids) and pipe-last helpers (`not`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
+      Boolean value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`not`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
         lattice- = std.test.specOf std.Lattice;
-        ord- = std.test.specOf std.Ord;
+        bounded- = std.test.specOf std.Bounded;
+        steppable- = std.test.specOf std.Steppable;
         target = self;
         values = [
           false
@@ -16,16 +17,16 @@
         ];
 
         cases = {
-          allMonoid = {
-            monoid- = std.test.specOf std.Monoid;
+          allReducible = {
+            reducible- = std.test.specOf std.Reducible;
             target = self.All;
             values = [
               false
               true
             ];
           };
-          anyMonoid = {
-            monoid- = std.test.specOf std.Monoid;
+          anyReducible = {
+            reducible- = std.test.specOf std.Reducible;
             target = self.Any;
             values = [
               false
@@ -39,19 +40,31 @@
           thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
           thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
           thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
+          stepRange =
+            (self.minBound |> self.range self.maxBound)
+            |> std.test.eq [
+              false
+              true
+            ];
         };
       }
       <| {
         value- = std.Value.Atom "std.Bool";
         lattice- = std.Lattice;
-        ord- = std.Ord;
+        bounded- = std.Bounded;
+        steppable- = std.Steppable;
 
-        # Explicitly disambiguate overlapping Lattice/Ord ops via directed resend:
-        eq = self.ord-.eq;
-        gte = self.ord-.gte;
+        # Explicitly disambiguate overlapping Lattice/Orderable ops via directed resend:
+        eq = self.bounded-.eq;
+        gte = self.bounded-.gte;
 
         top = true;
         bottom = false;
+        minBound = false;
+        maxBound = true;
+        next = b: if !b then std.Option.Some true else std.Option.None;
+        prev = b: if b then std.Option.Some false else std.Option.None;
+
         meet = b: a: a && b;
         join = b: a: a || b;
         lte = b: a: !a || b;
@@ -65,8 +78,8 @@
           else
             std.Ordering.Greater;
 
-        All = std.doc "Boolean conjunction Monoid (`empty = true`, `append = &&`)." <| self.Meet;
-        Any = std.doc "Boolean disjunction Monoid (`empty = false`, `append = ||`)." <| self.Join;
+        All = std.doc "Boolean conjunction Reducible (`empty = true`, `append = &&`)." <| self.Meet;
+        Any = std.doc "Boolean disjunction Reducible (`empty = false`, `append = ||`)." <| self.Join;
       }
     );
 }

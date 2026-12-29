@@ -2,13 +2,14 @@
 {
   std.Option =
     std.doc ''
-      Optional value (`std.Option.Some` or `std.Option.None`, callable as `std.Option T`, `Monad`, `Alternative`, `Traversable`, `First`/`Last` Monoids).
+      Optional value (`std.Option.Some` or `std.Option.None`, callable as `std.Option T`, `Chainable`, `FallbackEmpty`, `Filterable`, `Traversable`, `First`/`Last` Reducibles).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        monad- = std.test.specOf std.Monad;
-        alternative- = std.test.specOf std.Alternative;
+        chainable- = std.test.specOf std.Chainable;
+        fallbackEmpty- = std.test.specOf std.FallbackEmpty;
+        filterable- = std.test.specOf std.Filterable;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -20,6 +21,7 @@
         x = 5;
         f = x: x + 1;
         g = x: x * 2;
+        pred = x: x > 1;
         u = self.Some (x: x + 10);
         v = self.Some (x: x * 2);
         bindF = x: if x > 0 then self.Some (x + 1) else self.None;
@@ -56,8 +58,8 @@
           toResult = (self.None |> self.toResult "err") |> std.test.eq (std.Result.Err "err");
           fromResult = (std.Result.Ok 4 |> self.fromResult) |> std.test.eq (self.Some 4);
           orAlias = (self.None |> self.or (self.Some 5)) |> std.test.eq (self.Some 5);
-          choice =
-            (self.choice [
+          anyOf =
+            (self.anyOf [
               self.None
               (self.Some 7)
               (self.Some 9)
@@ -78,14 +80,16 @@
           )
         )
         // {
-          monad- = std.Monad;
-          alternative- = std.Alternative;
+          chainable- = std.Chainable;
+          fallbackEmpty- = std.FallbackEmpty;
+          filterable- = std.Filterable;
           traversable- = std.Traversable;
 
         pure = self.Some;
         empty = self.None;
+        filterMap = self.flatMap;
 
-        alt =
+        or =
           other: opt:
           opt
           |> self.match {
@@ -114,8 +118,6 @@
             None = std.Function.const self.None;
           };
 
-        or = std.doc "Returns the first `Some` (alias of `Option.alt`, symmetric with `and`/`xor` and `Result.or`)." self.alt;
-
         xor =
           other: opt:
           opt
@@ -137,11 +139,11 @@
         fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.toResult`)." std.Result.toOption;
 
         First =
-          std.doc "Left-biased `Option` Monoid (keeps the first `Some`)."
+          std.doc "Left-biased `Option` Reducible (keeps the first `Some`)."
           <| std.object (
             { self, std, ... }:
             std.test.suite {
-              monoid- = std.test.specOf std.Monoid;
+              reducible- = std.test.specOf std.Reducible;
               target = self;
               values = [
                 std.Option.None
@@ -150,18 +152,18 @@
               ];
             }
             <| {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = std.Option.None;
-              append = std.Option.alt;
+              append = std.Option.or;
             }
           );
 
         Last =
-          std.doc "Right-biased `Option` Monoid (keeps the last `Some`)."
+          std.doc "Right-biased `Option` Reducible (keeps the last `Some`)."
           <| std.object (
             { self, std, ... }:
             std.test.suite {
-              monoid- = std.test.specOf std.Monoid;
+              reducible- = std.test.specOf std.Reducible;
               target = self;
               values = [
                 std.Option.None
@@ -170,7 +172,7 @@
               ];
             }
             <| {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = std.Option.None;
               append =
                 b: a:

@@ -2,7 +2,7 @@
 {
   std.Codec =
     std.doc ''
-      Serialization codec trait (`encode` + `decode'`), deriving `roundtrip`.
+      Serialization codec trait (`encoder-`, `decoder-`): `encode` + `decode'`, deriving `roundtrip`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -10,7 +10,8 @@
         std.object (
           { self, std, ... }:
           {
-            spec- = std.test.Spec;
+            encoder- = std.test.specOf std.Encoder;
+            decoder- = std.test.specOf std.Decoder;
 
             cases.std.Codec = {
               conforms = self.target |> std.test.implements std.Codec;
@@ -22,8 +23,9 @@
         )
       )
       <| {
-        encode = std.Value.abstract std.Callable;
-        decode' = std.Value.abstract std.Callable;
+        encoder- = std.Encoder;
+        decoder- = std.Decoder;
+
         roundtrip = value: value |> self.encode |> self.decode';
       }
     );

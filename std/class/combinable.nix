@@ -1,8 +1,8 @@
 { std, ... }:
 {
-  std.Semigroup =
+  std.Combinable =
     std.doc ''
-      Associative binary operation trait (`a |> append b`), deriving `concat1` and `times1`.
+      Associative binary combination trait (`a |> append b`), deriving `concat1` and `times1`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -12,11 +12,11 @@
           {
             spec- = std.test.Spec;
 
-            cases.std.Semigroup = {
-              conforms = self.target |> std.test.implements std.Semigroup;
+            cases.std.Combinable = {
+              conforms = self.target |> std.test.implements std.Combinable;
               associativity =
                 self.values
-                |> std.test.forAllTriples "std.Semigroup.associativity" (
+                |> std.test.forAllTriples "std.Combinable.associativity" (
                   a: b: c:
                   ((a |> self.target.append b) |> self.target.append c)
                   == (a |> self.target.append (b |> self.target.append c))

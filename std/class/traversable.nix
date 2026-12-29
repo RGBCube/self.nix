@@ -2,7 +2,7 @@
 {
   std.Traversable =
     std.doc ''
-      Traversable container trait (`functor-`, `foldable-`): `traverse` (`ta |> traverse A f`), deriving `sequence` and `forEach`.
+      Traversable container trait (`producer-`, `foldable-`): `traverse` (`ta |> traverse A f`), deriving `sequence` and `forEach`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -13,11 +13,11 @@
             Identity = {
               pure = std.Function.id;
               map = f: x: f x;
-              ap = x: f: f x;
+              apply = x: f: f x;
             };
           in
           {
-            functor- = std.test.specOf std.Functor;
+            producer- = std.test.specOf std.Producer;
             foldable- = std.test.specOf std.Foldable;
 
             cases.std.Traversable = {
@@ -32,7 +32,7 @@
         )
       )
       <| {
-        functor- = std.Functor;
+        producer- = std.Producer;
         foldable- = std.Foldable;
 
         traverse = std.Value.abstract std.Callable;

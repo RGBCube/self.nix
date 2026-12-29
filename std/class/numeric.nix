@@ -1,8 +1,8 @@
 { std, ... }:
 {
-  std.Num =
+  std.Numeric =
     std.doc ''
-      Ordered commutative ring trait (`ord-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Monoids.
+      Ordered commutative ring trait (`orderable-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Reducibles.
     ''
     <| std.object (
       { self, std, ... }:
@@ -13,49 +13,49 @@
             N = self.target;
           in
           {
-            ord- = std.test.specOf std.Ord;
+            orderable- = std.test.specOf std.Orderable;
 
-            cases.std.Num = {
-              conforms = N |> std.test.implements std.Num;
-              sumMonoid = {
-                monoid- = std.test.specOf std.Monoid;
+            cases.std.Numeric = {
+              conforms = N |> std.test.implements std.Numeric;
+              sumReducible = {
+                reducible- = std.test.specOf std.Reducible;
                 target = N.Sum;
                 inherit (self) values;
               };
-              productMonoid = {
-                monoid- = std.test.specOf std.Monoid;
+              productReducible = {
+                reducible- = std.test.specOf std.Reducible;
                 target = N.Product;
                 inherit (self) values;
               };
               addComm =
                 self.values
-                |> std.test.forAllPairs "std.Num.addComm" (a: b: (a |> N.add b) == (b |> N.add a));
+                |> std.test.forAllPairs "std.Numeric.addComm" (a: b: (a |> N.add b) == (b |> N.add a));
               mulComm =
                 self.values
-                |> std.test.forAllPairs "std.Num.mulComm" (a: b: (a |> N.mul b) == (b |> N.mul a));
+                |> std.test.forAllPairs "std.Numeric.mulComm" (a: b: (a |> N.mul b) == (b |> N.mul a));
               addInverse =
                 self.values
-                |> std.test.forAll "std.Num.addInverse" (a: (a |> N.add (N.neg a)) == N.zero);
+                |> std.test.forAll "std.Numeric.addInverse" (a: (a |> N.add (N.neg a)) == N.zero);
               subConsistency =
                 self.values
-                |> std.test.forAllPairs "std.Num.subConsistency" (
+                |> std.test.forAllPairs "std.Numeric.subConsistency" (
                   a: b: (a |> N.sub b) == (a |> N.add (N.neg b))
                 );
               distributive =
                 self.values
-                |> std.test.forAllTriples "std.Num.distributive" (
+                |> std.test.forAllTriples "std.Numeric.distributive" (
                   a: b: c:
                   (a |> N.mul (b |> N.add c)) == ((a |> N.mul b) |> N.add (a |> N.mul c))
                 );
               absSignum =
                 self.values
-                |> std.test.forAll "std.Num.absSignum" (a: (N.abs a |> N.mul (N.signum a)) == a);
+                |> std.test.forAll "std.Numeric.absSignum" (a: (N.abs a |> N.mul (N.signum a)) == a);
             };
           }
         )
       )
       <| {
-        ord- = std.Ord;
+        orderable- = std.Orderable;
 
         zero = std.Value.abstract std.Any;
         one = std.Value.abstract std.Any;
@@ -78,22 +78,22 @@
         product = xs: xs |> self.Product.concat;
 
         Sum =
-          std.doc "Additive Monoid of `self` (`empty = zero`, `append = add`)."
+          std.doc "Additive Reducible of `self` (`empty = zero`, `append = add`)."
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = self.zero;
               append = self.add;
             }
           );
 
         Product =
-          std.doc "Multiplicative Monoid of `self` (`empty = one`, `append = mul`)."
+          std.doc "Multiplicative Reducible of `self` (`empty = one`, `append = mul`)."
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid;
+              reducible- = std.Reducible;
               empty = self.one;
               append = self.mul;
             }

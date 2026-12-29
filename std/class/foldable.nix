@@ -2,7 +2,7 @@
 {
   std.Foldable =
     std.doc ''
-      Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldMonoid`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
+      Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldReducible`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -45,7 +45,7 @@
             ta |> self.fold M.empty (acc: x: acc |> M.append (f x))
           );
 
-        foldMonoid = M: ta: ta |> self.foldMap M std.Function.id;
+        foldReducible = M: ta: ta |> self.foldMap M std.Function.id;
         toList = ta: ta |> self.fold std.List.empty (acc: x: acc ++ [ x ]);
         length = ta: ta |> self.fold 0 (n: _: n + 1);
         isEmpty = ta: ta |> self.fold true (_: _: false);

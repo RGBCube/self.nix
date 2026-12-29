@@ -2,22 +2,29 @@
 {
   std.Toml =
     std.doc ''
-      TOML document value (top-level table of `Toml.Value`s, no `null`) and `decode'`.
+      TOML document value (top-level table of `Toml.Value`s, no `null`) and `Decoder` (`decode'`).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        fitsJson = self |> std.test.fits std.Json;
-        jsonNotFitsToml = std.Json |> std.test.notFits self;
-        valueFitsJson = self.Value |> std.test.fits std.Json;
-        rejectsNull = { a = null; } |> std.test.notFits self;
-        decode =
-          ("[pkg]\nname = \"self\"\n" |> self.decode')
-          |> std.test.eq {
-            pkg.name = "self";
-          };
+        decoder- = std.test.specOf std.Decoder;
+        target = self;
+        values = [ ];
+
+        cases = {
+          fitsJson = self |> std.test.fits std.Json;
+          jsonNotFitsToml = std.Json |> std.test.notFits self;
+          valueFitsJson = self.Value |> std.test.fits std.Json;
+          rejectsNull = { a = null; } |> std.test.notFits self;
+          decode =
+            ("[pkg]\nname = \"self\"\n" |> self.decode')
+            |> std.test.eq {
+              pkg.name = "self";
+            };
+        };
       }
       <| {
+        decoder- = std.Decoder;
         value- = std.Value.Named "std.Toml" (std.Attrs self.Value);
 
         Value =

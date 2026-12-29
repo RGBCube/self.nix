@@ -2,12 +2,13 @@
 {
   std.Int =
     std.doc ''
-      Signed integer type (`Num`, `Ord`, `Sum`/`Product` Monoids) and integer operations.
+      Signed integer type (`Numeric`, `Steppable`, `Orderable`, `Sum`/`Product` Reducibles) and integer operations.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        num- = std.test.specOf std.Num;
+        numeric- = std.test.specOf std.Numeric;
+        steppable- = std.test.specOf std.Steppable;
         target = self;
         values = [
           (-5)
@@ -44,13 +45,47 @@
           parseBad = ("042" |> self.parse) |> std.test.eq std.Option.None;
           parseThrows = std.test.throws ("abc" |> self.parse');
           toFloat = (42 |> self.toFloat) |> std.test.fits std.Float;
+          stepRange =
+            (1 |> self.range 4)
+            |> std.test.eq [
+              1
+              2
+              3
+              4
+            ];
+          stepRangeUntil =
+            (1 |> self.rangeUntil 4)
+            |> std.test.eq [
+              1
+              2
+              3
+            ];
+          orderableMapInputAndThenBy =
+            let
+              byAgeThenName =
+                (self.mapInput (u: u.age)).thenBy (std.String.mapInput (u: u.name));
+              users = [
+                { age = 30; name = "b"; }
+                { age = 20; name = "a"; }
+                { age = 30; name = "a"; }
+              ];
+            in
+            (users |> byAgeThenName.sort |> std.List.map (u: "${toString u.age}:${u.name}"))
+            |> std.test.eq [
+              "20:a"
+              "30:a"
+              "30:b"
+            ];
         };
       }
       <| {
         value- = std.Value.Atom "std.Int";
-        num- = std.Num;
+        numeric- = std.Numeric;
+        steppable- = std.Steppable;
 
         compare = std.Ordering.fromCmp;
+        next = x: std.Option.Some (x + 1);
+        prev = x: std.Option.Some (x - 1);
         zero = 0;
         one = 1;
         add = std.doc "Adds `y` to `x` (`x |> Int.add y`)." (y: x: x + y);
