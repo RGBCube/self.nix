@@ -165,4 +165,6 @@
           |> std.Attrs.fromEntries;
       }
     );
+
+  std.kernel.autoRaw.derivation = std.Attrs.isDerivation;
 }

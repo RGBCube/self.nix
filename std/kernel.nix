@@ -32,11 +32,15 @@
         |> std.Bool.thenSome (value |> std.kernel.tag.uninstance type);
 
       isEvaluated = std.Attrs.containsKey "__mirror__";
-      isAtomic =
-        value:
-        std.Attrs.isDerivation value
-        || std.kernel.isEvaluated value
-        || (value |> std.Attrs.containsKey "__type__");
+      autoRaw =
+        std.doc ''
+          Extensible predicates for attrset values treated as atomic (auto-raw) rather than open Self objects.
+          Modules register their own predicates here (e.g. `std/attrs.nix` registers `derivation`, `std/type.nix` registers `adt`).
+        ''
+        <| {
+          evaluated = std.kernel.isEvaluated;
+        };
+      isAtomic = value: std.kernel.autoRaw |> std.Attrs.values |> std.List.any (pred: pred value);
 
       isDefinition =
         value:

@@ -202,6 +202,7 @@ let
     (assertEq "std.kernel holds only evaluator internals (no duplicate string/list/option)"
       (sorted (lobby.std.reflect lobby.std.kernel).slots.all)
       [
+        "autoRaw"
         "def"
         "isAtomic"
         "isDefinition"
@@ -211,6 +212,14 @@ let
         "runtime"
         "slot"
         "tag"
+      ]
+    )
+    (assertEq "std.kernel.autoRaw collects predicates registered across modules (kernel/attrs/type)"
+      (sorted (lobby.std.reflect lobby.std.kernel.autoRaw).slots.all)
+      [
+        "adt"
+        "derivation"
+        "evaluated"
       ]
     )
     (assertEq "std.String slots.all has only String ops (type protocol lives in slots.meta!)"

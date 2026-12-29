@@ -214,6 +214,8 @@ in
       }
     );
 
+  std.kernel.autoRaw.adt = std.Attrs.containsKey "__type__";
+
   std.Any =
     std.doc ''
       Top of the subtyping lattice (`⊤`); contains every Nix value.
