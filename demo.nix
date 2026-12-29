@@ -206,8 +206,12 @@ let
               in
               "rage --decrypt [${ct}] --recipients ${self.recipients |> std.String.join ","}";
 
-            builds.org.age-encryption.verify = std.when self.enable "verify-secret(${std.pathOf self})";
-            runs.org.age-encryption.rekey = std.when self.enable "rekey-secret(${std.pathOf self})";
+            verify =
+              std.meta { org.nixos.build.org.age-encryption.verify = true; }
+              <| std.when self.enable "verify-secret(${std.pathOf self})";
+            rekey =
+              std.meta { org.nixos.run.org.age-encryption.rekey = true; }
+              <| std.when self.enable "rekey-secret(${std.pathOf self})";
           }
         );
 
@@ -229,6 +233,12 @@ let
             ((std.reflect self).slots.meta.recipients.org.markdown.documentation)
             |> std.test.eq "SSH public keys allowed to decrypt this secret.";
           ownDocAbsent = (std.docOf self) |> std.test.eq std.Option.None;
+          verifyAggregated =
+            (std.BUILDS.org.age-encryption.verify { }).items
+            |> std.test.eq [ "verify-secret(.be.rgbcu.secret.wifi)" ];
+          rekeyAggregated =
+            (std.RUNS.org.age-encryption.rekey { }).items
+            |> std.test.eq [ "rekey-secret(.be.rgbcu.secret.wifi)" ];
         }
         <| {
           secret- = org.age-encryption.secret;
@@ -269,31 +279,40 @@ let
           };
 
           package = "ktfmt-${self.release.version} (${self.release.hash})";
-          builds.std.fmt = "fmt-ktfmt-${self.release.version}";
-          runs.std.update.source.release = "update-ktfmt-from-${self.release.version}";
+          fmt =
+            std.meta { org.nixos.build.std.fmt = true; }
+            <| "fmt-ktfmt-${self.release.version}";
+          update.release =
+            std.meta { org.nixos.run.std.update.source.release = true; }
+            <| "update-ktfmt-from-${self.release.version}";
         }
       );
     }
 
-    # --- 5. Dual-axis `builds`/`runs` + aliases ---
+    # --- 5. Domain-scoped mirror-annotated builds/runs + aliases ---
     {
       org.rust-lang = std.object (
-        { self, ... }:
+        { std, ... }:
         {
-          cargo.update = "update-cargo-lock";
-          builds.std.fmt = "fmt-rust";
-          runs.std.update.source.cargo = self.cargo.update;
-          runs.org.rust-lang.cargo.update = self.cargo.update;
+          cargo.update =
+            std.meta {
+              org.nixos.run.std.update.source.cargo = true;
+              org.nixos.run.org.rust-lang.cargo.update = true;
+            }
+            <| "update-cargo-lock";
+          fmt = std.meta { org.nixos.build.std.fmt = true; } <| "fmt-rust";
         }
       );
 
-      com.deno.builds.std.fmt = "fmt-deno";
-      org.nixos.nix.builds.std.fmt = "fmt-nix";
-      org.nixos.nixpkgs.source = {
-        ref = "github:NixOS/nixpkgs/nixos-unstable";
-        rev = "08188e722768";
+      com.deno.fmt = std.meta { org.nixos.build.std.fmt = true; } <| "fmt-deno";
+      org.nixos.nix.fmt = std.meta { org.nixos.build.std.fmt = true; } <| "fmt-nix";
+      org.nixos.nixpkgs = {
+        source = {
+          ref = "github:NixOS/nixpkgs/nixos-unstable";
+          rev = "08188e722768";
+        };
+        update.flake = std.meta { org.nixos.run.std.update.source.flake = true; } <| "update-nixpkgs";
       };
-      org.nixos.nixpkgs.runs.std.update.source.flake = "update-nixpkgs";
     }
 
     # --- 6. Self-hosted `MOUNT`: CoW-forked lobby via `std.fork` ---
@@ -306,13 +325,15 @@ let
             |> std.fork (
               {
                 computer.helium = std.object (
-                  { self, org, ... }:
+                  { self, org, std, ... }:
                   {
                     package = "helium-browser-1.0 (nixpkgs=${org.nixos.nixpkgs.source.rev})";
                     version = "1.0";
-                    builds.std.check = "check-helium-${self.version}";
+                    check = std.meta { org.nixos.build.std.check = true; } <| "check-helium-${self.version}";
                     # Helium's own internal updater (must NOT run when mounted into ncc!)
-                    runs.std.update.source.flake = "WRONG: mutate /nix/store/fake-helium";
+                    update.flake =
+                      std.meta { org.nixos.run.std.update.source.flake = true; }
+                      <| "WRONG: mutate /nix/store/fake-helium";
                   }
                 );
                 # Repo-local pin that stays scoped to Helium's fork and never leaks into ncc:
@@ -323,9 +344,23 @@ let
         in
         std.test.suite {
           readsHostNixpkgs = self.package |> std.test.eq "helium-browser-1.0 (nixpkgs=08188e722768)";
-          overridesUpdater = self.runs.std.update.source.flake |> std.test.eq "update-ncc-helium-pin";
+          overridesUpdater = self.update.flake |> std.test.eq "update-ncc-helium-pin";
           internalScoped = !(std.lobby.org |> std.Attrs.containsKey "helium-internal") |> std.test.ok;
           buildsCollected = (std.BUILDS.std.check { }).items |> std.test.eq [ "check-helium-1.0" ];
+          runsCollected =
+            (std.RUNS.std.update.source.flake { }).items
+            |> std.test.eq [
+              "update-ncc-helium-pin"
+              "update-nixpkgs"
+            ];
+          fmtCollected =
+            (std.BUILDS.std.fmt { }).items
+            |> std.test.eq [
+              "fmt-deno"
+              "fmt-ktfmt-0.55"
+              "fmt-nix"
+              "fmt-rust"
+            ];
         }
         <| {
           mount- = std.boundary ctx.computer.helium;
@@ -334,18 +369,22 @@ let
             ref = "github:hate-software/helium";
             rev = "deadbeef";
           };
-          runs.std.update.source.flake = "update-ncc-helium-pin";
+          update.flake = "update-ncc-helium-pin";
         }
       );
     }
 
-    # --- 7. Dual-axis `BUILDS` & `RUNS` aggregators living under `std` ---
+    # --- 7. Mirror-metadata `BUILDS` & `RUNS` aggregators living under `std` ---
     {
       std = std.object (
         { self, ... }:
         {
           buildsOf = self.aggregate {
-            slot = "builds";
+            metaPath = [
+              "org"
+              "nixos"
+              "build"
+            ];
             combine = keyPath: items: {
               kind = "build-farm";
               key = keyPath |> self.String.join ".";
@@ -354,7 +393,11 @@ let
           };
 
           runsOf = self.aggregate {
-            slot = "runs";
+            metaPath = [
+              "org"
+              "nixos"
+              "run"
+            ];
             combine = keyPath: items: {
               kind = "run-sequence";
               key = keyPath |> self.String.join ".";
@@ -366,7 +409,7 @@ let
           RUNS = self.boundary (self.runsOf self.lobby);
         }
       );
-      }
+    }
     ]
   );
 in

@@ -1,6 +1,6 @@
 { std, ... }:
-let
-  mkOption =
+{
+  std.Option = std.Value.Parameterized (O: O std.Any) (
     type:
     std.Function.fix (
       Option:
@@ -87,8 +87,6 @@ let
           None = std.Function.const std.List.empty;
         };
       }
-    );
-in
-{
-  std.Option = std.Value.Parameterized (O: O std.Any) mkOption;
+    )
+  );
 }

@@ -9,11 +9,6 @@
       let
         lowerChars = self.chars "abcdefghijklmnopqrstuvwxyz";
         upperChars = self.chars "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        escapeRegex =
-          let
-            special = self.chars "\\[{()^$?*+|.";
-          in
-          self.replaceMany special (special |> std.List.map (c: "\\${c}"));
         trimMatch =
           pattern: s:
           s
@@ -117,6 +112,10 @@
         contains = sub: s: self.isEmpty sub || (s |> self.replace sub "") != s;
 
         split =
+          let
+            special = self.chars "\\[{()^$?*+|.";
+            escapeRegex = self.replaceMany special (special |> std.List.map (c: "\\${c}"));
+          in
           sep: s:
           if self.isEmpty sep then
             self.chars s

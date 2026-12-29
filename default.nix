@@ -137,7 +137,6 @@ let
     ./std/path.nix
     ./std/json.nix
     ./std/toml.nix
-    ./std/dag.nix
     ./std/value.nix
     ./std/kernel.nix
   ];

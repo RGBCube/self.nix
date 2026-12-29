@@ -60,9 +60,6 @@
             childTests = m.slots.children |> std.Attrs.values |> std.List.flatMap collectObject;
           in
           ownTests ++ slotTests ++ childTests;
-
-        firstFailure =
-          outcomes: outcomes |> std.List.find (r: r |> std.Value.lte Fail) |> std.Option.unwrapOr Pass;
       in
       {
         inherit Pass Fail Outcome;
@@ -241,7 +238,8 @@
             x:
             if pred x then Pass else Fail "${label}: failed for ${std.Value.describe (std.Value.Singleton x)}"
           )
-          |> firstFailure
+          |> std.List.find (r: r |> std.Value.lte Fail)
+          |> std.Option.unwrapOr Pass
         );
 
         forAllPairs = std.doc "Checks binary predicate `pred a b` across all pairs in `xs × xs`." (

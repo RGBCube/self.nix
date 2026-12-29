@@ -946,12 +946,10 @@ let
     };
 
   mapReturn = f: x: if builtins.isFunction x then arg: mapReturn f (x arg) else f x;
-
-  RefineAny = name: pred: std.Any |> std.Value.Refine name pred;
 in
 {
   std.Value = {
-    __functor = _: RefineAny;
+    __functor = _: name: pred: std.Any |> std.Value.Refine name pred;
     Basic =
       kinds:
       mkLattice {

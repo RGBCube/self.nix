@@ -1,6 +1,6 @@
 { std, ... }:
-let
-  mkResult =
+{
+  std.Result = std.Value.Parameterized (R: R std.Any std.Any) (
     ok: err:
     std.Function.fix (
       Result:
@@ -87,8 +87,6 @@ let
           Err = std.Function.const std.List.empty;
         };
       }
-    );
-in
-{
-  std.Result = std.Value.Parameterized (R: R std.Any std.Any) mkResult;
+    )
+  );
 }

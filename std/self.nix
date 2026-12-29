@@ -80,10 +80,10 @@
           (obj: docOfMeta (self.reflect obj).meta);
 
       aggregate =
-        std.doc "Generic dual-axis bottom-up trie aggregator (`builds` / `runs`), built on `std.reflect`."
+        std.doc "Generic bottom-up mirror-metadata trie aggregator (`{ metaPath; combine; }`), built on `std.reflect`."
           (
             {
-              slot,
+              metaPath,
               combine,
             }:
             let
@@ -93,28 +93,45 @@
                   sub = self.Attrs.empty;
                 };
 
-                extract =
-                  node:
-                  let
-                    collect =
-                      value:
-                      if value == self.merge.empty then
-                        t.empty
-                      else if self.kernel.isEvaluated value then
-                        {
-                          direct = self.List.empty;
-                          sub =
-                            (self.reflect value).slots.all
-                            |> self.Attrs.fromKeys (key: collect value.${key})
-                            |> self.Attrs.filter (_: child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
-                        }
-                      else
-                        {
-                          direct = [ value ];
-                          sub = self.Attrs.empty;
-                        };
-                  in
-                  node |> self.Attrs.get slot |> self.Option.mapOr t.empty collect;
+                atPath =
+                  path: item:
+                  if self.List.isEmpty path then
+                    {
+                      direct = [ item ];
+                      sub = self.Attrs.empty;
+                    }
+                  else
+                    {
+                      direct = self.List.empty;
+                      sub = {
+                        ${builtins.head path} = t.atPath (builtins.tail path) item;
+                      };
+                    };
+
+                fromTagTrie =
+                  item: tagNode:
+                  if item == self.merge.empty then
+                    t.empty
+                  else if tagNode == true then
+                    {
+                      direct = [ item ];
+                      sub = self.Attrs.empty;
+                    }
+                  else if tagNode == false || tagNode == null then
+                    t.empty
+                  else if
+                    self.kernel.isEvaluated tagNode
+                    || (builtins.isAttrs tagNode && !(tagNode |> self.Attrs.containsKey "__tag__"))
+                  then
+                    {
+                      direct = self.List.empty;
+                      sub =
+                        self.kernel.keysOf tagNode
+                        |> self.Attrs.fromKeys (key: t.fromTagTrie item tagNode.${key})
+                        |> self.Attrs.filter (_: child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
+                    }
+                  else
+                    t.empty;
 
                 merge =
                   trees:
@@ -130,15 +147,37 @@
                       );
                   };
 
+                extract =
+                  node:
+                  let
+                    m = self.reflect node;
+                  in
+                  m.slots.meta
+                  |> self.Attrs.filter (name: _: !(m.slots.children |> self.Attrs.containsKey name))
+                  |> self.Attrs.entries
+                  |> self.List.filterMap (
+                    { name, value }:
+                    value
+                    |> self.Attrs.getPath metaPath
+                    |> self.Option.map (
+                      tagNode:
+                      let
+                        item = node.${name};
+                      in
+                      if item == self.merge.empty then
+                        t.empty
+                      else if tagNode == true then
+                        t.atPath (m.path ++ [ name ]) item
+                      else
+                        t.fromTagTrie item tagNode
+                    )
+                  )
+                  |> t.merge;
+
                 walk =
                   node:
                   [ (t.extract node) ]
-                  ++ (
-                    (self.reflect node).slots.children
-                    |> self.Attrs.filter (name: _: name |> self.cmp.ne slot)
-                    |> self.Attrs.values
-                    |> self.List.map t.walk
-                  )
+                  ++ ((self.reflect node).slots.children |> self.Attrs.values |> self.List.map t.walk)
                   |> t.merge;
 
                 materialize =
