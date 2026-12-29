@@ -2,46 +2,43 @@
 {
   std.Alternative =
     std.doc ''
-      Monoid on applicative functors (`⊑ std.Applicative`): `empty` + `alt` (`fa |> alt fb`), deriving `guard` and `choice`.
+      Monoid on applicative functors (`applicative-`): `empty` + `alt` (`fa |> alt fb`), deriving `guard` and `choice`.
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        value- =
-          std.Applicative
-          |> std.Value.meet (
-            std.Value.OpenStruct {
-              empty = std.Any;
-              alt = std.Callable;
-            }
-          );
-
-        Trait =
-          std.doc "Self trait deriving `guard` and `choice` from `self.empty`, `self.alt`, and `self.pure`."
-          <| std.object (
-            { self, std, ... }:
-            {
-              applicative- = std.Applicative.Trait;
-
-              guard = std.order.early (cond: if cond then self.pure std.Unit else self.empty);
-              choice = std.order.early (xs: xs |> std.List.fold self.empty (acc: x: acc |> self.alt x));
-            }
-          );
-
-        laws = std.doc "Alternative monoid laws (conformance, left/right identity, associativity)." (
-          Alt: xs: {
-            conforms = Alt |> std.test.implements self;
-            leftIdentity = xs |> std.test.forAll "Alternative.leftIdentity" (x: (Alt.empty |> Alt.alt x) == x);
-            rightIdentity =
-              xs |> std.test.forAll "Alternative.rightIdentity" (x: (x |> Alt.alt Alt.empty) == x);
-            associativity =
-              xs
-              |> std.test.forAllTriples "Alternative.associativity" (
-                a: b: c:
-                ((a |> Alt.alt b) |> Alt.alt c) == (a |> Alt.alt (b |> Alt.alt c))
-              );
+      std.Value.interface (
+        std.Value.interfaceOf std.Applicative
+        |> std.Value.meet (
+          std.Value.OpenStruct {
+            empty = std.Any;
+            alt = std.Callable;
           }
-        );
+        )
+      )
+      <| {
+        applicative- = std.Applicative;
+
+        empty =
+          std.test.law "alternative" (
+            { values, ... }:
+            {
+              leftIdentity = values |> std.test.leftIdentity "Alternative.leftIdentity" self.empty self.alt;
+              rightIdentity = values |> std.test.rightIdentity "Alternative.rightIdentity" self.empty self.alt;
+            }
+          )
+          <| std.Value.abstract;
+
+        alt =
+          std.test.law "alternative" (
+            { values, ... }:
+            {
+              associativity = values |> std.test.associative "Alternative.associativity" self.alt;
+            }
+          )
+          <| std.Callable;
+
+        guard = cond: if cond then self.pure std.Unit else self.empty;
+        choice = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.alt x);
       }
     );
 }

@@ -8,24 +8,30 @@
       { self, std, ... }:
       std.test.suite {
         laws = {
-          ord = std.Ord.laws self [
-            (-5)
-            0
-            1
-            42
-          ];
-          sum = std.Monoid.laws self.Sum [
-            (-3)
-            0
-            2
-            7
-          ];
-          product = std.Monoid.laws self.Product [
-            (-2)
-            0
-            1
-            3
-          ];
+          ord = std.test.laws std.Ord self {
+            values = [
+              (-5)
+              0
+              1
+              42
+            ];
+          };
+          sum = std.test.laws std.Monoid self.Sum {
+            values = [
+              (-3)
+              0
+              2
+              7
+            ];
+          };
+          product = std.test.laws std.Monoid self.Product {
+            values = [
+              (-2)
+              0
+              1
+              3
+            ];
+          };
         };
         arith =
           (
@@ -49,7 +55,7 @@
       }
       <| {
         value- = std.Value.Basic "int";
-        ord- = std.Ord.Trait;
+        ord- = std.Ord;
 
         compare = std.Ordering.fromCmp;
 
@@ -81,7 +87,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = 0;
               append = y: x: x + y;
             }
@@ -92,7 +98,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = 1;
               append = y: x: x * y;
             }

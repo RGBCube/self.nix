@@ -7,56 +7,30 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = {
-          applicative = std.Applicative.laws self {
-            values = [
-              self.None
-              (self.Some 3)
-            ];
-            f = x: x + 1;
-            g = x: x * 2;
-            x = 5;
-            u = self.Some (x: x + 10);
-            v = self.Some (x: x * 2);
+        laws =
+          let
+            fixture = {
+              values = [
+                self.None
+                (self.Some 1)
+                (self.Some 2)
+              ];
+              x = 5;
+              f = x: x + 1;
+              g = x: x * 2;
+              u = self.Some (x: x + 10);
+              v = self.Some (x: x * 2);
+              bindF = x: if x > 0 then self.Some (x + 1) else self.None;
+              bindG = x: self.Some (x * 2);
+            };
+          in
+          {
+            monad = std.test.laws std.Monad self fixture;
+            alternative = std.test.laws std.Alternative self fixture;
+            traversable = std.test.laws std.Traversable self fixture;
+            firstMonoid = std.test.laws std.Monoid self.First fixture;
+            lastMonoid = std.test.laws std.Monoid self.Last fixture;
           };
-          monad = std.Monad.laws self {
-            values = [
-              self.None
-              (self.Some 3)
-            ];
-            a = 4;
-            f = x: if x > 0 then self.Some (x + 1) else self.None;
-            g = x: self.Some (x * 2);
-          };
-          alternative = std.Alternative.laws self [
-            self.None
-            (self.Some 1)
-            (self.Some 2)
-          ];
-          foldable = std.Foldable.laws self {
-            values = [
-              self.None
-              (self.Some 3)
-            ];
-            f = x: x + 1;
-          };
-          traversable = std.Traversable.laws self {
-            values = [
-              self.None
-              (self.Some 3)
-            ];
-          };
-          firstMonoid = std.Monoid.laws self.First [
-            self.None
-            (self.Some 1)
-            (self.Some 2)
-          ];
-          lastMonoid = std.Monoid.laws self.Last [
-            self.None
-            (self.Some 1)
-            (self.Some 2)
-          ];
-        };
         sequenceAllSome =
           (
             [
@@ -94,9 +68,9 @@
           |> std.test.eq (self.Some 7);
       }
       <| {
-        monad- = std.Monad.Trait;
-        alternative-- = std.Alternative.Trait;
-        traversable--- = std.Traversable.Trait;
+        monad- = std.Monad;
+        alternative- = std.Alternative;
+        traversable- = std.Traversable;
 
         pure = self.Some;
         empty = self.None;
@@ -147,7 +121,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = self.None;
               append = self.alt;
             }
@@ -158,7 +132,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = self.None;
               append =
                 b: a:

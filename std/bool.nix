@@ -7,24 +7,21 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = {
-          lattice = std.Lattice.laws self [
-            false
-            true
-          ];
-          ord = std.Ord.laws self [
-            false
-            true
-          ];
-          allMonoid = std.Monoid.laws self.All [
-            false
-            true
-          ];
-          anyMonoid = std.Monoid.laws self.Any [
-            false
-            true
-          ];
-        };
+        laws =
+          let
+            fixture = {
+              values = [
+                false
+                true
+              ];
+            };
+          in
+          {
+            lattice = std.test.laws std.Lattice self fixture;
+            ord = std.test.laws std.Ord self fixture;
+            allMonoid = std.test.laws std.Monoid self.All fixture;
+            anyMonoid = std.test.laws std.Monoid self.Any fixture;
+          };
         toStringTrue = (true |> self.toString) |> std.test.eq "true";
         toStringFalse = (false |> self.toString) |> std.test.eq "false";
         thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
@@ -34,8 +31,12 @@
         thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
       }
       <| {
-        lattice- = std.Lattice.Trait;
-        ord-- = std.Ord.Trait;
+        lattice- = std.Lattice;
+        ord- = std.Ord;
+
+        # Explicitly disambiguate overlapping Lattice/Ord ops via directed resend:
+        eq = self.ord-.eq;
+        gte = self.ord-.gte;
 
         top = true;
         bottom = false;
@@ -52,27 +53,8 @@
           else
             std.Ordering.Greater;
 
-        All =
-          std.doc "Boolean conjunction Monoid (`empty = true`, `append = &&`)."
-          <| std.object (
-            { std, ... }:
-            {
-              monoid- = std.Monoid.Trait;
-              empty = true;
-              append = b: a: a && b;
-            }
-          );
-
-        Any =
-          std.doc "Boolean disjunction Monoid (`empty = false`, `append = ||`)."
-          <| std.object (
-            { std, ... }:
-            {
-              monoid- = std.Monoid.Trait;
-              empty = false;
-              append = b: a: a || b;
-            }
-          );
+        All = std.doc "Boolean conjunction Monoid (`empty = true`, `append = &&`)." <| self.Meet;
+        Any = std.doc "Boolean disjunction Monoid (`empty = false`, `append = ||`)." <| self.Join;
       }
     );
 }

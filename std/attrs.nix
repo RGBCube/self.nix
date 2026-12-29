@@ -8,15 +8,17 @@
       { self, std, ... }:
       std.test.suite {
         laws = {
-          monoid = std.Monoid.laws self [
-            { }
-            { a = 1; }
-            {
-              a = 2;
-              b = 3;
-            }
-          ];
-          valuesFunctor = std.Functor.laws self.Values {
+          monoid = std.test.laws std.Monoid self {
+            values = [
+              { }
+              { a = 1; }
+              {
+                a = 2;
+                b = 3;
+              }
+            ];
+          };
+          valuesTraversable = std.test.laws std.Traversable self.Values {
             values = [
               { }
               {
@@ -26,25 +28,6 @@
             ];
             f = x: x + 1;
             g = x: x * 2;
-          };
-          valuesFoldable = std.Foldable.laws self.Values {
-            values = [
-              { }
-              {
-                a = 1;
-                b = 2;
-              }
-            ];
-            f = x: x * 10;
-          };
-          valuesTraversable = std.Traversable.laws self.Values {
-            values = [
-              { }
-              {
-                a = 1;
-                b = 2;
-              }
-            ];
           };
         };
         setPath =
@@ -84,7 +67,7 @@
           );
       }
       <| {
-        monoid- = std.Monoid.Trait;
+        monoid- = std.Monoid;
 
         select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const null));
 
@@ -185,7 +168,7 @@
           <| std.object (
             { std, ... }:
             {
-              traversable- = std.Traversable.Trait;
+              traversable- = std.Traversable;
 
               map = self.mapValues;
               fold =

@@ -10,81 +10,43 @@
         firstMismatch = pred: self.fold (-1) (i: x: if i < 0 then if pred x then i - 1 else -i - 1 else i);
       in
       std.test.suite {
-        laws = {
-          monoid = std.Monoid.laws self [
-            [ ]
-            [ 1 ]
-            [
-              2
-              3
-            ]
-          ];
-          applicative = std.Applicative.laws self {
-            values = [
-              [ ]
-              [
-                1
-                2
-              ]
-            ];
-            f = x: x + 1;
-            g = x: x * 2;
-            x = 5;
-            u = [
-              (x: x + 1)
-              (x: x * 2)
-            ];
-            v = [
-              (x: x - 3)
-            ];
+        laws =
+          let
+            fixture = {
+              values = [
+                [ ]
+                [ 1 ]
+                [
+                  2
+                  3
+                ]
+              ];
+              x = 3;
+              f = x: x + 1;
+              g = x: x * 2;
+              u = [
+                (x: x + 1)
+                (x: x * 2)
+              ];
+              v = [
+                (x: x - 3)
+              ];
+              bindF = x: [
+                x
+                (x + 1)
+              ];
+              bindG = x: [
+                (x * 10)
+              ];
+            };
+          in
+          {
+            monoid = std.test.laws std.Monoid self fixture;
+            dualMonoid = std.test.laws std.Monoid self.Dual fixture;
+            monad = std.test.laws std.Monad self fixture;
+            alternative = std.test.laws std.Alternative self fixture;
+            traversable = std.test.laws std.Traversable self fixture;
           };
-          monad = std.Monad.laws self {
-            values = [
-              [ ]
-              [
-                1
-                2
-              ]
-            ];
-            a = 3;
-            f = x: [
-              x
-              (x + 1)
-            ];
-            g = x: [
-              (x * 10)
-            ];
-          };
-          alternative = std.Alternative.laws self [
-            [ ]
-            [ 1 ]
-            [
-              2
-              3
-            ]
-          ];
-          foldable = std.Foldable.laws self {
-            values = [
-              [ ]
-              [
-                1
-                2
-                3
-              ]
-            ];
-            f = x: x + 1;
-          };
-          traversable = std.Traversable.laws self {
-            values = [
-              [ ]
-              [
-                1
-                2
-                3
-              ]
-            ];
-          };
-        };
         parameterizedType =
           let
             ListInt = self std.Int;
@@ -263,10 +225,10 @@
           ];
       }
       <| {
-        monoid- = std.Monoid.Trait;
-        monad-- = std.Monad.Trait;
-        alternative--- = std.Alternative.Trait;
-        traversable---- = std.Traversable.Trait;
+        monoid- = std.Monoid;
+        monad- = std.Monad;
+        alternative- = std.Alternative;
+        traversable- = std.Traversable;
 
         append = ys: xs: xs ++ ys;
         alt = self.append;

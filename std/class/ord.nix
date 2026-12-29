@@ -7,11 +7,13 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = std.Monoid.laws self [
-          self.Less
-          self.Equal
-          self.Greater
-        ];
+        laws = std.test.laws std.Monoid self {
+          values = [
+            self.Less
+            self.Equal
+            self.Greater
+          ];
+        };
         invert = self.invert self.Less |> std.test.eq self.Greater;
         lexicographic =
           (self.concat [
@@ -23,7 +25,7 @@
       }
       <| {
         variant- = std.Value.Variant { inherit (self) Less Equal Greater; };
-        monoid- = std.Monoid.Trait;
+        monoid- = std.Monoid;
 
         Less = std.Value.Unit "std.Ordering.Less";
         Equal = std.Value.Unit "std.Ordering.Equal";
@@ -57,70 +59,77 @@
 
   std.Ord =
     std.doc ''
-      Total ordering class (`⊑ std.Eq`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`.
+      Total ordering trait (`eq-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`.
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        value- =
-          std.Eq
-          |> std.Value.meet (
-            std.Value.OpenStruct {
-              compare = std.Callable;
-            }
-          );
+      std.Value.interface (
+        std.Value.interfaceOf std.Eq
+        |> std.Value.meet (
+          std.Value.OpenStruct {
+            compare = std.Callable;
+          }
+        )
+      )
+      <| {
+        eq- = std.Eq;
 
-        Trait =
-          std.doc "Self trait deriving all relational ops and sorting from `self.compare`."
-          <| std.object (
-            { self, std, ... }:
+        compare =
+          std.test.law "ord" (
+            { values, ... }:
             {
-              eq- = std.Eq.Trait;
-
-              eq = std.order.early (other: x: (x |> self.compare other) == std.Ordering.Equal);
-              lt = std.order.early (other: x: (x |> self.compare other) == std.Ordering.Less);
-              lte = std.order.early (other: x: (x |> self.compare other) != std.Ordering.Greater);
-              gt = std.order.early (other: x: (x |> self.compare other) == std.Ordering.Greater);
-              gte = std.order.early (other: x: (x |> self.compare other) != std.Ordering.Less);
-              min = std.order.early (other: x: if x |> self.lte other then x else other);
-              max = std.order.early (other: x: if x |> self.gte other then x else other);
-              clamp = std.order.early (
-                lo: hi: x:
-                x |> self.max lo |> self.min hi
-              );
-              sort = std.order.early (xs: xs |> std.List.sortBy (a: b: a |> self.lt b));
-              isSorted = std.order.early (xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b));
+              antisymmetry =
+                values
+                |> std.test.forAllPairs "Ord.antisymmetry" (
+                  a: b: (a |> self.compare b) == std.Ordering.invert (b |> self.compare a)
+                );
             }
-          );
+          )
+          <| std.Callable;
 
-        laws =
-          std.doc
-            "Total order laws (`Eq` laws + antisymmetry, totality, transitivity, `eq`/`sort` consistency)."
-            (
-              Ord: xs:
-              std.Eq.laws Ord xs
-              // {
-                conforms = Ord |> std.test.implements self;
-                antisymmetry =
-                  xs
-                  |> std.test.forAllPairs "Ord.antisymmetry" (
-                    a: b: (a |> Ord.compare b) == std.Ordering.invert (b |> Ord.compare a)
-                  );
-                totality = xs |> std.test.forAllPairs "Ord.totality" (a: b: (a |> Ord.lte b) || (b |> Ord.lte a));
-                transitivity =
-                  xs
-                  |> std.test.forAllTriples "Ord.transitivity" (
-                    a: b: c:
-                    !((a |> Ord.lte b) && (b |> Ord.lte c)) || (a |> Ord.lte c)
-                  );
-                eqConsistency =
-                  xs
-                  |> std.test.forAllPairs "Ord.eqConsistency" (
-                    a: b: (a |> Ord.eq b) == ((a |> Ord.compare b) == std.Ordering.Equal)
-                  );
-                sortIsSorted = Ord.sort xs |> Ord.isSorted |> std.test.ok;
-              }
-            );
+        eq =
+          std.test.law "ord" (
+            { values, ... }:
+            {
+              eqConsistency =
+                values
+                |> std.test.forAllPairs "Ord.eqConsistency" (
+                  a: b: (a |> self.eq b) == ((a |> self.compare b) == std.Ordering.Equal)
+                );
+            }
+          )
+          <| (other: x: (x |> self.compare other) == std.Ordering.Equal);
+
+        lt = other: x: (x |> self.compare other) == std.Ordering.Less;
+
+        lte =
+          std.test.law "ord" (
+            { values, ... }:
+            {
+              totality = values |> std.test.forAllPairs "Ord.totality" (a: b: (a |> self.lte b) || (b |> self.lte a));
+              transitivity = values |> std.test.transitive "Ord.transitivity" self.lte;
+            }
+          )
+          <| (other: x: (x |> self.compare other) != std.Ordering.Greater);
+
+        gt = other: x: (x |> self.compare other) == std.Ordering.Greater;
+        gte = other: x: (x |> self.compare other) != std.Ordering.Less;
+        min = other: x: if x |> self.lte other then x else other;
+        max = other: x: if x |> self.gte other then x else other;
+        clamp =
+          lo: hi: x:
+          x |> self.max lo |> self.min hi;
+
+        sort =
+          std.test.law "ord" (
+            { values, ... }:
+            {
+              sortIsSorted = self.sort values |> self.isSorted |> std.test.ok;
+            }
+          )
+          <| (xs: xs |> std.List.sortBy (a: b: a |> self.lt b));
+
+        isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
       }
     );
 }

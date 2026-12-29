@@ -1,9 +1,10 @@
 # Mini-`ncc` lobby bootstrapped 100% through single-argument `default.nix` (`import ./.`)!
 # ZERO `nixpkgs`, ZERO `fetchTree`, ZERO outside kernel references, ZERO root litter!
 # Top-level namespaces: `std`, `example`, `org`, `be`, `com`, `computer`.
-import ./. (
-  { std, ... }:
-  std.merge.concat [
+let
+  base = import ./. (
+    { std, ... }:
+    std.merge.concat [
     # --- 1. Pure Self demo under `example.*` (RFC 2606): trailing-`-` parents, `resend`
     #        (undirected resend), and `self.<parent>-.<slot>` (directed resend) ---
     {
@@ -25,24 +26,25 @@ import ./. (
         }
         <| {
           traits.greeter = std.object (
-            { self, std, ... }:
+            { self, ... }:
             {
-              name = std.order.early "world";
+              name = "world";
               greeting = "hello, ${self.name}";
             }
           );
 
           traits.french = std.object (
-            { self, std, ... }:
+            { self, ... }:
             {
-              name = std.order.early "monde";
+              name = "monde";
               greeting = "bonjour, ${self.name}";
             }
           );
 
           traits.loud = std.object (
-            { std, ... }:
+            { example, std, ... }:
             {
+              greeter- = example.traits.greeter;
               greeting = std.resend (prev: "${std.String.toUpper prev}!");
             }
           );
@@ -50,8 +52,7 @@ import ./. (
           alice = std.object (
             { example, ... }:
             {
-              a-loud- = example.traits.loud;
-              z-greeter-- = example.traits.greeter;
+              loud- = example.traits.loud;
               name = "alice";
             }
           );
@@ -59,7 +60,6 @@ import ./. (
           bob = std.object (
             { example, ... }:
             {
-              greeter-- = example.traits.greeter;
               loud- = example.traits.loud;
               name = "bob";
               greeting = std.resend (prev: ">>> ${prev} <<<");
@@ -153,35 +153,30 @@ import ./. (
         }
       );
 
-      # Direct CUE-style value constraints on slots!
+      # CUE-style value validation on slots (pure Self `check'`):
       example.service = std.object (
         { example, std, ... }:
         {
           endpoint =
-            (std.Value.Struct {
-              host = std.String;
-              port = std.Option std.Int;
-            })
-            |> std.merge (
-              std.order.early (
-                std.boundary {
-                  host = "localhost";
-                  port = std.Option.Some 8080;
-                }
-              )
-            );
+            {
+              host = "localhost";
+              port = std.Option.Some 8080;
+            }
+            |> std.Value.check' (
+              std.Value.Struct {
+                host = std.String;
+                port = std.Option std.Int;
+              }
+            )
+            |> std.boundary;
 
           accent =
-            example.Color
-            |> std.merge (
-              std.order.early (
-                example.Color.Rgb {
-                  r = 255;
-                  g = 128;
-                  b = 0;
-                }
-              )
-            );
+            example.Color.Rgb {
+              r = 255;
+              g = 128;
+              b = 0;
+            }
+            |> std.Value.check' example.Color;
         }
       );
     }
@@ -195,19 +190,21 @@ import ./. (
         <| std.object (
           { self, std, ... }:
           {
-            enable = std.order.early (!std.String.isEmpty self.ciphertext);
+            enable = !std.String.isEmpty self.ciphertext;
+
+            rawRecipients = [ "ssh-ed25519 ADMIN" ];
 
             recipients =
               std.doc "SSH public keys allowed to decrypt this secret."
-              <| std.merge.concat [
-                (std.List std.String)
-                (std.order.early [ "ssh-ed25519 ADMIN" ])
-                (std.resend std.List.unique |> std.order.finalize)
-              ];
+              <| (self.rawRecipients |> std.List.unique |> std.Value.check' (std.List std.String));
 
-            ciphertext = std.String |> std.merge (std.order.early "");
+            ciphertext = "";
 
-            edit = "rage --decrypt [${self.ciphertext}] --recipients ${self.recipients |> std.String.join ","}";
+            edit =
+              let
+                ct = self.ciphertext |> std.Value.check' std.String;
+              in
+              "rage --decrypt [${ct}] --recipients ${self.recipients |> std.String.join ","}";
 
             builds.org.age-encryption.verify = std.when self.enable "verify-secret(${std.pathOf self})";
             runs.org.age-encryption.rekey = std.when self.enable "rekey-secret(${std.pathOf self})";
@@ -235,7 +232,7 @@ import ./. (
         }
         <| {
           secret- = org.age-encryption.secret;
-          recipients = std.resend (
+          rawRecipients = std.resend (
             prev:
             prev
             ++ [
@@ -267,7 +264,7 @@ import ./. (
         }
         <| {
           release = {
-            version = "0.54" |> std.order.label "ktfmt";
+            version = "0.54";
             hash = "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
           };
 
@@ -276,11 +273,6 @@ import ./. (
           runs.std.update.source.release = "update-ktfmt-from-${self.release.version}";
         }
       );
-    }
-
-    # Override explicitly ordered `after` the base label:
-    {
-      org.kotlinlang.ktfmt.release.version = "0.55" |> std.order.after "ktfmt";
     }
 
     # --- 5. Dual-axis `builds`/`runs` + aliases ---
@@ -374,6 +366,12 @@ import ./. (
           RUNS = self.boundary (self.runsOf self.lobby);
         }
       );
-    }
-  ]
-)
+      }
+    ]
+  );
+in
+# Overlay-style partial override via `std.fork` (preserves `release.hash` without global labels):
+base
+|> base.std.fork {
+  org.kotlinlang.ktfmt.release.version = "0.55";
+}

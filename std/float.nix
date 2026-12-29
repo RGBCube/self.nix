@@ -8,21 +8,27 @@
       { self, std, ... }:
       std.test.suite {
         laws = {
-          ord = std.Ord.laws self [
-            (-1.5)
-            0.0
-            2.5
-          ];
-          sum = std.Monoid.laws self.Sum [
-            0.0
-            1.5
-            2.5
-          ];
-          product = std.Monoid.laws self.Product [
-            1.0
-            2.0
-            0.5
-          ];
+          ord = std.test.laws std.Ord self {
+            values = [
+              (-1.5)
+              0.0
+              2.5
+            ];
+          };
+          sum = std.test.laws std.Monoid self.Sum {
+            values = [
+              0.0
+              1.5
+              2.5
+            ];
+          };
+          product = std.test.laws std.Monoid self.Product {
+            values = [
+              1.0
+              2.0
+              0.5
+            ];
+          };
         };
         fitsNumber = self |> std.test.fits std.Number;
         disjointFromInt = (self |> std.Value.disjoint std.Int) |> std.test.ok;
@@ -36,7 +42,7 @@
       }
       <| {
         value- = std.Value.Basic "float";
-        ord- = std.Ord.Trait;
+        ord- = std.Ord;
 
         compare = std.Ordering.fromCmp;
         add = y: x: x + y;
@@ -65,7 +71,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = 0.0;
               append = y: x: x + y;
             }
@@ -76,7 +82,7 @@
           <| std.object (
             { std, ... }:
             {
-              monoid- = std.Monoid.Trait;
+              monoid- = std.Monoid;
               empty = 1.0;
               append = y: x: x * y;
             }

@@ -7,7 +7,7 @@
       Abstract nodes carry `{ __lattice__; }` (inherited via Self `value-` parents, tracked in `slots.dunder`), while concrete values sit directly in the lattice.
       Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isNever`, `isConcrete`, `isLattice`.
       Constructors: `Value name pred`, `Basic`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `List`, `Tuple`, `NonEmpty`, `Record`, `Struct`, `OpenStruct`, `Variant`, `Unit`, `Data`, `Singleton`, `Refine`, `Named`, `Opaque`, `Parameterized`.
-      Transforms & validation: `open`, `close`, `from`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
+      Transforms & validation: `open`, `close`, `from`, `abstract`, `interface`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -17,22 +17,24 @@
       in
       std.test.suite {
         # Algebraic Lattice Laws (checked on a representative sub-lattice!)
-        laws = std.Lattice.laws V [
-          std.Never
-          std.Any
-          std.Int
-          std.Float
-          std.Number
-          std.String
-          1
-          "hi"
-          (B.gte 0)
-          (B.lte 10)
-          (B.gte 0 |> V.meet (B.lte 10))
-          (std.Int |> V.join std.String)
-          (V.OpenStruct { a = std.Int; })
-          (V.Struct { a = 1; })
-        ];
+        laws = std.test.laws std.Lattice V {
+          values = [
+            std.Never
+            std.Any
+            std.Int
+            std.Float
+            std.Number
+            std.String
+            1
+            "hi"
+            (B.gte 0)
+            (B.lte 10)
+            (B.gte 0 |> V.meet (B.lte 10))
+            (std.Int |> V.join std.String)
+            (V.OpenStruct { a = std.Int; })
+            (V.Struct { a = 1; })
+          ];
+        };
 
         # Ported from CUE `internal/core/subsume/value_test.go`!
         cue = {

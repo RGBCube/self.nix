@@ -6,7 +6,6 @@
       resend = "_resend";
       merge = "_merge";
       boundary = "_boundary";
-      order = "_order";
       meta = "_meta";
     };
 
@@ -44,15 +43,6 @@
     slot.isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isDunder name;
     slot.isDefined = name: !std.kernel.slot.isParent name && !std.kernel.slot.isMirror name;
 
-    slot.parentPriority =
-      name:
-      name
-      |> std.String.stripEnd "-"
-      |> std.Option.match {
-        None = std.Function.const 0;
-        Some = rest: 1 + std.kernel.slot.parentPriority rest;
-      };
-
     slot.names =
       layers:
       layers
@@ -79,7 +69,7 @@
             |> std.Attrs.get slotName
             |> std.Option.map (
               std.kernel.def.flatten {
-                inherit (entry) depth order parentPriority;
+                inherit (entry) parentDepth forkDepth;
               }
             );
         }
@@ -118,100 +108,21 @@
       (body |> std.Value.lte std.kernel.def.Body.Attrs)
       || (body |> std.Value.lte std.kernel.def.Body.Object);
 
-    def.isConstraint =
-      { body, ... }:
-      body
-      |> std.kernel.def.Body.matchOr (std.Function.const false) {
-        Value = std.Value.isLattice;
-        Attrs = std.Value.isLattice;
-      };
-
-    def.extractConstraint =
-      { body, ... }:
-      body
-      |> std.kernel.def.Body.match {
-        Value = std.Function.id;
-        Attrs = std.Function.id;
-        Boundary = std.Function.const (throw "unreachable");
-        Resend = std.Function.const (throw "unreachable");
-        Object = std.Function.const (throw "unreachable");
-      };
-
-    def.checkConstraints =
-      path: constraints: value:
-      constraints
-      |> std.List.fold value (
-        v: constraint:
-        v
-        |> std.Value.validate constraint
-        |> std.Result.match {
-          Ok = std.Function.id;
-          Err = err: throw "slot ${std.kernel.renderPath path}: ${std.Value.formatError err}";
-        }
-      );
-
-    def.emptyOrder = {
-      labels = std.List.empty;
-      before = std.List.empty;
-      after = std.List.empty;
-    };
-
-    def.mergeOrder =
-      a: b:
-      let
-        mergeField =
-          field:
-          (a |> std.Attrs.get field |> std.Option.unwrapOr std.List.empty)
-          ++ (b |> std.Attrs.get field |> std.Option.unwrapOr std.List.empty)
-          |> std.List.unique;
-      in
-      {
-        labels = mergeField "labels";
-        before = mergeField "before";
-        after = mergeField "after";
-      };
+    def.isResend = { body, ... }: body |> std.Value.lte std.kernel.def.Body.Resend;
 
     def.allDefinitions =
       xs:
       let
-        split = xs |> std.List.partition std.kernel.def.isConstraint;
+        nonResends = xs |> std.List.filter (d: !std.kernel.def.isResend d);
       in
-      !std.List.isEmpty split.rest && (split.rest |> std.List.all std.kernel.def.isObject);
+      !std.List.isEmpty nonResends && (nonResends |> std.List.all std.kernel.def.isObject);
 
     def.collectMeta = defs: defs |> std.List.flatMap ({ meta, ... }: meta);
 
-    def.describe =
-      node:
-      "${
-        if !std.List.isEmpty node.order.labels then node.order.labels |> std.String.join "/" else "<anon>"
-      } (depth=${toString node.depth}, dashes=${toString node.parentPriority})";
+    def.lessDepth =
+      a: b: a.parentDepth < b.parentDepth || (a.parentDepth == b.parentDepth && a.forkDepth < b.forkDepth);
 
-    def.formatNodes = xs: xs |> std.List.map std.kernel.def.describe |> std.String.join ", ";
-
-    def.withLabels =
-      entry:
-      let
-        o = entry.order;
-      in
-      entry
-      // {
-        allLabels =
-          o.labels
-          ++ (
-            (!(o.before |> std.List.contains "normal") && !(o.after |> std.List.contains "normal"))
-            |> std.Bool.thenList "normal"
-          )
-          |> std.List.unique;
-      };
-
-    def.explicitEdge =
-      u: v:
-      (u.order.before |> std.List.intersects v.allLabels)
-      || (v.order.after |> std.List.intersects u.allLabels)
-      || (u.order.before |> std.List.intersects v.order.after);
-
-    def.implicitEdge =
-      u: v: u.depth > v.depth || (u.depth == v.depth && u.parentPriority > v.parentPriority);
+    def.sameDepth = a: b: a.parentDepth == b.parentDepth && a.forkDepth == b.forkDepth;
 
     def.attachMeta =
       extraMeta: entries:
@@ -226,9 +137,8 @@
 
     def.flatten =
       {
-        depth ? 0,
-        parentPriority ? 0,
-        order ? std.kernel.def.emptyOrder,
+        parentDepth ? 0,
+        forkDepth ? 0,
         meta ? std.List.empty,
       }:
       value:
@@ -236,10 +146,9 @@
         [
           {
             inherit
-              depth
+              parentDepth
+              forkDepth
               meta
-              order
-              parentPriority
               ;
             body =
               if builtins.isAttrs value && !std.kernel.isAtomic value then
@@ -250,23 +159,18 @@
         ]
       else
         let
-          ord =
-            value
-            |> std.kernel.tag.get std.kernel.tag.types.order
-            |> std.Option.unwrapOr std.kernel.def.emptyOrder;
           addedMeta =
             value
             |> std.kernel.tag.get std.kernel.tag.types.meta
             |> std.Option.mapOr std.List.empty (
               std.kernel.def.flatten {
-                inherit depth parentPriority;
+                inherit parentDepth forkDepth;
               }
             );
           allMeta = meta ++ addedMeta;
           next = {
-            inherit depth parentPriority;
+            inherit parentDepth forkDepth;
             meta = std.List.empty;
-            order = std.kernel.def.mergeOrder order ord;
           };
           entries =
             (
@@ -302,89 +206,71 @@
       if std.kernel.isEvaluated resolved.target then
         (std.reflect resolved.target).defs
       else
-        resolved.target |> std.kernel.def.flatten { parentPriority = resolved.priority; };
-
-    def.apply =
-      path: acc: node:
-      node.body
-      |> std.kernel.def.Body.match {
-        Resend =
-          fn:
-          acc
-          |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
-          |> fn
-          |> std.Option.Some;
-        Value = std.Option.Some;
-        Boundary = std.Option.Some;
-        Attrs = std.Option.Some;
-        Object = fn: std.Option.Some (std.object fn);
-      };
+        resolved.target |> std.kernel.def.flatten { };
 
     def.resolveWith =
       path: defs:
-      if std.List.isEmpty defs then
-        std.Option.None
-      else
-        let
-          split = defs |> std.List.partition std.kernel.def.isConstraint;
-          constraints = split.matched |> std.List.map std.kernel.def.extractConstraint;
-          valueDefs = split.rest;
-        in
-        if std.List.isEmpty valueDefs then
-          let
-            unified =
-              if std.List.length constraints == 1 then
-                builtins.head constraints
-              else
-                constraints |> std.List.fold std.Any (acc: c: acc |> std.Value.meet c);
-          in
-          if std.List.length constraints > 1 && std.Value.isNever unified then
-            throw "Incompatible constraints on ${std.kernel.renderPath path}: [${
-              constraints |> std.List.map std.Value.describe |> std.String.join ", "
-            }]"
+      let
+        step =
+          remaining:
+          if std.List.isEmpty remaining then
+            std.Option.None
           else
-            std.Option.Some {
-              value = unified;
-              depth =
-                split.matched
-                |> std.List.map ({ depth, ... }: depth)
-                |> std.List.min
-                |> std.Option.unwrapOr 0;
-            }
-        else
-          let
-            explicitGraph = std.Dag.from {
-              items = valueDefs |> std.List.map std.kernel.def.withLabels;
-              hasEdge = std.kernel.def.explicitEdge;
-            };
-          in
-          explicitGraph
-          |> std.Dag.extendEdges (
-            u: v: !(explicitGraph |> std.Dag.reaches v u) && std.kernel.def.implicitEdge u.value v.value
-          )
-          |> std.Dag.popSinks ({ body, ... }: body |> std.Value.lte std.kernel.def.Body.Resend)
-          |> std.Result.match {
-            Ok =
-              chain:
-              chain
-              |> std.List.reverse
-              |> std.List.fold std.Option.None (std.kernel.def.apply path)
-              |> std.Option.map (value: {
-                value = std.kernel.def.checkConstraints path constraints value;
-                depth = chain |> std.List.head |> std.Option.mapOr 0 ({ depth, ... }: depth);
-              });
-            Err = std.Dag.Error.match {
-              Cycle =
-                items:
-                throw "Cyclic ordering on ${std.kernel.renderPath path} involving [${std.kernel.def.formatNodes items}]";
-              Ambiguous =
-                items:
-                throw (
-                  "Ambiguous slot ${std.kernel.renderPath path}: no ordering between [${std.kernel.def.formatNodes items}]; "
-                  + "disambiguate with order, trailing `-`s, or override on the child"
-                );
-            };
-          };
+            let
+              minLayer = remaining |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+              top = remaining |> std.List.filter (std.kernel.def.sameDepth minLayer);
+              rest = remaining |> std.List.filter (d: !std.kernel.def.sameDepth minLayer d);
+            in
+            if std.List.length top > 1 then
+              throw (
+                "Ambiguous slot ${std.kernel.renderPath path}: ${toString (std.List.length top)} definitions "
+                + "at depth (${toString minLayer.parentDepth}, ${toString minLayer.forkDepth}); "
+                + "disambiguate with std.fork or override on the child"
+              )
+            else
+              let
+                winner = builtins.head top;
+              in
+              winner.body
+              |> std.kernel.def.Body.match {
+                Resend =
+                  fn:
+                  step rest
+                  |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
+                  |> (
+                    { value, ... }:
+                    std.Option.Some {
+                      value = fn value;
+                      inherit (winner) parentDepth forkDepth;
+                    }
+                  );
+                Value =
+                  value:
+                  std.Option.Some {
+                    inherit value;
+                    inherit (winner) parentDepth forkDepth;
+                  };
+                Boundary =
+                  value:
+                  std.Option.Some {
+                    inherit value;
+                    inherit (winner) parentDepth forkDepth;
+                  };
+                Attrs =
+                  value:
+                  std.Option.Some {
+                    inherit value;
+                    inherit (winner) parentDepth forkDepth;
+                  };
+                Object =
+                  fn:
+                  std.Option.Some {
+                    value = std.object fn;
+                    inherit (winner) parentDepth forkDepth;
+                  };
+              };
+      in
+      step defs;
 
     def.resolve =
       path: defs:
@@ -397,7 +283,7 @@
         root,
         path,
       }:
-      depth: inheritedParentPriority: defs:
+      defs:
       let
         scope =
           # HACK(root-scope-bootstrap, start): Nix's `//` forces `root` to WHNF, which would
@@ -416,14 +302,6 @@
             } (r: r // { inherit self; });
         # HACK(root-scope-bootstrap, end)
 
-        shift =
-          entry:
-          entry
-          // {
-            depth = entry.depth + depth;
-            parentPriority = if depth == 0 then entry.parentPriority else inheritedParentPriority;
-          };
-
         expand = std.List.flatMap (
           entry:
           entry.body
@@ -432,58 +310,104 @@
               fn:
               fn scope
               |> std.kernel.def.flatten {
-                inherit (entry) depth order parentPriority;
+                inherit (entry) parentDepth forkDepth;
               }
               |> expand
               |> std.kernel.def.attachMeta entry.meta;
           }
         );
 
-        expanded = defs |> std.List.map shift |> expand;
+        # Self 3.0 diamond rule: walk the parent DAG and deduplicate visits to the same canonical
+        # ancestor object, keeping its deepest (longest-path) topological depth so descendants
+        # always override their ancestors.
+        collectTree =
+          baseParentDepth: baseForkDepth: curDefs:
+          let
+            expanded = curDefs |> expand;
+            resolvedParents =
+              expanded
+              |> std.kernel.slot.names
+              |> std.List.filter std.kernel.slot.isParent
+              |> std.List.filterMap (
+                slotName:
+                expanded
+                |> std.kernel.slot.defs slotName
+                |> std.kernel.def.resolveWith (path ++ [ slotName ])
+                |> std.Option.filter ({ value, ... }: value != null && value != std.Option.None)
+                |> std.Option.map (resolved: {
+                  name = slotName;
+                  value = {
+                    inherit (resolved) parentDepth forkDepth;
+                    target = resolved.value;
+                  };
+                })
+              )
+              |> std.Attrs.fromEntries;
 
-        resolvedParents =
-          expanded
-          |> std.kernel.slot.names
-          |> std.List.filter std.kernel.slot.isParent
-          |> std.List.filterMap (
-            slotName:
-            expanded
-            |> std.kernel.slot.defs slotName
-            |> std.kernel.def.resolveWith (path ++ [ slotName ])
-            |> std.Option.filter ({ value, ... }: value != null && value != std.Option.None)
-            |> std.Option.map (resolved: {
-              name = slotName;
-              value = {
-                priority = std.kernel.slot.parentPriority slotName;
-                inherit (resolved) depth;
-                target = resolved.value;
-              };
-            })
-          )
-          |> std.Attrs.fromEntries;
+            parentNodes =
+              resolvedParents
+              |> std.Attrs.values
+              |> std.List.flatMap (
+                resolved:
+                let
+                  childParentDepth = baseParentDepth + resolved.parentDepth + 1;
+                  childForkDepth = baseForkDepth + resolved.forkDepth;
+                  childOrigin =
+                    if std.kernel.isEvaluated resolved.target then
+                      (std.reflect resolved.target).origin
+                    else
+                      std.Option.None;
+                  sub = collectTree childParentDepth childForkDepth (std.kernel.def.ofParent resolved);
+                in
+                [
+                  {
+                    origin = childOrigin;
+                    parentDepth = childParentDepth;
+                    forkDepth = childForkDepth;
+                    entries = sub.expanded;
+                  }
+                ]
+                ++ sub.parentNodes
+              );
+          in
+          {
+            inherit expanded resolvedParents parentNodes;
+          };
 
+        dedupParents = std.List.fold std.List.empty (
+          acc: node:
+          if node.origin == std.Option.None then
+            acc ++ [ node ]
+          else if acc |> std.List.any (existing: existing.origin == node.origin) then
+            acc
+            |> std.List.map (
+              existing:
+              if existing.origin == node.origin && std.kernel.def.lessDepth existing node then node else existing
+            )
+          else
+            acc ++ [ node ]
+        );
+
+        tree = collectTree 0 0 defs;
         parentLayers =
-          resolvedParents
-          |> std.Attrs.values
+          tree.parentNodes
+          |> dedupParents
           |> std.List.flatMap (
-            resolved:
-            (
-              resolved
-              |> std.kernel.def.ofParent
-              |> std.kernel.runtime.collectLayers {
-                inherit
-                  baseStd
-                  path
-                  root
-                  self
-                  ;
-              } (resolved.depth + 1) resolved.priority
-            ).layers
+            node:
+            node.entries
+            |> std.List.map (
+              entry:
+              entry
+              // {
+                parentDepth = entry.parentDepth + node.parentDepth;
+                forkDepth = entry.forkDepth + node.forkDepth;
+              }
+            )
           );
       in
       {
-        inherit expanded resolvedParents;
-        layers = expanded ++ parentLayers;
+        inherit (tree) expanded resolvedParents;
+        layers = tree.expanded ++ parentLayers;
       };
 
     runtime.instantiate =
@@ -493,6 +417,7 @@
         root,
         parent,
         path,
+        origin,
         defs,
       }:
       let
@@ -505,7 +430,7 @@
               root
               self
               ;
-          } 0 0;
+          };
         inherit (collected) layers;
 
         definedSlotNames =
@@ -528,19 +453,28 @@
             in
             if !std.kernel.slot.isDunder slotName && std.kernel.def.allDefinitions slotDefs then
               let
-                split = slotDefs |> std.List.partition std.kernel.def.isConstraint;
-                constraints = split.matched |> std.List.map std.kernel.def.extractConstraint;
+                split = slotDefs |> std.List.partition std.kernel.def.isResend;
+                resends = split.matched;
+                objDefs = split.rest;
                 obj = std.kernel.runtime.evalObject {
                   inherit baseStd root;
                   parent = std.Option.Some self;
                   path = slotPath;
-                  defs = split.rest;
+                  defs = objDefs;
                 };
               in
-              if std.List.isEmpty constraints then
+              if std.List.isEmpty resends then
                 obj
               else
-                std.kernel.def.checkConstraints slotPath constraints obj
+                let
+                  minObj = objDefs |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+                  baseNode = {
+                    inherit (minObj) parentDepth forkDepth;
+                    meta = std.List.empty;
+                    body = std.kernel.def.Body.Boundary obj;
+                  };
+                in
+                std.kernel.def.resolve slotPath ([ baseNode ] ++ resends)
             else
               std.kernel.def.resolve slotPath slotDefs
           );
@@ -552,6 +486,7 @@
             std.kernel.runtime.instantiate {
               inherit
                 baseStd
+                origin
                 parent
                 path
                 root
@@ -561,9 +496,9 @@
             }
           );
 
-        ownDepth =
+        ownForkDepth =
           collected.expanded
-          |> std.List.map ({ depth, ... }: depth)
+          |> std.List.map ({ forkDepth, ... }: forkDepth)
           |> std.List.min
           |> std.Option.unwrapOr 0;
 
@@ -580,6 +515,7 @@
           inherit
             baseStd
             defs
+            origin
             parent
             path
             root
@@ -589,7 +525,7 @@
             all = allSlotNames;
             own =
               collected.expanded
-              |> std.List.filter ({ depth, ... }: depth == ownDepth)
+              |> std.List.filter ({ forkDepth, ... }: forkDepth == ownForkDepth)
               |> std.kernel.slot.names
               |> std.List.filter std.kernel.slot.isRegular;
             dunder = definedSlotNames |> std.List.filter std.kernel.slot.isDunder;
@@ -626,6 +562,7 @@
       {
         baseStd,
         defs,
+        origin ? std.Option.Some path,
         parent ? std.Option.None,
         path ? std.List.empty,
         root ? std.Option.None,
@@ -636,6 +573,7 @@
           inherit
             baseStd
             defs
+            origin
             parent
             path
             self

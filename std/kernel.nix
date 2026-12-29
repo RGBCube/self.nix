@@ -14,68 +14,61 @@
               { std, ... }:
               {
                 test.base = std.object (
-                  { std, ... }:
+                  { self, std, ... }:
                   {
                     x = 1;
-                    y = std.Int |> std.merge (std.order.early 0);
-                    required = std.String;
+                    rawY = 0;
+                    y = self.rawY |> std.Value.check' std.Int;
+                    openSlot = std.Int;
                     maybePort = std.Option.Some 8080;
                   }
                 );
                 test.child = std.object (
                   { test, std, ... }:
                   std.merge.concat [
-                    { base- = std.order.early test.base; }
+                    { base- = test.base; }
                     { x = std.resend (prev: prev + 10); }
-                    (std.when true { x = std.order.late 42; })
-                    { y = 7; }
+                    { rawY = 7; }
+                    # Pure Self: parent slot (even a lattice schema!) can be freely overridden incompatibly:
+                    { openSlot = "anything-goes-in-self"; }
                     { maybePort = std.Option.None; }
                   ]
                 );
-                test.betweenChain = std.merge.concat [
-                  ("start" |> std.order.label "base")
-                  (std.resend (prev: "${prev}->a") |> std.order.after "base" |> std.order.label "a")
-                  (std.resend (prev: "${prev}->b") |> std.order.after "a" |> std.order.label "b")
-                  (std.resend (prev: "${prev}->mid") |> std.order.between "a" "b" |> std.order.label "mid")
-                  (std.resend (prev: "${prev}->mid2") |> std.order.between "a" "mid" |> std.order.label "mid2")
-                ];
-                test.cycle = std.merge.concat [
-                  ("a" |> std.order.label "a" |> std.order.after "b")
-                  ("b" |> std.order.label "b" |> std.order.after "a")
-                ];
+                test.forkedChild =
+                  (
+                    std.object (
+                      { test, ... }:
+                      {
+                        base- = test.base;
+                        x = std.resend (prev: prev + 10);
+                      }
+                    )
+                  );
                 test.badValue = std.object (
                   { test, ... }:
                   {
                     base- = test.base;
-                    y = "not-an-int";
+                    rawY = "not-an-int";
                   }
                 );
-                test.cueRange = std.merge.concat [
-                  std.Int
-                  (std.Value.Bound.gte 1)
-                  (std.Value.Bound.lte 65535)
-                  8080
+                test.ambiguousSibling = std.merge.concat [
+                  { a = 1; }
+                  { a = 2; }
                 ];
-                test.cueRangeBad = std.merge.concat [
-                  std.Int
-                  (std.Value.Bound.gte 1)
-                  (std.Value.Bound.lte 65535)
-                  70000
-                ];
-                test.cueStructOk =
-                  std.Value.OpenStruct { port = std.Int; }
-                  |> std.merge {
-                    port = 443;
-                    host = "example.com";
-                  };
-                test.cueStructBad =
-                  std.Value.OpenStruct { port = std.Int; }
-                  |> std.merge {
-                    port = "bad";
-                    host = "example.com";
-                  };
-                test.cueTwoBounds = (std.Value.Bound.gte 0) |> std.merge (std.Value.Bound.lte 100);
-                test.cueIncompatible = std.Int |> std.merge std.String;
+                test.incompleteMonoid = std.object (
+                  { std, ... }:
+                  {
+                    monoid- = std.Monoid;
+                    append = y: x: x + y;
+                  }
+                );
+                test.incompleteMonad = std.object (
+                  { std, ... }:
+                  {
+                    monad- = std.Monad;
+                    pure = x: [ x ];
+                  }
+                );
                 test.metaDoc =
                   std.doc "Custom doc"
                   <| std.meta { org.example.tag = "v1"; }
@@ -86,26 +79,23 @@
               }
             )
           );
+        forkedOverlay = sandbox |> std.fork {
+          test.forkedChild.x = std.resend (prev: prev * 2);
+        };
       in
       std.test.suite {
         throwIfFalse = (42 |> self.throwIf false "boom") |> std.test.eq 42;
         throwIfTrue = std.test.throws (42 |> self.throwIf true "boom");
-        resendAndLate = sandbox.test.child.x |> std.test.eq 42;
-        constraintAccepts = sandbox.test.child.y |> std.test.eq 7;
+        resendChild = sandbox.test.child.x |> std.test.eq 11;
+        forkOverlayResend = forkedOverlay.test.forkedChild.x |> std.test.eq 22;
+        templateMethodAccepts = sandbox.test.child.y |> std.test.eq 7;
+        templateMethodRejects = std.test.throws sandbox.test.badValue.y;
+        unguardedParentOverride = sandbox.test.child.openSlot |> std.test.eq "anything-goes-in-self";
         atomicTaggedReplacement = sandbox.test.child.maybePort |> std.test.eq std.Option.None;
-        betweenChain = sandbox.test.betweenChain |> std.test.eq "start->a->mid2->mid->b";
-        cycleThrows = std.test.throws sandbox.test.cycle;
-        badValueThrows = std.test.throws sandbox.test.badValue.y;
-        cueRangeOk = sandbox.test.cueRange |> std.test.eq 8080;
-        cueRangeBadThrows = std.test.throws sandbox.test.cueRangeBad;
-        cueStructOk =
-          (sandbox.test.cueStructOk.port == 443 && sandbox.test.cueStructOk.host == "example.com")
-          |> std.test.ok;
-        cueStructBadThrows = std.test.throws sandbox.test.cueStructBad;
-        cueTwoBoundsMeets =
-          (50 |> std.Value.lte sandbox.test.cueTwoBounds) && !(150 |> std.Value.lte sandbox.test.cueTwoBounds)
-          |> std.test.ok;
-        cueIncompatibleThrows = std.test.throws sandbox.test.cueIncompatible;
+        ambiguousSiblingThrows = std.test.throws sandbox.test.ambiguousSibling.a;
+        dictNotLattice = !(std.Value.isLattice std.Int.Sum) |> std.test.ok;
+        incompleteMonoidFails = !(sandbox.test.incompleteMonoid |> std.Value.implements std.Monoid) |> std.test.ok;
+        incompleteMonadFails = !(sandbox.test.incompleteMonad |> std.Value.implements std.Monad) |> std.test.ok;
         metaTree =
           let
             m = std.reflect sandbox.test.metaDoc;

@@ -2,54 +2,48 @@
 {
   std.Monad =
     std.doc ''
-      Monad class (`⊑ std.Applicative`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `composeK`.
+      Monad trait (`applicative-`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `composeK`.
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        value- =
-          std.Applicative
-          |> std.Value.meet (
-            std.Value.OpenStruct {
-              flatMap = std.Callable;
-            }
-          );
-
-        Trait =
-          std.doc "Self trait deriving `ap`, `flatten`, and Kleisli `composeK` from `self.pure` and `self.flatMap`."
-          <| std.object (
-            { self, std, ... }:
-            {
-              applicative- = std.Applicative.Trait;
-
-              ap = std.order.early (ma: mf: mf |> self.flatMap (f: ma |> self.map f));
-              flatten = std.order.early (mma: mma |> self.flatMap std.Function.id);
-              composeK = std.order.early (
-                g: f: x:
-                f x |> self.flatMap g
-              );
-            }
-          );
-
-        laws = std.doc "Monad laws (conformance, left identity, right identity, associativity)." (
-          M:
-          {
-            values,
-            a,
-            f,
-            g,
-          }:
-          {
-            conforms = M |> std.test.implements self;
-            leftIdentity = ((M.pure a |> M.flatMap f) == f a) |> std.test.ok;
-            rightIdentity = values |> std.test.forAll "Monad.rightIdentity" (m: (m |> M.flatMap M.pure) == m);
-            associativity =
-              values
-              |> std.test.forAll "Monad.associativity" (
-                m: ((m |> M.flatMap f) |> M.flatMap g) == (m |> M.flatMap (x: f x |> M.flatMap g))
-              );
+      std.Value.interface (
+        std.Value.interfaceOf std.Applicative
+        |> std.Value.meet (
+          std.Value.OpenStruct {
+            flatMap = std.Callable;
           }
-        );
+        )
+      )
+      <| {
+        applicative- = std.Applicative;
+
+        flatMap =
+          std.test.law "monad" (
+            {
+              values,
+              x,
+              bindF,
+              bindG,
+              ...
+            }:
+            {
+              leftIdentity = ((self.pure x |> self.flatMap bindF) == bindF x) |> std.test.ok;
+              rightIdentity =
+                values |> std.test.forAll "Monad.rightIdentity" (m: (m |> self.flatMap self.pure) == m);
+              associativity =
+                values
+                |> std.test.forAll "Monad.associativity" (
+                  m: ((m |> self.flatMap bindF) |> self.flatMap bindG) == (m |> self.flatMap (v: bindF v |> self.flatMap bindG))
+                );
+            }
+          )
+          <| std.Callable;
+
+        ap = ma: mf: mf |> self.flatMap (f: ma |> self.map f);
+        flatten = mma: mma |> self.flatMap std.Function.id;
+        composeK =
+          g: f: x:
+          f x |> self.flatMap g;
       }
     );
 }

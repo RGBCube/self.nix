@@ -1143,15 +1143,45 @@ in
     meetAll = std.List.fold anyNode (acc: x: acc |> meet x);
     joinAll = std.List.fold neverNode (acc: x: acc |> join x);
 
+    abstract = std.Value.Unit "std.Value.abstract";
+
+    interface = schema: std.meta { org.self.interface = schema; };
+
+    interfaceOf =
+      iface:
+      if std.kernel.isEvaluated iface then
+        (std.reflect iface).meta
+        |> std.Attrs.get "org"
+        |> std.Option.flatMap (std.Attrs.get "self")
+        |> std.Option.flatMap (std.Attrs.get "interface")
+        |> std.Option.unwrapOr iface
+      else
+        iface;
+
     implements =
       iface: obj:
-      (
-        if std.kernel.isEvaluated obj then
-          std.kernel.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
-        else
-          obj
-      )
-      |> std.Value.lte iface;
+      let
+        schema = std.Value.interfaceOf iface;
+        target =
+          if std.kernel.isEvaluated obj then
+            std.kernel.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
+          else
+            obj;
+        node = nodeOf schema;
+        fieldsOk =
+          if node.kind == "struct" then
+            node.fields
+            |> std.Attrs.entries
+            |> std.List.all (
+              { name, value }:
+              (target |> std.Attrs.containsKey name)
+              && target.${name} != std.Value.abstract
+              && (if (nodeOf value).kind == "callable" then isCallable target.${name} else true)
+            )
+          else
+            true;
+      in
+      fieldsOk && (target |> std.Value.lte schema);
     isNever = isNeverNode;
     disjoint = other: a: (a |> meet other) |> isNeverNode;
     inherit isConcrete isLattice;

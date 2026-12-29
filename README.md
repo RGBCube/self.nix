@@ -6,7 +6,7 @@ nix eval --json --file tests.nix
 
 # Inspect Self delegation, std.resend (undirected resend), self.<p>- (directed resend), & ambiguity error
 nix eval --file demo.nix example.alice.greeting
-nix eval --file demo.nix example.alice.z-greeter--.greeting
+nix eval --file demo.nix example.alice.loud-.greeter-.greeting
 nix eval --file demo.nix example.bob.greeting
 nix eval --file demo.nix example.charlie.greeting
 nix eval --file demo.nix example.ambiguous.greeting   # errors with ambiguity message!

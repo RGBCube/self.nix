@@ -7,41 +7,26 @@
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        laws = {
-          applicative = std.Applicative.laws self {
-            values = [
-              (self.Ok 3)
-              (self.Err "e")
-            ];
-            f = x: x + 1;
-            g = x: x * 2;
-            x = 5;
-            u = self.Ok (x: x + 10);
-            v = self.Ok (x: x * 2);
+        laws =
+          let
+            fixture = {
+              values = [
+                (self.Ok 3)
+                (self.Err "e")
+              ];
+              x = 5;
+              f = x: x + 1;
+              g = x: x * 2;
+              u = self.Ok (x: x + 10);
+              v = self.Ok (x: x * 2);
+              bindF = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
+              bindG = x: self.Ok (x * 2);
+            };
+          in
+          {
+            monad = std.test.laws std.Monad self fixture;
+            traversable = std.test.laws std.Traversable self fixture;
           };
-          monad = std.Monad.laws self {
-            values = [
-              (self.Ok 3)
-              (self.Err "e")
-            ];
-            a = 4;
-            f = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
-            g = x: self.Ok (x * 2);
-          };
-          foldable = std.Foldable.laws self {
-            values = [
-              (self.Ok 3)
-              (self.Err "e")
-            ];
-            f = x: x + 1;
-          };
-          traversable = std.Traversable.laws self {
-            values = [
-              (self.Ok 3)
-              (self.Err "e")
-            ];
-          };
-        };
         sequenceOk =
           (
             [
@@ -72,8 +57,8 @@
         flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
       }
       <| {
-        monad- = std.Monad.Trait;
-        traversable-- = std.Traversable.Trait;
+        monad- = std.Monad;
+        traversable- = std.Traversable;
 
         pure = self.Ok;
 

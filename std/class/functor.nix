@@ -2,43 +2,38 @@
 {
   std.Functor =
     std.doc ''
-      Covariant functor class (`fa |> map f`), deriving `as`, `void`, `flap`.
+      Covariant functor trait (`fa |> map f`), deriving `as`, `void`, `flap`.
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        value- = std.Value.OpenStruct {
+      std.Value.interface (
+        std.Value.OpenStruct {
           map = std.Callable;
-        };
-
-        Trait =
-          std.doc "Self trait deriving `as`, `void`, and `flap` from `self.map`."
-          <| std.object (
-            { self, std, ... }:
+        }
+      )
+      <| {
+        map =
+          std.test.law "functor" (
             {
-              as = std.order.early (value: fa: fa |> self.map (std.Function.const value));
-              void = std.order.early (fa: fa |> self.as std.Unit);
-              flap = std.order.early (x: fa: fa |> self.map (f: f x));
+              values,
+              f,
+              g,
+              ...
+            }:
+            {
+              identity = values |> std.test.forAll "Functor.identity" (v: (v |> self.map std.Function.id) == v);
+              composition =
+                values
+                |> std.test.forAll "Functor.composition" (
+                  v: (v |> self.map (std.Function.compose f g)) == (v |> self.map g |> self.map f)
+                );
             }
-          );
+          )
+          <| std.Callable;
 
-        laws = std.doc "Functor laws (conformance, identity, composition)." (
-          F:
-          {
-            values,
-            f,
-            g,
-          }:
-          {
-            conforms = F |> std.test.implements self;
-            identity = values |> std.test.forAll "Functor.identity" (v: (v |> F.map std.Function.id) == v);
-            composition =
-              values
-              |> std.test.forAll "Functor.composition" (
-                v: (v |> F.map (std.Function.compose f g)) == (v |> F.map g |> F.map f)
-              );
-          }
-        );
+        as = value: fa: fa |> self.map (std.Function.const value);
+        void = fa: fa |> self.as std.Unit;
+        flap = x: fa: fa |> self.map (f: f x);
       }
     );
 }

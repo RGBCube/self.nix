@@ -13,8 +13,8 @@
           std.object (
             { self, std, ... }:
             {
-              applicative- = std.Applicative.Trait;
-              traversable- = std.Traversable.Trait;
+              applicative- = std.Applicative;
+              traversable- = std.Traversable;
               variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
               Valid = std.Value.Data "std.Validation.Valid" std.Any;
@@ -87,33 +87,23 @@
         laws =
           let
             V = self;
-          in
-          {
-            applicative = std.Applicative.laws V {
+            fixture = {
               values = [
                 (V.Valid 3)
                 (V.Invalid [ "e1" ])
               ];
+              x = 5;
               f = x: x + 1;
               g = x: x * 2;
-              x = 5;
               u = V.Valid (x: x + 10);
               v = V.Valid (x: x * 3);
             };
-            foldable = std.Foldable.laws V {
-              values = [
-                (V.Valid 3)
-                (V.Invalid [ "e" ])
-              ];
-              f = x: x * 2;
-            };
-            traversable = std.Traversable.laws V {
-              values = [
-                (V.Valid 3)
-                (V.Invalid [ "e" ])
-              ];
-            };
+          in
+          {
+            applicative = std.test.laws std.Applicative V fixture;
+            traversable = std.test.laws std.Traversable V fixture;
           };
+        diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
         accumulatesAllErrors =
           let
             checkPort = p: if p >= 1 && p <= 65535 then self.Valid p else self.Invalid [ "bad port" ];

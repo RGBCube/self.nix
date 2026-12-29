@@ -91,7 +91,6 @@ let
     ./boot/list.nix
     ./boot/attrs.nix
     ./boot/string.nix
-    ./boot/dag.nix
     ./boot/kernel.nix
     ./boot/self.nix
   ];

@@ -19,29 +19,31 @@
             value;
       in
       std.test.suite {
-        laws = std.Codec.laws self [
-          null
-          true
-          42
-          "hi"
-          [
-            1
-            "a"
-          ]
-          {
-            a = 1;
-            b = [
-              true
-              null
-              "hi"
-            ];
-          }
-        ];
+        laws = std.test.laws std.Codec self {
+          values = [
+            null
+            true
+            42
+            "hi"
+            [
+              1
+              "a"
+            ]
+            {
+              a = 1;
+              b = [
+                true
+                null
+                "hi"
+              ];
+            }
+          ];
+        };
         rejectsFunction = std.test.throws ((x: x) |> self.encode);
         rejectsPath = std.test.throws (./json.nix |> self.encode);
       }
       <| {
-        codec- = std.Codec.Trait;
+        codec- = std.Codec;
         value- = std.Value.Named "std.Json" (
           std.Value.Variant {
             Null = null;

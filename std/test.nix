@@ -2,11 +2,11 @@
 {
   std.test =
     std.doc ''
-      In-system mirror-based test framework (`suite`, `run`, `run'`, `runAll`, assertions, and property combinators `forAll`/`forAllPairs`/`forAllTriples`).
+      In-system mirror-based test framework (`suite`, `law`, `laws`, `run`, `run'`, `runAll`, assertions, and property combinators).
 
       Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `org.self.tests`),
       stay lazy until executed, and never pollute `slots.all` or runtime values.
-      Algebraic class laws live locally on each class (`std.Eq.laws`, `std.Monoid.laws`, `std.Monad.laws`, ...).
+      Algebraic laws attach directly to the leaf slots that introduce them via `std.test.law` and are discovered automatically by `std.test.laws`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -51,6 +51,7 @@
               getTests m.meta |> std.Option.mapOr std.List.empty (suite: collectSuite "${path}:" suite);
             slotTests =
               m.slots.meta
+              |> std.Attrs.filter (name: _: !(m.slots.children |> std.Attrs.containsKey name))
               |> std.Attrs.entries
               |> std.List.flatMap (
                 { name, value }:
@@ -69,6 +70,106 @@
         suite = std.doc "Attaches a test suite to any object or slot mirror under `org.self.tests`." (
           tests: std.meta { org.self.tests = tests; }
         );
+
+        law = std.doc "Attaches a localized law check (`fixture -> tests`) to a leaf slot under `org.self.laws.<key>`." (
+          key: fn:
+          std.meta {
+            org.self.laws.${key} = fn;
+          }
+        );
+
+        laws =
+          std.doc
+            "Checks structural conformance and runs all localized leaf-slot laws (own and inherited) of `iface` against `obj` using sample `fixture`."
+            (
+              iface: obj: fixture:
+              let
+                keys =
+                  (std.reflect iface).slots.meta
+                  |> std.Attrs.values
+                  |> std.List.flatMap (
+                    m:
+                    m
+                    |> std.Attrs.getPath [
+                      "org"
+                      "self"
+                      "laws"
+                    ]
+                    |> std.Option.mapOr std.List.empty std.kernel.keysOf
+                  )
+                  |> std.List.unique;
+                hasOwnLaws =
+                  std.kernel.isEvaluated obj
+                  && (
+                    let
+                      sm = (std.reflect obj).slots.meta;
+                    in
+                    keys
+                    |> std.List.all (
+                      key:
+                      sm
+                      |> std.Attrs.values
+                      |> std.List.any (
+                        m:
+                        m
+                        |> std.Attrs.containsPath [
+                          "org"
+                          "self"
+                          "laws"
+                          key
+                        ]
+                      )
+                    )
+                  );
+                target =
+                  if hasOwnLaws then
+                    obj
+                  else
+                    iface
+                    |> std.fork (
+                      if std.kernel.isEvaluated obj then
+                        std.kernel.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
+                      else
+                        obj
+                    );
+                slotMeta = (std.reflect target).slots.meta;
+                byKey =
+                  keys
+                  |> std.List.filterMap (
+                    key:
+                    let
+                      slotChecks =
+                        slotMeta
+                        |> std.Attrs.entries
+                        |> std.List.filterMap (
+                          { name, value }:
+                          value
+                          |> std.Attrs.getPath [
+                            "org"
+                            "self"
+                            "laws"
+                            key
+                          ]
+                          |> std.Option.map (lawFn: {
+                            inherit name;
+                            value = lawFn fixture;
+                          })
+                        )
+                        |> std.Attrs.fromEntries;
+                    in
+                    (!std.Attrs.isEmpty slotChecks)
+                    |> std.Bool.thenSome {
+                      name = key;
+                      value = slotChecks;
+                    }
+                  )
+                  |> std.Attrs.fromEntries;
+              in
+              {
+                conforms = obj |> self.implements iface;
+              }
+              // byKey
+            );
 
         ok = std.doc "Asserts that a boolean is `true`." (
           cond: if cond then Pass else Fail "assertion failed"
@@ -181,6 +282,46 @@
                 pred a b c
               )
             );
+
+        associative = std.doc "Checks `((a |> op b) |> op c) == (a |> op (b |> op c))` across all triples." (
+          label: op: self.forAllTriples label (a: b: c: ((a |> op b) |> op c) == (a |> op (b |> op c)))
+        );
+
+        commutative = std.doc "Checks `(a |> op b) == (b |> op a)` across all pairs." (
+          label: op: self.forAllPairs label (a: b: (a |> op b) == (b |> op a))
+        );
+
+        idempotent = std.doc "Checks `(a |> op a) == a` across all elements." (
+          label: op: self.forAll label (a: (a |> op a) == a)
+        );
+
+        reflexive = std.doc "Checks `a |> rel a` across all elements." (
+          label: rel: self.forAll label (a: a |> rel a)
+        );
+
+        symmetric = std.doc "Checks `(a |> rel b) == (b |> rel a)` across all pairs." (
+          label: rel: self.forAllPairs label (a: b: (a |> rel b) == (b |> rel a))
+        );
+
+        transitive = std.doc "Checks `(a |> rel b) && (b |> rel c) => (a |> rel c)` across all triples." (
+          label: rel:
+          self.forAllTriples label (
+            a: b: c:
+            !((a |> rel b) && (b |> rel c)) || (a |> rel c)
+          )
+        );
+
+        leftIdentity = std.doc "Checks `(id |> op x) == x` across all elements." (
+          label: id: op: self.forAll label (x: (id |> op x) == x)
+        );
+
+        rightIdentity = std.doc "Checks `(x |> op id) == x` across all elements." (
+          label: id: op: self.forAll label (x: (x |> op id) == x)
+        );
+
+        roundtrip = std.doc "Checks `(x |> encode |> decode) == x` across all elements." (
+          label: encode: decode: self.forAll label (x: (x |> encode |> decode) == x)
+        );
 
         run =
           std.doc

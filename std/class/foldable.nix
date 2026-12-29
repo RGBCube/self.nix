@@ -2,64 +2,79 @@
 {
   std.Foldable =
     std.doc ''
-      Foldable container class (`fold` / `foldMap`), deriving `foldMap`, `foldMonoid`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
+      Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldMonoid`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
     ''
     <| std.object (
       { self, std, ... }:
-      {
-        value- = std.Value.OpenStruct {
+      std.Value.interface (
+        std.Value.OpenStruct {
           fold = std.Callable;
           foldMap = std.Callable;
-        };
+        }
+      )
+      <| {
+        fold = std.Callable;
 
-        Trait =
-          std.doc "Self trait deriving `foldMap`, `foldMonoid`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find` from `self.fold`."
-          <| std.object (
-            { self, std, ... }:
+        foldMap =
+          std.test.law "foldable" (
             {
-              foldMap = std.order.early (
-                M: f: ta:
-                ta |> self.fold M.empty (acc: x: acc |> M.append (f x))
-              );
-              foldMonoid = std.order.early (M: ta: ta |> self.foldMap M std.Function.id);
-              toList = std.order.early (ta: ta |> self.fold std.List.empty (acc: x: acc ++ [ x ]));
-              length = std.order.early (ta: ta |> self.fold 0 (n: _: n + 1));
-              isEmpty = std.order.early (ta: ta |> self.fold true (_: _: false));
-              any = std.order.early (pred: ta: ta |> self.fold false (acc: x: acc || pred x));
-              all = std.order.early (pred: ta: ta |> self.fold true (acc: x: acc && pred x));
-              contains = std.order.early (target: ta: ta |> self.any (std.cmp.eq target));
-              find = std.order.early (
-                pred: ta:
-                ta
-                |> self.fold std.Option.None (
-                  acc: x: if acc |> std.Value.lte std.Option.Some then acc else pred x |> std.Bool.thenSome x
-                )
-              );
+              values,
+              f,
+              ...
+            }:
+            {
+              foldMapConsistency =
+                values
+                |> std.test.forAll "Foldable.foldMap" (
+                  ta: (ta |> self.foldMap std.List (x: [ (f x) ])) == (ta |> self.toList |> std.List.map f)
+                );
             }
+          )
+          <| (
+            M: f: ta:
+            ta |> self.fold M.empty (acc: x: acc |> M.append (f x))
           );
 
-        laws =
-          std.doc
-            "Foldable coherence laws (conformance, `foldMap`/`toList`, `length`, `isEmpty` consistency)."
-            (
-              F:
-              {
-                values,
-                f,
-              }:
-              {
-                conforms = F |> std.test.implements self;
-                foldMapConsistency =
-                  values
-                  |> std.test.forAll "Foldable.foldMap" (
-                    ta: (ta |> F.foldMap std.List (x: [ (f x) ])) == (ta |> F.toList |> std.List.map f)
-                  );
-                lengthConsistency =
-                  values |> std.test.forAll "Foldable.length" (ta: F.length ta == std.List.length (F.toList ta));
-                isEmptyConsistency =
-                  values |> std.test.forAll "Foldable.isEmpty" (ta: F.isEmpty ta == std.List.isEmpty (F.toList ta));
-              }
-            );
+        foldMonoid = M: ta: ta |> self.foldMap M std.Function.id;
+        toList = ta: ta |> self.fold std.List.empty (acc: x: acc ++ [ x ]);
+
+        length =
+          std.test.law "foldable" (
+            {
+              values,
+              ...
+            }:
+            {
+              lengthConsistency =
+                values
+                |> std.test.forAll "Foldable.length" (ta: self.length ta == std.List.length (self.toList ta));
+            }
+          )
+          <| (ta: ta |> self.fold 0 (n: _: n + 1));
+
+        isEmpty =
+          std.test.law "foldable" (
+            {
+              values,
+              ...
+            }:
+            {
+              isEmptyConsistency =
+                values
+                |> std.test.forAll "Foldable.isEmpty" (ta: self.isEmpty ta == std.List.isEmpty (self.toList ta));
+            }
+          )
+          <| (ta: ta |> self.fold true (_: _: false));
+
+        any = pred: ta: ta |> self.fold false (acc: x: acc || pred x);
+        all = pred: ta: ta |> self.fold true (acc: x: acc && pred x);
+        contains = target: ta: ta |> self.any (std.cmp.eq target);
+        find =
+          pred: ta:
+          ta
+          |> self.fold std.Option.None (
+            acc: x: if acc |> std.Value.lte std.Option.Some then acc else pred x |> std.Bool.thenSome x
+          );
       }
     );
 }

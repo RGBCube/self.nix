@@ -42,7 +42,7 @@
             whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
           }
           <| {
-            monoid- = std.Monoid.Trait;
+            monoid- = std.Monoid;
           }
         );
 
@@ -73,12 +73,6 @@
           Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.
         ''
         <| std.resend std.Function.id;
-
-      order =
-        std.doc ''
-          Systemd-style DAG ordering combinators (`normal`, `label`, `before`, `after`, `between`, `early`, `late`, `finalize`).
-        ''
-        <| std.object ({ ... }: { });
 
       docOf =
         std.doc

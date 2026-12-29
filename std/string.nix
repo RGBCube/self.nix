@@ -23,17 +23,21 @@
       in
       std.test.suite {
         laws = {
-          monoid = std.Monoid.laws self [
-            ""
-            "a"
-            "bc"
-          ];
-          ord = std.Ord.laws self [
-            ""
-            "a"
-            "ab"
-            "b"
-          ];
+          monoid = std.test.laws std.Monoid self {
+            values = [
+              ""
+              "a"
+              "bc"
+            ];
+          };
+          ord = std.test.laws std.Ord self {
+            values = [
+              ""
+              "a"
+              "ab"
+              "b"
+            ];
+          };
         };
         slice = ("abcdef" |> self.slice 1 4) |> std.test.eq "bcd";
         stripStart = ("hello world" |> self.stripStart "hello ") |> std.test.eq (std.Option.Some "world");
@@ -78,8 +82,8 @@
         times = ("ab" |> self.times 3) |> std.test.eq "ababab";
       }
       <| {
-        monoid- = std.Monoid.Trait;
-        ord-- = std.Ord.Trait;
+        monoid- = std.Monoid;
+        ord- = std.Ord;
 
         append = b: a: a + b;
         compare = std.Ordering.fromCmp;
