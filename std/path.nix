@@ -2,7 +2,7 @@
 {
   std.Path =
     std.doc ''
-      Nix path value and filesystem operations (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `discover`, `dirOf`, `baseName`, `join`, `toString`).
+      Nix path value and filesystem operations (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `discover`, `dirOf`, `baseNameOf`, `join`, `toString`).
     ''
     <| std.object (
       { self, std, ... }:
@@ -10,7 +10,7 @@
         fitsPath = ./path.nix |> std.test.fits self;
         notString = "./path.nix" |> std.test.notFits self;
         exists = (./path.nix |> self.exists) |> std.test.ok;
-        baseName = (./path.nix |> self.baseName) |> std.test.eq "path.nix";
+        baseNameOf = (./path.nix |> self.baseNameOf) |> std.test.eq "path.nix";
         join = ((./. |> self.join "/path.nix") == ./path.nix) |> std.test.ok;
         readLines =
           (./path.nix |> self.readLines |> std.List.head) |> std.test.eq (std.Option.Some "{ std, ... }:");
@@ -92,7 +92,7 @@
             dir: walk dir |> std.Option.unwrapOr std.merge.empty
           );
         dirOf = builtins.dirOf;
-        baseName = builtins.baseNameOf;
+        baseNameOf = builtins.baseNameOf;
         join = std.doc "Joins a relative subpath onto `path` without copying to the store." (
           sub: path: path + "/${sub |> std.String.trimStartMatches "/"}"
         );

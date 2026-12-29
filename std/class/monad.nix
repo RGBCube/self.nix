@@ -2,7 +2,7 @@
 {
   std.Monad =
     std.doc ''
-      Monad trait (`applicative-`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `composeK`.
+      Monad trait (`applicative-`): `pure` + `flatMap` (`ma |> flatMap f`), deriving `ap`, `flatten`, `composeK`, `pipeK`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -29,6 +29,9 @@
                   ((m |> M.flatMap self.bindF) |> M.flatMap self.bindG)
                   == (m |> M.flatMap (v: self.bindF v |> M.flatMap self.bindG))
                 );
+              kleisliDual =
+                ((M.composeK self.bindG self.bindF self.x) == (M.pipeK self.bindF self.bindG self.x))
+                |> std.test.ok;
             };
           }
         )
@@ -41,6 +44,9 @@
         flatten = mma: mma |> self.flatMap std.Function.id;
         composeK =
           g: f: x:
+          f x |> self.flatMap g;
+        pipeK =
+          f: g: x:
           f x |> self.flatMap g;
       }
     );

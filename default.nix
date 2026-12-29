@@ -85,10 +85,13 @@ let
             ./std/test.nix
             ./std/class/eq.nix
             ./std/class/ord.nix
+            ./std/class/num.nix
             ./std/class/semigroup.nix
             ./std/class/monoid.nix
             ./std/class/lattice.nix
             ./std/class/functor.nix
+            ./std/class/bifunctor.nix
+            ./std/class/alt.nix
             ./std/class/applicative.nix
             ./std/class/monad.nix
             ./std/class/alternative.nix

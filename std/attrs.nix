@@ -93,13 +93,15 @@
 
         length = attrs: attrs |> self.keys |> std.List.length;
         remove = key: attrs: builtins.removeAttrs attrs [ key ];
-        removeMany = keys: attrs: builtins.removeAttrs attrs keys;
+        omit = std.doc "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." (
+          keys: attrs: builtins.removeAttrs attrs keys
+        );
         containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
         get' = key: attrs: attrs |> self.get key |> std.Option.expect' "Attrs.get': missing key '${key}'";
 
         filter =
           pred: attrs:
-          attrs |> self.removeMany (attrs |> self.keys |> std.List.filter (name: !pred name attrs.${name}));
+          attrs |> self.omit (attrs |> self.keys |> std.List.filter (name: !pred name attrs.${name}));
 
         filterMap =
           f: attrs:
@@ -119,7 +121,6 @@
         intersect = mask: attrs: builtins.intersectAttrs mask attrs;
 
         select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const std.Unit));
-        omit = std.doc "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." self.removeMany;
 
         concat =
           xs:

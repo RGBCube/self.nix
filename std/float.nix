@@ -2,17 +2,19 @@
 {
   std.Float =
     std.doc ''
-      Floating-point number value (`Ord`, `Sum`/`Product` Monoids) and arithmetic/parsing operations.
+      Floating-point number value (`Num`, `Ord`, `Sum`/`Product` Monoids) and floating-point operations.
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
-        ord- = std.test.specOf std.Ord;
+        num- = std.test.specOf std.Num;
         target = self;
         values = [
           (-1.5)
           0.0
-          2.5
+          0.5
+          1.0
+          2.0
         ];
 
         cases = {
@@ -29,16 +31,17 @@
       }
       <| {
         value- = std.Value.Atom "std.Float";
-        ord- = std.Ord;
+        num- = std.Num;
 
         compare = std.Ordering.fromCmp;
+        zero = 0.0;
+        one = 1.0;
         add = y: x: x + y;
-        sub = y: x: x - y;
         mul = y: x: x * y;
+        neg = x: -x;
+
         div = y: x: (y != 0.0) |> std.Bool.thenSome (x / y);
         div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
-        neg = x: -x;
-        abs = x: if x < 0.0 then -x else x;
         floor = std.doc "Rounds a `Float` down to the nearest `Int`." builtins.floor;
         ceil = std.doc "Rounds a `Float` up to the nearest `Int`." builtins.ceil;
         toString = builtins.toString;
@@ -55,46 +58,6 @@
               |> std.Option.map (std.Function.const (std.Json.decode' s))
             );
         parse' = s: s |> self.parse |> std.Option.expect' "Float.parse': invalid float '${toString s}'";
-
-        Sum =
-          std.doc "Additive float Monoid (`empty = 0.0`, `append = +`)."
-          <| std.object (
-            { self, std, ... }:
-            std.test.suite {
-              monoid- = std.test.specOf std.Monoid;
-              target = self;
-              values = [
-                0.0
-                1.5
-                2.5
-              ];
-            }
-            <| {
-              monoid- = std.Monoid;
-              empty = 0.0;
-              append = y: x: x + y;
-            }
-          );
-
-        Product =
-          std.doc "Multiplicative float Monoid (`empty = 1.0`, `append = *`)."
-          <| std.object (
-            { self, std, ... }:
-            std.test.suite {
-              monoid- = std.test.specOf std.Monoid;
-              target = self;
-              values = [
-                1.0
-                2.0
-                0.5
-              ];
-            }
-            <| {
-              monoid- = std.Monoid;
-              empty = 1.0;
-              append = y: x: x * y;
-            }
-          );
       }
     );
 }

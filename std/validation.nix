@@ -9,6 +9,8 @@
       { self, std, ... }:
       std.test.suite {
         applicative- = std.test.specOf std.Applicative;
+        alt- = std.test.specOf std.Alt;
+        bifunctor- = std.test.specOf std.Bifunctor;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -19,6 +21,8 @@
         x = 5;
         f = x: x + 1;
         g = x: x * 2;
+        secondF = xs: xs ++ [ "!" ];
+        secondG = xs: xs ++ [ "?" ];
         u = self.Valid (x: x + 10);
         v = self.Valid (x: x * 3);
 
@@ -63,9 +67,19 @@
             (
               (self.Valid 4 |> self.toOption) == std.Option.Some 4
               && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
+              && (self.Invalid [ "e" ] |> self.toOptionErr) == std.Option.Some [ "e" ]
+              && (self.Valid 4 |> self.toOptionErr) == std.Option.None
+              && (self.Invalid [ "e" ] |> self.toListErr) == [ [ "e" ] ]
               && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
+              && (self.Valid 4 |> self.unwrapErrOr [ "d" ]) == [ "d" ]
               && (self.Valid 4 |> self.unwrap') == 4
               && (self.Invalid [ "e" ] |> self.unwrapErr') == [ "e" ]
+              && (self.Invalid [ "e" ] |> self.expectErr' "boom") == [ "e" ]
+              && (self.Valid 4 |> self.mapOr 0 (x: x * 2)) == 8
+              && (self.Invalid [ "e" ] |> self.mapErrOr 0 std.List.length) == 1
+              && (self.Invalid [ "e" ] |> self.anyErr (xs: !std.List.isEmpty xs))
+              && (self.Valid 4 |> self.allErr (std.Function.const false))
+              && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
               && (self.Valid 4 |> self.swap) == self.Invalid 4
             )
             |> std.test.ok;
@@ -73,6 +87,8 @@
       }
       <| {
         applicative- = std.Applicative;
+        alt- = std.Alt;
+        bifunctor- = std.Bifunctor;
         traversable- = std.Traversable;
         variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
@@ -87,19 +103,25 @@
 
         pure = self.Valid;
 
-        map =
-          f:
+        bimap =
+          f: g:
           self.match {
             Valid = v: self.Valid (f v);
-            inherit (self) Invalid;
+            Invalid = e: self.Invalid (g e);
           };
 
-        mapErr =
-          f:
-          self.match {
-            inherit (self) Valid;
-            Invalid = e: self.Invalid (f e);
+        map = self.first;
+        mapErr = self.second;
+
+        alt =
+          other: val:
+          val
+          |> self.match {
+            Valid = std.Function.const val;
+            Invalid = std.Function.const other;
           };
+
+        or = std.doc "Returns the first `Valid` (alias of `Validation.alt`)." self.alt;
 
         ap =
           va: vf:
@@ -174,6 +196,65 @@
           Valid = std.Function.const (throw "Validation.unwrapErr': called on Valid");
           Invalid = std.Function.id;
         };
+
+        expectErr' =
+          msg:
+          self.match {
+            Valid = std.Function.const (throw msg);
+            Invalid = std.Function.id;
+          };
+
+        unwrapErrOr =
+          default:
+          self.match {
+            Valid = std.Function.const default;
+            Invalid = std.Function.id;
+          };
+
+        mapOr =
+          default: f:
+          self.match {
+            Valid = f;
+            Invalid = std.Function.const default;
+          };
+
+        mapErrOr =
+          default: f:
+          self.match {
+            Valid = std.Function.const default;
+            Invalid = f;
+          };
+
+        toOptionErr = self.match {
+          Valid = std.Function.const std.Option.None;
+          Invalid = std.Option.Some;
+        };
+
+        toListErr = self.match {
+          Valid = std.Function.const std.List.empty;
+          Invalid = std.List.pure;
+        };
+
+        anyErr =
+          pred:
+          self.match {
+            Valid = std.Function.const false;
+            Invalid = pred;
+          };
+
+        allErr =
+          pred:
+          self.match {
+            Valid = std.Function.const true;
+            Invalid = pred;
+          };
+
+        and =
+          other:
+          self.match {
+            Valid = std.Function.const other;
+            inherit (self) Invalid;
+          };
 
         swap = self.match {
           Valid = self.Invalid;

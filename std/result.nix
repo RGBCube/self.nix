@@ -8,6 +8,8 @@
       { self, std, ... }:
       std.test.suite {
         monad- = std.test.specOf std.Monad;
+        alt- = std.test.specOf std.Alt;
+        bifunctor- = std.test.specOf std.Bifunctor;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -18,6 +20,8 @@
         x = 5;
         f = x: x + 1;
         g = x: x * 2;
+        secondF = s: "${s}!";
+        secondG = s: "${s}?";
         u = self.Ok (x: x + 10);
         v = self.Ok (x: x * 2);
         bindF = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
@@ -70,16 +74,21 @@
         )
         // {
           monad- = std.Monad;
+          alt- = std.Alt;
+          bifunctor- = std.Bifunctor;
           traversable- = std.Traversable;
 
           pure = self.Ok;
 
-          map =
-            f:
+          bimap =
+            f: g:
             self.match {
               Ok = value: self.Ok (f value);
-              inherit (self) Err;
+              Err = error: self.Err (g error);
             };
+
+          map = self.first;
+          mapErr = self.second;
 
           flatMap =
             f:
@@ -93,7 +102,7 @@
           Err = std.Function.const std.Option.None;
         };
 
-        fromOption = std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.okOr;
+        fromOption = std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.toResult;
 
         unwrap' = self.match {
           Ok = std.Function.id;
@@ -117,13 +126,6 @@
           self.match {
             Ok = std.Function.id;
             Err = std.Function.const default;
-          };
-
-        mapErr =
-          f:
-          self.match {
-            inherit (self) Ok;
-            Err = error: self.Err (f error);
           };
 
         mapOr =
@@ -208,13 +210,15 @@
             inherit (self) Err;
           };
 
-        or =
+        alt =
           other: res:
           res
           |> self.match {
             Ok = std.Function.const res;
             Err = std.Function.const other;
           };
+
+        or = std.doc "Returns the first `Ok` (alias of `Result.alt`, symmetric with `Option.or`)." self.alt;
 
         swap = self.match {
           Ok = self.Err;

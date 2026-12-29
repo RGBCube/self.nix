@@ -53,7 +53,7 @@
           guardUsesUnit = (self.guard true) |> std.test.eq (self.Some std.Unit);
           xorBothSome = (self.Some 1 |> self.xor (self.Some 2)) |> std.test.eq self.None;
           xorOneSome = (self.Some 1 |> self.xor self.None) |> std.test.eq (self.Some 1);
-          okOr = (self.None |> self.okOr "err") |> std.test.eq (std.Result.Err "err");
+          toResult = (self.None |> self.toResult "err") |> std.test.eq (std.Result.Err "err");
           fromResult = (std.Result.Ok 4 |> self.fromResult) |> std.test.eq (self.Some 4);
           orAlias = (self.None |> self.or (self.Some 5)) |> std.test.eq (self.Some 5);
           choice =
@@ -124,14 +124,17 @@
             None = std.Function.const other;
           };
 
-        okOr =
-          err:
-          self.match {
-            Some = std.Result.Ok;
-            None = std.Function.const (std.Result.Err err);
-          };
+        toResult =
+          std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Option.fromResult`)."
+          <| (
+            err:
+            self.match {
+              Some = std.Result.Ok;
+              None = std.Function.const (std.Result.Err err);
+            }
+          );
 
-        fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.okOr`)." std.Result.toOption;
+        fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.toResult`)." std.Result.toOption;
 
         First =
           std.doc "Left-biased `Option` Monoid (keeps the first `Some`)."

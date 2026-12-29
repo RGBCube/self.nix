@@ -156,7 +156,6 @@
           |> std.List.filter (x: (x |> std.Value.lte self) && !self.isEmpty x)
           |> std.List.map (org.nixos.nix.String.copyContextFrom s);
 
-        inherit trimMatch;
         trimStart = trimMatch "[ \t\r\n]*(.*)";
         trimEnd = trimMatch "(.*[^ \t\r\n])[ \t\r\n]*";
         trim = trimMatch "[ \t\r\n]*(.*[^ \t\r\n])[ \t\r\n]*";
