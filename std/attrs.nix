@@ -69,7 +69,7 @@
       <| {
         monoid- = std.Monoid;
 
-        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const null));
+        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const std.Unit));
 
         concat =
           xs:
@@ -77,10 +77,10 @@
             binaryMerge =
               start: end:
               if end - start == 1 then
-                builtins.elemAt xs start
+                xs |> std.List.get' start
               else
                 let
-                  mid = builtins.div (start + end) 2;
+                  mid = (start + end) |> std.Int.div' 2;
                 in
                 binaryMerge start mid // binaryMerge mid end;
           in
@@ -138,7 +138,7 @@
                     value
                   else
                     let
-                      k = builtins.elemAt path i;
+                      k = path |> std.List.get' i;
                       base = if cur |> std.Value.lte self then cur else self.empty;
                       child = base |> self.get k |> std.Option.unwrapOr self.empty;
                     in
@@ -153,7 +153,7 @@
             (path: value: self.empty |> self.setPath path value);
 
         mapValues = std.doc "Maps a function over attrset values (`attrs |> Attrs.mapValues f`)." (
-          f: builtins.mapAttrs (_: f)
+          f: self.map (_: f)
         );
 
         mapEntries =

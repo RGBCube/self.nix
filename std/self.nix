@@ -3,11 +3,7 @@
   std = std.object (
     { self, ... }:
     let
-      docOfMeta = self.Attrs.getPath [
-        "org"
-        "markdown"
-        "documentation"
-      ];
+      docOfMeta = meta: (meta ? org.markdown.documentation) |> self.Bool.thenSome meta.org.markdown.documentation;
     in
     {
       merge =
@@ -80,10 +76,10 @@
           (obj: docOfMeta (self.reflect obj).meta);
 
       aggregate =
-        std.doc "Generic bottom-up mirror-metadata trie aggregator (`{ metaPath; combine; }`), built on `std.reflect`."
+        std.doc "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), built on `std.reflect`."
           (
             {
-              metaPath,
+              select,
               combine,
             }:
             let
@@ -104,7 +100,7 @@
                     {
                       direct = self.List.empty;
                       sub = {
-                        ${builtins.head path} = t.atPath (builtins.tail path) item;
+                        ${self.List.head' path} = t.atPath (self.List.tail' path) item;
                       };
                     };
 
@@ -117,12 +113,9 @@
                       direct = [ item ];
                       sub = self.Attrs.empty;
                     }
-                  else if tagNode == false || tagNode == null then
+                  else if tagNode == false then
                     t.empty
-                  else if
-                    self.kernel.isEvaluated tagNode
-                    || (builtins.isAttrs tagNode && !(tagNode |> self.Attrs.containsKey "__tag__"))
-                  then
+                  else if tagNode |> self.Value.lte self.Attrs then
                     {
                       direct = self.List.empty;
                       sub =
@@ -157,8 +150,8 @@
                   |> self.Attrs.entries
                   |> self.List.filterMap (
                     { name, value }:
-                    value
-                    |> self.Attrs.getPath metaPath
+                    select value
+                    |> self.Option.filter (self.cmp.ne false)
                     |> self.Option.map (
                       tagNode:
                       let
@@ -220,7 +213,7 @@
                   |> self.Attrs.map (_: walk)
                   |> self.Attrs.filter (
                     _: child:
-                    child.doc != self.Option.None
+                    (child.doc |> self.Value.lte self.Option.Some)
                     || !self.Attrs.isEmpty child.slots
                     || !self.Attrs.isEmpty child.children
                   );

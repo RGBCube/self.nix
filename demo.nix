@@ -380,11 +380,7 @@ let
         { self, ... }:
         {
           buildsOf = self.aggregate {
-            metaPath = [
-              "org"
-              "nixos"
-              "build"
-            ];
+            select = meta: (meta ? org.nixos.build) |> self.Bool.thenSome meta.org.nixos.build;
             combine = keyPath: items: {
               kind = "build-farm";
               key = keyPath |> self.String.join ".";
@@ -393,11 +389,7 @@ let
           };
 
           runsOf = self.aggregate {
-            metaPath = [
-              "org"
-              "nixos"
-              "run"
-            ];
+            select = meta: (meta ? org.nixos.run) |> self.Bool.thenSome meta.org.nixos.run;
             combine = keyPath: items: {
               kind = "run-sequence";
               key = keyPath |> self.String.join ".";

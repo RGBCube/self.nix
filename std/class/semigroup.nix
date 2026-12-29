@@ -27,8 +27,8 @@
             std.Option.None
           else
             let
-              h = builtins.head xs;
-              t = std.List.generate (i: builtins.elemAt xs (i + 1)) (std.List.length xs - 1);
+              h = std.List.head' xs;
+              t = std.List.tail' xs;
             in
             std.Option.Some (t |> std.List.fold h (acc: x: acc |> self.append x));
 

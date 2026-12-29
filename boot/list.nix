@@ -20,6 +20,8 @@
 
       head = xs: !std.List.isEmpty xs |> std.Bool.thenSome (builtins.head xs);
       head' = xs: xs |> std.List.head |> std.Option.expect' "List.head': empty list";
+      tail = xs: !std.List.isEmpty xs |> std.Bool.thenSome (builtins.tail xs);
+      tail' = xs: xs |> std.List.tail |> std.Option.expect' "List.tail': empty list";
 
       get =
         index: xs:

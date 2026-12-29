@@ -15,11 +15,7 @@
         Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
         Outcome = std.Value.Variant { inherit Pass Fail; };
 
-        getTests = std.Attrs.getPath [
-          "org"
-          "self"
-          "tests"
-        ];
+        getTests = meta: (meta ? org.self.tests) |> std.Bool.thenSome meta.org.self.tests;
 
         collectSuite =
           prefix: node:
@@ -30,10 +26,8 @@
                 outcome = node;
               }
             ]
-          else if std.kernel.isEvaluated node then
-            (std.reflect node).slots.all |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
-          else if builtins.isAttrs node && !(node |> std.Attrs.containsKey "__tag__") then
-            node |> std.Attrs.keys |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
+          else if node |> std.Value.lte std.Attrs then
+            std.kernel.keysOf node |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
           else
             [
               {
@@ -86,12 +80,8 @@
                   |> std.Attrs.values
                   |> std.List.flatMap (
                     m:
-                    m
-                    |> std.Attrs.getPath [
-                      "org"
-                      "self"
-                      "laws"
-                    ]
+                    (m ? org.self.laws)
+                    |> std.Bool.thenSome m.org.self.laws
                     |> std.Option.mapOr std.List.empty std.kernel.keysOf
                   )
                   |> std.List.unique;
@@ -101,22 +91,7 @@
                     let
                       sm = (std.reflect obj).slots.meta;
                     in
-                    keys
-                    |> std.List.all (
-                      key:
-                      sm
-                      |> std.Attrs.values
-                      |> std.List.any (
-                        m:
-                        m
-                        |> std.Attrs.containsPath [
-                          "org"
-                          "self"
-                          "laws"
-                          key
-                        ]
-                      )
-                    )
+                    keys |> std.List.all (key: sm |> std.Attrs.values |> std.List.any (m: m ? org.self.laws.${key}))
                   );
                 target =
                   if hasOwnLaws then
@@ -140,13 +115,8 @@
                         |> std.Attrs.entries
                         |> std.List.filterMap (
                           { name, value }:
-                          value
-                          |> std.Attrs.getPath [
-                            "org"
-                            "self"
-                            "laws"
-                            key
-                          ]
+                          (value ? org.self.laws.${key})
+                          |> std.Bool.thenSome value.org.self.laws.${key}
                           |> std.Option.map (lawFn: {
                             inherit name;
                             value = lawFn fixture;

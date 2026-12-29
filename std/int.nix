@@ -77,8 +77,10 @@
         toString = builtins.toString;
         parse = std.doc "Parses a base-10 integer string into `Option<Int>`." (
           s:
-          (builtins.isString s && builtins.match "-?(0|[1-9][0-9]*)" s != null)
-          |> std.Bool.thenSome (builtins.fromJSON s)
+          (s |> std.Value.lte std.String)
+          |> std.Bool.thenSome s
+          |> std.Option.flatMap (std.String.match "-?(0|[1-9][0-9]*)")
+          |> std.Option.map (std.Function.const (std.Json.decode' s))
         );
         parse' = s: s |> self.parse |> std.Option.expect' "Int.parse': invalid integer '${toString s}'";
 

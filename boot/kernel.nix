@@ -130,8 +130,8 @@
         entries
       else
         let
-          first = builtins.head entries;
-          rest = std.List.generate (i: builtins.elemAt entries (i + 1)) (std.List.length entries - 1);
+          first = std.List.head' entries;
+          rest = std.List.tail' entries;
         in
         [ (first // { meta = extraMeta ++ first.meta; }) ] ++ rest;
 
@@ -333,7 +333,7 @@
                 expanded
                 |> std.kernel.slot.defs slotName
                 |> std.kernel.def.resolveWith (path ++ [ slotName ])
-                |> std.Option.filter ({ value, ... }: value != null && value != std.Option.None)
+                |> std.Option.filter ({ value, ... }: value |> std.cmp.ne std.Option.None)
                 |> std.Option.map (resolved: {
                   name = slotName;
                   value = {
@@ -376,7 +376,7 @@
 
         dedupParents = std.List.fold std.List.empty (
           acc: node:
-          if node.origin == std.Option.None then
+          if node.origin |> std.Value.lte std.Option.None then
             acc ++ [ node ]
           else if acc |> std.List.any (existing: existing.origin == node.origin) then
             acc

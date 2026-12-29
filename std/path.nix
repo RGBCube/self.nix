@@ -45,14 +45,14 @@
                 let
                   raw = import file;
                 in
-                if builtins.isFunction raw then std.object raw else raw;
+                if raw |> std.Value.lte std.Function then std.object raw else raw;
 
               walk =
                 dir:
                 let
                   entries = self.readDir dir;
                   ownDef =
-                    ((entries |> std.Attrs.get "mod.nix") == std.Option.Some "regular")
+                    (entries |> std.Attrs.get "mod.nix" |> std.Option.any (std.cmp.eq "regular"))
                     |> std.Bool.thenSome (loadFile (dir |> self.join "mod.nix"));
                   children =
                     entries
@@ -81,7 +81,7 @@
                     )
                     |> std.Attrs.fromEntries;
                 in
-                if ownDef == std.Option.None && std.Attrs.isEmpty children then
+                if (ownDef |> std.Value.lte std.Option.None) && std.Attrs.isEmpty children then
                   std.Option.None
                 else
                   std.Option.Some (

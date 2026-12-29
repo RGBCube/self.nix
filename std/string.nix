@@ -13,7 +13,7 @@
           pattern: s:
           s
           |> self.match pattern
-          |> std.Option.mapOr "" builtins.head
+          |> std.Option.mapOr "" std.List.head'
           |> self.addContextFrom s;
       in
       std.test.suite {

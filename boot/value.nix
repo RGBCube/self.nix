@@ -712,8 +712,8 @@ let
           kept ++ [ pending ]
         else
           let
-            h = builtins.head remaining;
-            t = std.List.generate (i: builtins.elemAt remaining (i + 1)) (std.List.length remaining - 1);
+            h = std.List.head' remaining;
+            t = std.List.tail' remaining;
             merged = unifyPair h pending;
           in
           if isSome merged then
@@ -1146,15 +1146,7 @@ in
     interface = schema: std.meta { org.self.interface = schema; };
 
     interfaceOf =
-      iface:
-      if std.kernel.isEvaluated iface then
-        (std.reflect iface).meta
-        |> std.Attrs.get "org"
-        |> std.Option.flatMap (std.Attrs.get "self")
-        |> std.Option.flatMap (std.Attrs.get "interface")
-        |> std.Option.unwrapOr iface
-      else
-        iface;
+      iface: if std.kernel.isEvaluated iface then (std.reflect iface).meta.org.self.interface or iface else iface;
 
     implements =
       iface: obj:

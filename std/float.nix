@@ -58,11 +58,12 @@
             "Parses a base-10 floating-point string (requiring decimal or exponent) into `Option<Float>`."
             (
               s:
-              (
-                builtins.isString s
-                && builtins.match "-?(0|[1-9][0-9]*)(\\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)" s != null
+              (s |> std.Value.lte std.String)
+              |> std.Bool.thenSome s
+              |> std.Option.flatMap (
+                std.String.match "-?(0|[1-9][0-9]*)(\\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)"
               )
-              |> std.Bool.thenSome (builtins.fromJSON s)
+              |> std.Option.map (std.Function.const (std.Json.decode' s))
             );
         parse' = s: s |> self.parse |> std.Option.expect' "Float.parse': invalid float '${toString s}'";
 

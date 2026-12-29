@@ -238,7 +238,7 @@
 
         sort = std.doc "Sorts a list in ascending order using `<`." (self.sortBy (a: b: a < b));
 
-        last = xs: !self.isEmpty xs |> std.Bool.thenSome (builtins.elemAt xs (self.length xs - 1));
+        last = xs: xs |> self.get (self.length xs - 1);
         last' = xs: xs |> self.last |> std.Option.expect' "List.last': empty list";
 
         get' =
@@ -250,7 +250,7 @@
 
         zipWith =
           f: ys: xs:
-          self.generate (i: f (builtins.elemAt xs i) (builtins.elemAt ys i)) (
+          self.generate (i: f (xs |> self.get' i) (ys |> self.get' i)) (
             std.Int.min (self.length xs) (self.length ys)
           );
 
@@ -262,21 +262,19 @@
             lo = start |> std.Int.clamp 0 (self.length xs);
             hi = end |> std.Int.clamp lo (self.length xs);
           in
-          self.generate (i: builtins.elemAt xs (lo + i)) (hi - lo);
+          self.generate (i: xs |> self.get' (lo + i)) (hi - lo);
 
-        take = n: xs: self.generate (builtins.elemAt xs) (n |> std.Int.clamp 0 (self.length xs));
+        take = n: xs: self.generate (i: xs |> self.get' i) (n |> std.Int.clamp 0 (self.length xs));
         drop =
           n: xs:
           let
             len = self.length xs;
             k = n |> std.Int.clamp 0 len;
           in
-          self.generate (i: builtins.elemAt xs (k + i)) (len - k);
+          self.generate (i: xs |> self.get' (k + i)) (len - k);
 
-        tail = xs: !self.isEmpty xs |> std.Bool.thenSome (builtins.tail xs);
-        tail' = xs: xs |> self.tail |> std.Option.expect' "List.tail': empty list";
         init =
-          xs: !self.isEmpty xs |> std.Bool.thenSome (self.generate (builtins.elemAt xs) (self.length xs - 1));
+          xs: !self.isEmpty xs |> std.Bool.thenSome (self.generate (i: xs |> self.get' i) (self.length xs - 1));
         init' = xs: xs |> self.init |> std.Option.expect' "List.init': empty list";
 
         takeWhile =
@@ -300,7 +298,7 @@
 
         update =
           index: f: xs:
-          self.generate (i: if i == index then f (builtins.elemAt xs i) else builtins.elemAt xs i) (
+          self.generate (i: if i == index then f (xs |> self.get' i) else xs |> self.get' i) (
             self.length xs
           );
 
@@ -318,12 +316,12 @@
             (
               key: xs:
               xs
-              |> self.map (x: [
-                (key x)
-                x
-              ])
-              |> self.sortBy (a: b: builtins.head a < builtins.head b)
-              |> self.map (p: builtins.elemAt p 1)
+              |> self.map (value: {
+                key = key value;
+                inherit value;
+              })
+              |> self.sortBy (a: b: a.key < b.key)
+              |> self.map ({ value, ... }: value)
             );
 
         isSortedBy =
@@ -336,7 +334,7 @@
               in
               len <= 1
               || (
-                self.generate (i: !lt (builtins.elemAt xs (i + 1)) (builtins.elemAt xs i)) (len - 1)
+                self.generate (i: !lt (xs |> self.get' (i + 1)) (xs |> self.get' i)) (len - 1)
                 |> self.all std.Function.id
               )
             );
@@ -352,12 +350,12 @@
         minByKey = std.doc "Returns the first element with the minimum extracted key as `Option`." (
           key: xs:
           xs
-          |> self.map (x: [
-            (key x)
-            x
-          ])
-          |> self.minBy (a: b: builtins.head a < builtins.head b)
-          |> std.Option.map (p: builtins.elemAt p 1)
+          |> self.map (value: {
+            key = key value;
+            inherit value;
+          })
+          |> self.minBy (a: b: a.key < b.key)
+          |> std.Option.map ({ value, ... }: value)
         );
         minByKey' = key: xs: xs |> self.minByKey key |> std.Option.expect' "List.minByKey': empty list";
 
@@ -366,8 +364,8 @@
           if self.isEmpty xs then
             std.Option.None
           else
-            builtins.tail xs
-            |> self.fold (builtins.head xs) (acc: x: if lt acc x then x else acc)
+            self.tail' xs
+            |> self.fold (self.head' xs) (acc: x: if lt acc x then x else acc)
             |> std.Option.Some
         );
         maxBy' = lt: xs: xs |> self.maxBy lt |> std.Option.expect' "List.maxBy': empty list";
@@ -376,12 +374,12 @@
         maxByKey = std.doc "Returns the first element with the maximum extracted key as `Option`." (
           key: xs:
           xs
-          |> self.map (x: [
-            (key x)
-            x
-          ])
-          |> self.maxBy (a: b: builtins.head a < builtins.head b)
-          |> std.Option.map (p: builtins.elemAt p 1)
+          |> self.map (value: {
+            key = key value;
+            inherit value;
+          })
+          |> self.maxBy (a: b: a.key < b.key)
+          |> std.Option.map ({ value, ... }: value)
         );
         maxByKey' = key: xs: xs |> self.maxByKey key |> std.Option.expect' "List.maxByKey': empty list";
 
@@ -393,13 +391,16 @@
               if self.isEmpty xs then
                 self.empty
               else
+                let
+                  first = self.head' xs;
+                in
                 (
-                  builtins.tail xs
+                  self.tail' xs
                   |>
                     self.fold
                       {
-                        prev = builtins.head xs;
-                        out = [ (builtins.head xs) ];
+                        prev = first;
+                        out = [ first ];
                       }
                       (
                         acc: x:
@@ -421,12 +422,12 @@
             (
               key: xs:
               xs
-              |> self.map (x: [
-                (key x)
-                x
-              ])
-              |> self.dedupBy (a: b: builtins.head a == builtins.head b)
-              |> self.map (p: builtins.elemAt p 1)
+              |> self.map (value: {
+                key = key value;
+                inherit value;
+              })
+              |> self.dedupBy (a: b: a.key == b.key)
+              |> self.map ({ value, ... }: value)
             );
 
         uniqueBy =
@@ -470,7 +471,7 @@
           if self.length xs <= 1 then
             xs
           else
-            builtins.tail (
+            self.tail' (
               xs
               |> self.flatMap (x: [
                 sep
@@ -484,7 +485,7 @@
             self.empty
           else
             self.generate (i: xs |> self.slice (i * size) ((i + 1) * size)) (
-              builtins.div (self.length xs + size - 1) size
+              (self.length xs + size - 1) |> std.Int.div' size
             );
 
         chunk' =
