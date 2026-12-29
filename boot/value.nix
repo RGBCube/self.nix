@@ -1,4 +1,4 @@
-{ std, ... }:
+{ std, org, ... }:
 let
   # Private bootstrap helpers: avoid `Type` <-> `Option` mutual recursion.
   hasAnd =
@@ -14,63 +14,35 @@ let
 
   mkLattice = __lattice__: { inherit __lattice__; };
 
-  # Strict value equality preserving Nix `Int` vs `Float` distinction (`1 != 1.0`, matching CUE).
+  # Strict value equality preserving Nix `Int` vs `Float` distinction (`1 != 1.0`).
   sameScalar = a: b: builtins.typeOf a == builtins.typeOf b && a == b;
 
-  basicKindOf =
-    value:
-    if builtins.isNull value then
-      std.Option.Some "null"
-    else if builtins.isBool value then
-      std.Option.Some "bool"
-    else if builtins.isInt value then
-      std.Option.Some "int"
-    else if builtins.isFloat value then
-      std.Option.Some "float"
-    else if builtins.isString value then
-      std.Option.Some "string"
-    else if builtins.isPath value then
-      std.Option.Some "path"
-    else if builtins.isFunction value then
-      std.Option.Some "function"
-    else
-      std.Option.None;
+  basicKinds = {
+    "null" = "org.nixos.nix.Null";
+    bool = "std.Bool";
+    int = "std.Int";
+    float = "std.Float";
+    string = "std.String";
+    path = "std.Path";
+    lambda = "std.Function";
+  };
 
-  boundDomainOf =
+  basicKindOf = value: basicKinds |> std.Attrs.get (builtins.typeOf value);
+
+  boundKindOf =
     op: value:
     if op == "match" || op == "notMatch" then
-      "string"
-    else if builtins.isInt value || builtins.isFloat value then
-      "number"
-    else if builtins.isString value then
-      "string"
-    else if builtins.isBool value then
-      "bool"
-    else if builtins.isNull value then
-      "null"
+      "std.String"
     else
-      builtins.typeOf value;
-
-  domainBasicKinds =
-    domain:
-    if domain == "number" then
-      [
-        "int"
-        "float"
-      ]
-    else
-      [ domain ];
+      basicKindOf value |> std.Option.unwrapOr (builtins.typeOf value);
 
   boundMatches =
     op: rhs: lhs:
-    let
-      dom = boundDomainOf op rhs;
-    in
     if op == "match" then
       builtins.isString lhs && builtins.match rhs lhs != null
     else if op == "notMatch" then
       builtins.isString lhs && builtins.match rhs lhs == null
-    else if boundDomainOf "ne" lhs != dom then
+    else if boundKindOf "ne" lhs != boundKindOf op rhs then
       false
     else if op == "lt" then
       lhs < rhs
@@ -98,7 +70,7 @@ let
     else if builtins.isList value then
       value |> std.List.all isConcrete
     else if builtins.isAttrs value then
-      if std.Attrs.isDerivation value then
+      if org.nixos.nix.Derivation.is value then
         true
       else
         std.kernel.keysOf value |> std.List.all (name: isConcrete value.${name})
@@ -120,7 +92,7 @@ let
     else if
       builtins.isAttrs value
       && !(value |> std.Attrs.containsKey "__tag__")
-      && !std.Attrs.isDerivation value
+      && !org.nixos.nix.Derivation.is value
     then
       {
         kind = "struct";
@@ -139,25 +111,6 @@ let
         kind = "singleton";
         inherit value;
       };
-
-  describeBasicKind =
-    k:
-    if k == "null" then
-      "null"
-    else if k == "bool" then
-      "std.Bool"
-    else if k == "int" then
-      "std.Int"
-    else if k == "float" then
-      "std.Float"
-    else if k == "string" then
-      "std.String"
-    else if k == "path" then
-      "std.Path"
-    else if k == "function" then
-      "std.Function"
-    else
-      k;
 
   describeBoundOp =
     op:
@@ -212,7 +165,7 @@ let
         value.__tag__
     else if std.kernel.isEvaluated value then
       std.pathOf value
-    else if std.Attrs.isDerivation value then
+    else if org.nixos.nix.Derivation.is value then
       "<derivation ${value |> std.Attrs.get "name" |> std.Option.unwrapOr "unnamed"}>"
     else if builtins.isList value then
       "[ ${value |> std.List.map describeValue |> std.String.join ", "} ]"
@@ -235,14 +188,7 @@ let
     else if node.kind == "callable" then
       "std.Callable"
     else if node.kind == "basic" then
-      if
-        std.List.length node.kinds == 2
-        && (node.kinds |> std.List.contains "int")
-        && (node.kinds |> std.List.contains "float")
-      then
-        "std.Number"
-      else
-        node.kinds |> std.List.map describeBasicKind |> std.String.join " | "
+      node.kinds |> std.String.join " | "
     else if node.kind == "singleton" then
       describeValue node.value
     else if node.kind == "bound" then
@@ -295,7 +241,7 @@ let
   # Matches CUE `internal/core/subsume/value.go:bound`.
   subBound =
     a: b:
-    if boundDomainOf a.op a.value != boundDomainOf b.op b.value then
+    if boundKindOf a.op a.value != boundKindOf b.op b.value then
       false
     else if b.op == "gt" then
       (a.op == "gte" && b.value < a.value) || (a.op == "gt" && b.value <= a.value)
@@ -326,7 +272,7 @@ let
     if b.kind == "any" || a.kind == "never" then
       true
     else if b.kind == "callable" then
-      isCallable rawA || (a.kind == "basic" && a.kinds == [ "function" ]) || a.kind == "callable"
+      isCallable rawA || (a.kind == "basic" && a.kinds == [ "std.Function" ]) || a.kind == "callable"
     else if a.kind == "named" && b.kind == "named" then
       let
         pair = "${a.name}<=${b.name}";
@@ -373,7 +319,7 @@ let
     else if a.kind == "basic" && b.kind == "basic" then
       a.kinds |> std.List.all (k: b.kinds |> std.List.contains k)
     else if a.kind == "bound" && b.kind == "basic" then
-      domainBasicKinds (boundDomainOf a.op a.value) |> std.List.all (k: b.kinds |> std.List.contains k)
+      b.kinds |> std.List.contains (boundKindOf a.op a.value)
     else if a.kind == "bound" && b.kind == "bound" then
       subBound a b
     else if a.kind == "refine" && b.kind == "refine" then
@@ -466,8 +412,6 @@ let
   simplifyBoundPair =
     a: b:
     let
-      domA = boundDomainOf a.op a.value;
-      domB = boundDomainOf b.op b.value;
       isLower = op: op == "gt" || op == "gte";
       isUpper = op: op == "lt" || op == "lte";
       checkOpposite =
@@ -476,10 +420,18 @@ let
           std.Option.Some neverNode
         else if hi.value == lo.value then
           if lo.op == "gte" && hi.op == "lte" then std.Option.None else std.Option.Some neverNode
+        else if
+          lo.op == "gt"
+          && hi.op == "lt"
+          && builtins.isInt lo.value
+          && builtins.isInt hi.value
+          && hi.value - lo.value <= 1
+        then
+          std.Option.Some neverNode
         else
           std.Option.None;
     in
-    if domA != domB then
+    if boundKindOf a.op a.value != boundKindOf b.op b.value then
       std.Option.Some neverNode
     else if subBound a b then
       std.Option.Some (mkLattice a)
@@ -491,42 +443,6 @@ let
       checkOpposite b a
     else
       std.Option.None;
-
-  # Check whether an integer conjunction has incompatible open bounds like `Int & >3 & <4`.
-  intBoundsIncompatible =
-    items:
-    let
-      hasOnlyInt =
-        items
-        |> std.List.any (
-          x:
-          let
-            n = nodeOf x;
-          in
-          n.kind == "basic" && n.kinds == [ "int" ]
-        );
-      bounds =
-        items
-        |> std.List.filterMap (
-          x:
-          let
-            n = nodeOf x;
-          in
-          (n.kind == "bound") |> std.Bool.thenSome n
-        );
-    in
-    hasOnlyInt
-    && (
-      bounds
-      |> std.List.any (
-        lo:
-        lo.op == "gt"
-        && builtins.isInt lo.value
-        && (
-          bounds |> std.List.any (hi: hi.op == "lt" && builtins.isInt hi.value && hi.value - lo.value <= 1)
-        )
-      )
-    );
 
   # Unify two non-`or`, non-`and` atomic lattice nodes.
   # Returns Option Type: Some t if simplified/unified to a single node (including Never),
@@ -565,18 +481,6 @@ let
           kind = "basic";
           kinds = shared;
         })
-    else if a.kind == "basic" && b.kind == "bound" then
-      let
-        domKinds = domainBasicKinds (boundDomainOf b.op b.value);
-        shared = a.kinds |> std.List.filter (k: domKinds |> std.List.contains k);
-      in
-      if std.List.isEmpty shared then std.Option.Some neverNode else std.Option.None
-    else if a.kind == "bound" && b.kind == "basic" then
-      let
-        domKinds = domainBasicKinds (boundDomainOf a.op a.value);
-        shared = b.kinds |> std.List.filter (k: domKinds |> std.List.contains k);
-      in
-      if std.List.isEmpty shared then std.Option.Some neverNode else std.Option.None
     else if a.kind == "bound" && b.kind == "bound" then
       simplifyBoundPair a b
     else if a.kind == "list" && b.kind == "list" then
@@ -798,7 +702,7 @@ let
       in
       if std.List.isEmpty reduced then
         anyNode
-      else if (reduced |> std.List.any isNeverNode) || intBoundsIncompatible reduced then
+      else if reduced |> std.List.any isNeverNode then
         neverNode
       else if std.List.length reduced == 1 then
         builtins.head reduced
@@ -1214,26 +1118,11 @@ in
     ''
     <| neverNode;
 
-  std.Null =
-    std.doc ''
-      Null value schema (`null`).
-    ''
-    <| std.Value.Basic "null";
-
   std.Unit =
     std.doc ''
       Single-inhabitant unit value (used by `Functor.void` and `Alternative.guard` instead of `null`).
     ''
     <| std.Value.Unit "std.Unit";
-
-  std.Number =
-    std.doc ''
-      Numeric union (`std.Int | std.Float`).
-    ''
-    <| std.Value.Basic [
-      "int"
-      "float"
-    ];
 
   std.Callable =
     std.doc ''

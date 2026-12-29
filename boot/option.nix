@@ -9,8 +9,6 @@
         None = std.Value.Unit "std.Option.None";
         Some = std.Value.Data "std.Option.Some" type;
 
-        fromNullable = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
-
         any =
           pred:
           Option.match {

@@ -5,7 +5,12 @@
       String type (`Monoid`, `Ord`) and pipe-last string operations.
     ''
     <| std.object (
-      { self, std, ... }:
+      {
+        self,
+        std,
+        org,
+        ...
+      }:
       let
         lowerChars = self.chars "abcdefghijklmnopqrstuvwxyz";
         upperChars = self.chars "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -14,7 +19,7 @@
           s
           |> self.match pattern
           |> std.Option.mapOr "" std.List.head'
-          |> self.addContextFrom s;
+          |> org.nixos.nix.String.copyContextFrom s;
       in
       std.test.suite {
         laws = {
@@ -122,7 +127,7 @@
           else
             builtins.split (escapeRegex sep) s
             |> std.List.filter (std.Value.lte self)
-            |> std.List.map (self.addContextFrom s);
+            |> std.List.map (org.nixos.nix.String.copyContextFrom s);
 
         lines =
           std.doc
@@ -141,14 +146,14 @@
                 in
                 builtins.split "\r?\n" trimmed
                 |> std.List.filter (std.Value.lte self)
-                |> std.List.map (self.addContextFrom s)
+                |> std.List.map (org.nixos.nix.String.copyContextFrom s)
             );
 
         words =
           s:
           builtins.split "[ \t\n\r]+" s
           |> std.List.filter (x: (x |> std.Value.lte self) && !self.isEmpty x)
-          |> std.List.map (self.addContextFrom s);
+          |> std.List.map (org.nixos.nix.String.copyContextFrom s);
 
         inherit trimMatch;
         trimStart = trimMatch "[ \t\r\n]*(.*)";
@@ -269,13 +274,6 @@
         trimBy = std.doc "Repeatedly strips 1-char strings matching `pred` from both ends of `s`." (
           pred: s: s |> self.trimStartBy pred |> self.trimEndBy pred
         );
-
-        addContextFrom =
-          std.doc "Copies Nix string context from `src` onto `s` (`s |> String.addContextFrom src`)."
-            (src: s: builtins.substring 0 0 src + s);
-        hasContext = std.doc "Returns whether `s` carries Nix store string context." builtins.hasContext;
-        getContext = std.doc "Returns the Nix string context attrset of `s`." builtins.getContext;
-        discardContext = std.doc "Strips all Nix string context from `s` (`builtins.unsafeDiscardStringContext`)." builtins.unsafeDiscardStringContext;
       }
     );
 }

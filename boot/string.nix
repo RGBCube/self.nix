@@ -1,7 +1,7 @@
-{ std, ... }:
+{ std, org, ... }:
 {
   std.String = {
-    value- = std.Value.Basic "string";
+    value- = std.Value.Basic "std.String";
     empty = "";
     isEmpty = std.cmp.eq std.String.empty;
     join = builtins.concatStringsSep;
@@ -24,7 +24,7 @@
       |> std.Bool.thenSome (builtins.substring 0 (lenS - lenSuffix) s);
     match =
       std.doc
-        "Matches an entire string against a POSIX extended regex, returning `Option<[String | null]>`."
-        (pattern: s: builtins.match pattern s |> std.Option.fromNullable);
+        "Matches an entire string against a POSIX extended regex, returning `Option<[String | org.nixos.nix.Null]>`."
+        (pattern: s: builtins.match pattern s |> org.nixos.nix.Null.toOption);
   };
 }

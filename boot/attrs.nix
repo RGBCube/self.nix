@@ -24,8 +24,6 @@
         })
         |> std.Attrs.fromEntries;
 
-      isDerivation = attrs: attrs |> std.Attrs.get "type" |> std.Option.any (std.cmp.eq "derivation");
-
       entries = attrs: attrs |> std.Attrs.map (name: value: { inherit name value; }) |> std.Attrs.values;
 
       containsKey = key: attrs: attrs ? ${key};
@@ -58,6 +56,4 @@
       append = overrides: base: base // overrides;
       intersect = mask: attrs: builtins.intersectAttrs mask attrs;
     };
-
-  std.boundary.implicit.derivation = std.Attrs.isDerivation;
 }

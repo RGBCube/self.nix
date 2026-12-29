@@ -23,7 +23,7 @@
             std.Any
             std.Int
             std.Float
-            std.Number
+            (std.Int |> V.join std.Float)
             std.String
             1
             "hi"
@@ -98,9 +98,16 @@
             floatInFloat = 1.0 |> std.test.fits std.Float;
             intNotInFloat = 1 |> std.test.notFits std.Float;
             floatNotInInt = 1.0 |> std.test.notFits std.Int;
-            intInNumber = std.Int |> std.test.fits std.Number;
-            floatInNumber = std.Float |> std.test.fits std.Number;
-            numberNotInInt = std.Number |> std.test.notFits std.Int;
+            intBoundFitsInt = B.gt 0 |> std.test.fits std.Int;
+            intBoundRejectsFloat = 1.5 |> std.test.notFits (B.gt 0);
+            floatBoundFitsFloat = 1.5 |> std.test.fits (B.gt 0.0);
+            floatBoundRejectsInt = 1 |> std.test.notFits (B.gt 0.0);
+            userEncodedNumber =
+              let
+                Number = std.Int |> V.join std.Float;
+              in
+              ((std.Int |> V.lte Number) && (std.Float |> V.lte Number) && !(Number |> V.lte std.Int))
+              |> std.test.ok;
           };
 
           # Bounds (CUE `value_test.go:434-530`)
@@ -126,8 +133,9 @@
             regexMatch = "abc123" |> std.test.fits (B.match "[a-z]+[0-9]+");
             regexNotMatch = "abc" |> std.test.fits (B.notMatch "[0-9]+");
             boundContradiction = (B.gt 5 |> V.meet (B.lt 3)) |> std.test.equiv std.Never;
-            intGapContradiction = (std.Int |> V.meet (B.gt 3) |> V.meet (B.lt 4)) |> std.test.equiv std.Never;
-            intGapValid = 4 |> std.test.fits (std.Int |> V.meet (B.gt 3) |> V.meet (B.lt 5));
+            intGapContradiction = (B.gt 3 |> V.meet (B.lt 4)) |> std.test.equiv std.Never;
+            floatGapAllowed = 3.5 |> std.test.fits (B.gt 3.0 |> V.meet (B.lt 4.0));
+            intGapValid = 4 |> std.test.fits (B.gt 3 |> V.meet (B.lt 5));
           };
 
           # Conjunctions (CUE `value_test.go:713-748`)
@@ -263,7 +271,7 @@
                 std.List std.Int
                 |> V.meet (
                   V.Tuple [
-                    std.Number
+                    (std.Int |> V.join std.Float)
                     (B.gt 0)
                   ]
                 )
@@ -271,7 +279,7 @@
               |> std.test.equiv (
                 V.Tuple [
                   std.Int
-                  (std.Int |> V.meet (B.gt 0))
+                  (B.gt 0)
                 ]
               );
           };

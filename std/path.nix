@@ -17,7 +17,7 @@
         discoverEmptyDir = (./class |> self.discover) |> std.test.eq std.merge.empty;
       }
       <| {
-        value- = std.Value.Basic "path";
+        value- = std.Value.Basic "std.Path";
 
         exists = std.doc "Returns whether `path` exists on disk." builtins.pathExists;
         read = std.doc "Reads `path` as a string." builtins.readFile;

@@ -81,21 +81,32 @@ let
       mergeRec parents own;
 
   # Stage 0: minimal pure-Nix bootstrap seed.
-  bootModules = builtins.map (file: import file { std = bootStd; }) [
-    ./boot/function.nix
-    ./boot/cmp.nix
-    ./boot/value.nix
-    ./boot/bool.nix
-    ./boot/option.nix
-    ./boot/result.nix
-    ./boot/list.nix
-    ./boot/attrs.nix
-    ./boot/string.nix
-    ./boot/kernel.nix
-    ./boot/self.nix
-  ];
+  bootModules =
+    builtins.map
+      (
+        file:
+        import file {
+          std = bootStd;
+          org = bootRoot.org;
+        }
+      )
+      [
+        ./boot/function.nix
+        ./boot/cmp.nix
+        ./boot/value.nix
+        ./boot/bool.nix
+        ./boot/option.nix
+        ./boot/result.nix
+        ./boot/list.nix
+        ./boot/attrs.nix
+        ./boot/string.nix
+        ./boot/nix.nix
+        ./boot/kernel.nix
+        ./boot/self.nix
+      ];
 
-  bootStd = (builtins.foldl' (acc: m: mergeRec acc (stripSelf m)) { } bootModules).std;
+  bootRoot = builtins.foldl' (acc: m: mergeRec acc (stripSelf m)) { } bootModules;
+  bootStd = bootRoot.std;
 
   bootBaseStd = bootStd.kernel.runtime.evalObject {
     baseStd = bootBaseStd;
@@ -135,6 +146,7 @@ let
     ./std/option.nix
     ./std/result.nix
     ./std/path.nix
+    ./std/nix.nix
     ./std/json.nix
     ./std/toml.nix
     ./std/value.nix

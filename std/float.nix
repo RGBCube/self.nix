@@ -30,7 +30,6 @@
             ];
           };
         };
-        fitsNumber = self |> std.test.fits std.Number;
         disjointFromInt = (self |> std.Value.disjoint std.Int) |> std.test.ok;
         divSafe = (5.0 |> self.div 2.0) |> std.test.eq (std.Option.Some 2.5);
         divZero = (5.0 |> self.div 0.0) |> std.test.eq std.Option.None;
@@ -41,7 +40,7 @@
         parseThrows = std.test.throws ("abc" |> self.parse');
       }
       <| {
-        value- = std.Value.Basic "float";
+        value- = std.Value.Basic "std.Float";
         ord- = std.Ord;
 
         compare = std.Ordering.fromCmp;

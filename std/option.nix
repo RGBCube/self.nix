@@ -104,11 +104,6 @@
             None = std.Function.const other;
           };
 
-        toNullable = self.match {
-          Some = std.Function.id;
-          None = std.Function.const null;
-        };
-
         okOr =
           err:
           self.match {

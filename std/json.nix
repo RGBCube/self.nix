@@ -5,7 +5,12 @@
       JSON value type (`null | Bool | Int | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode`, `decode'`, `roundtrip`).
     ''
     <| std.object (
-      { self, std, ... }:
+      {
+        self,
+        std,
+        org,
+        ...
+      }:
       let
         stripMirrors =
           value:
@@ -46,7 +51,7 @@
         codec- = std.Codec;
         value- = std.Value.Named "std.Json" (
           std.Value.Variant {
-            Null = null;
+            Null = org.nixos.nix.Null;
             Bool = std.Bool;
             Int = std.Int;
             Float = std.Float;

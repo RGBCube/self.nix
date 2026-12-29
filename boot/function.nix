@@ -1,7 +1,7 @@
 { std, ... }:
 {
   std.Function = {
-    value- = std.Value.Basic "function";
+    value- = std.Value.Basic "std.Function";
     id = x: x;
     const = x: _: x;
     callable = fn: { __functor = std.Function.const fn; };
