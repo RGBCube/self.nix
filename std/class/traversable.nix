@@ -6,13 +6,6 @@
     ''
     <| std.object (
       { self, std, ... }:
-      let
-        Identity = {
-          pure = std.Function.id;
-          map = f: x: f x;
-          ap = x: f: f x;
-        };
-      in
       std.Value.interface (
         std.Value.interfaceOf std.Functor
         |> std.Value.meet (std.Value.interfaceOf std.Foldable)
@@ -28,6 +21,13 @@
 
         traverse =
           std.test.law "traversable" (
+            let
+              Identity = {
+                pure = std.Function.id;
+                map = f: x: f x;
+                ap = x: f: f x;
+              };
+            in
             {
               values,
               ...

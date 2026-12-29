@@ -5,7 +5,7 @@
       object = "_object";
       resend = "_resend";
       merge = "_merge";
-      boundary = "_boundary";
+      atom = "_atom";
       meta = "_meta";
     };
 
@@ -18,18 +18,17 @@
       value.${type}
       |> std.kernel.throwIf (!std.kernel.tag.isTagged value) "tag.unwrap: expected tagged value";
 
-    tag.has = type: value: std.kernel.tag.isTagged value && (value |> std.Attrs.containsKey type);
-
     tag.get =
       type: value:
-      (value |> std.kernel.tag.has type) |> std.Bool.thenSome (value |> std.kernel.tag.unwrap type);
+      (std.kernel.tag.isTagged value && (value |> std.Attrs.containsKey type))
+      |> std.Bool.thenSome (value |> std.kernel.tag.unwrap type);
 
     throwIf =
       cond: msg: value:
       if cond then throw msg else value;
 
     isEvaluated = std.Attrs.containsKey "__mirror__";
-    isAtomic = value: std.boundary.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
+    isAtom = value: std.atom.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
 
     keysOf =
       value:
@@ -38,10 +37,9 @@
     renderPath = path: "." + (path |> std.String.join ".");
 
     slot.isParent = std.String.endsWith "-";
-    slot.isMirror = std.cmp.eq "__mirror__";
     slot.isDunder = std.String.startsWith "__";
     slot.isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isDunder name;
-    slot.isDefined = name: !std.kernel.slot.isParent name && !std.kernel.slot.isMirror name;
+    slot.isDefined = name: !std.kernel.slot.isParent name && name != "__mirror__";
 
     slot.names =
       layers:
@@ -82,7 +80,7 @@
         Object = std.Value.Data "std.kernel.def.Body.Object" std.Any;
         Resend = std.Value.Data "std.kernel.def.Body.Resend" std.Any;
         Value = std.Value.Data "std.kernel.def.Body.Value" std.Any;
-        Boundary = std.Value.Data "std.kernel.def.Body.Boundary" std.Any;
+        Atom = std.Value.Data "std.kernel.def.Body.Atom" std.Any;
       in
       std.Value.Variant {
         inherit
@@ -90,7 +88,7 @@
           Object
           Resend
           Value
-          Boundary
+          Atom
           ;
       }
       // {
@@ -99,7 +97,7 @@
           Object
           Resend
           Value
-          Boundary
+          Atom
           ;
       };
 
@@ -151,7 +149,7 @@
               meta
               ;
             body =
-              if builtins.isAttrs value && !std.kernel.isAtomic value then
+              if builtins.isAttrs value && !std.kernel.isAtom value then
                 std.kernel.def.Body.Attrs value
               else
                 std.kernel.def.Body.Value value;
@@ -194,8 +192,8 @@
             )
             ++ (
               value
-              |> std.kernel.tag.get std.kernel.tag.types.boundary
-              |> std.Option.map (v: next // { body = std.kernel.def.Body.Boundary v; })
+              |> std.kernel.tag.get std.kernel.tag.types.atom
+              |> std.Option.map (v: next // { body = std.kernel.def.Body.Atom v; })
               |> std.Option.toList
             );
         in
@@ -250,7 +248,7 @@
                     inherit value;
                     inherit (winner) parentDepth forkDepth;
                   };
-                Boundary =
+                Atom =
                   value:
                   std.Option.Some {
                     inherit value;
@@ -471,7 +469,7 @@
                   baseNode = {
                     inherit (minObj) parentDepth forkDepth;
                     meta = std.List.empty;
-                    body = std.kernel.def.Body.Boundary obj;
+                    body = std.kernel.def.Body.Atom obj;
                   };
                 in
                 std.kernel.def.resolve slotPath ([ baseNode ] ++ resends)
@@ -583,5 +581,5 @@
       );
   };
 
-  std.boundary.implicit.evaluated = std.kernel.isEvaluated;
+  std.atom.implicit.evaluated = std.kernel.isEvaluated;
 }

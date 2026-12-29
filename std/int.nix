@@ -52,9 +52,10 @@
         parseOk = ("-42" |> self.parse) |> std.test.eq (std.Option.Some (-42));
         parseBad = ("042" |> self.parse) |> std.test.eq std.Option.None;
         parseThrows = std.test.throws ("abc" |> self.parse');
+        toFloat = (42 |> self.toFloat) |> std.test.fits std.Float;
       }
       <| {
-        value- = std.Value.Basic "std.Int";
+        value- = std.Value.Atom "std.Int";
         ord- = std.Ord;
 
         compare = std.Ordering.fromCmp;
@@ -75,6 +76,7 @@
         isEven = x: (x |> self.mod' 2) == 0;
         isOdd = x: (x |> self.mod' 2) != 0;
         toString = builtins.toString;
+        toFloat = std.doc "Converts an `Int` to a `Float` explicitly (`42 |> Int.toFloat == 42.0`)." (x: x + 0.0);
         parse = std.doc "Parses a base-10 integer string into `Option<Int>`." (
           s:
           (s |> std.Value.lte std.String)

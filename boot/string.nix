@@ -1,7 +1,7 @@
 { std, org, ... }:
 {
   std.String = {
-    value- = std.Value.Basic "std.String";
+    value- = std.Value.Atom "std.String";
     empty = "";
     isEmpty = std.cmp.eq std.String.empty;
     join = builtins.concatStringsSep;

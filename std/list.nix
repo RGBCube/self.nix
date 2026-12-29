@@ -223,6 +223,28 @@
               4
             ]
           ];
+        zipUnzip =
+          (
+            [
+              1
+              2
+            ]
+            |> self.zip [
+              "a"
+              "b"
+            ]
+            |> self.unzip
+          )
+          |> std.test.eq {
+            fst = [
+              1
+              2
+            ];
+            snd = [
+              "a"
+              "b"
+            ];
+          };
       }
       <| {
         monoid- = std.Monoid;
@@ -233,9 +255,35 @@
         append = ys: xs: xs ++ ys;
         alt = self.append;
 
+        repeat = n: x: self.generate (std.Function.const x) (if n > 0 then n else 0);
+
+        get =
+          index: xs:
+          (index >= 0 && index < self.length xs) |> std.Bool.thenSome (builtins.elemAt xs index);
+
+        enumerate =
+          xs:
+          self.generate (index: {
+            inherit index;
+            value = xs |> self.get' index;
+          })
+          <| self.length xs;
+
+        findMap =
+          f: self.fold std.Option.None (acc: x: if acc |> std.Value.lte std.Option.Some then acc else f x);
+        find = pred: self.findMap (x: pred x |> std.Bool.thenSome x);
+
+        reverse =
+          xs:
+          let
+            lastIndex = self.length xs - 1;
+          in
+          self.generate (i: xs |> self.get' (lastIndex - i)) (lastIndex + 1);
+
         traverse =
           A: f: self.fold (A.pure self.empty) (acc: x: A.pure (xs: v: xs ++ [ v ]) |> A.ap acc |> A.ap (f x));
 
+        sortBy = std.doc "Sorts a list using a strict `<` comparator (`a: b: Bool`)." builtins.sort;
         sort = std.doc "Sorts a list in ascending order using `<`." (self.sortBy (a: b: a < b));
 
         last = xs: xs |> self.get (self.length xs - 1);
@@ -255,6 +303,13 @@
           );
 
         zip = self.zipWith (fst: snd: { inherit fst snd; });
+
+        unzip = std.doc "Splits a list of `{ fst; snd; }` pairs into `{ fst; snd; }` lists (dual of `List.zip`)." (
+          pairs: {
+            fst = pairs |> self.map ({ fst, ... }: fst);
+            snd = pairs |> self.map ({ snd, ... }: snd);
+          }
+        );
 
         slice =
           start: end: xs:

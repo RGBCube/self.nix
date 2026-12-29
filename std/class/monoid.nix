@@ -25,7 +25,7 @@
               rightIdentity = values |> std.test.rightIdentity "Monoid.rightIdentity" self.empty self.append;
             }
           )
-          <| std.Value.abstract;
+          <| std.Value.Abstract;
 
         concat =
           std.test.law "monoid" (
@@ -43,7 +43,7 @@
 
         Dual =
           std.doc "Dual Monoid of `self` with flipped `append` order."
-          <| std.boundary (
+          <| std.atom (
             std.kernel.runtime.evalObject {
               inherit (std.reflect self) baseStd root;
               parent = std.Option.Some self;

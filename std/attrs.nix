@@ -46,6 +46,36 @@
             ]
           )
           |> std.test.eq (std.Option.Some 42);
+        removePath =
+          (
+            {
+              a = {
+                b = 1;
+                c = 2;
+              };
+            }
+            |> self.removePath [
+              "a"
+              "b"
+            ]
+          )
+          |> std.test.eq { a.c = 2; };
+        selectAndOmit =
+          let
+            m = {
+              a = 1;
+              b = 2;
+              c = 3;
+            };
+          in
+          ((m |> self.select [ "a" "c" ]) == { a = 1; c = 3; } && (m |> self.omit [ "b" ]) == { a = 1; c = 3; })
+          |> std.test.ok;
+        mapKeys =
+          ({ a = 1; b = 2; } |> self.mapKeys (k: "k_${k}"))
+          |> std.test.eq {
+            k_a = 1;
+            k_b = 2;
+          };
         traverseValidation =
           let
             V = std.Validation;
@@ -69,7 +99,35 @@
       <| {
         monoid- = std.Monoid;
 
+        length = attrs: attrs |> self.keys |> std.List.length;
+        remove = key: attrs: builtins.removeAttrs attrs [ key ];
+        removeMany = keys: attrs: builtins.removeAttrs attrs keys;
+        containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
+        get' = key: attrs: attrs |> self.get key |> std.Option.expect' "Attrs.get': missing key '${key}'";
+
+        filter =
+          pred: attrs:
+          attrs |> self.removeMany (attrs |> self.keys |> std.List.filter (name: !pred name attrs.${name}));
+
+        filterMap =
+          f: attrs:
+          attrs
+          |> self.entries
+          |> std.List.filterMap (
+            { name, value }:
+            f name value
+            |> std.Option.map (mapped: {
+              inherit name;
+              value = mapped;
+            })
+          )
+          |> self.fromEntries;
+
+        append = overrides: base: base // overrides;
+        intersect = mask: attrs: builtins.intersectAttrs mask attrs;
+
         select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const std.Unit));
+        omit = std.doc "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." self.removeMany;
 
         concat =
           xs:
@@ -151,6 +209,38 @@
           std.doc
             "Builds a nested attrset placing `value` at `path` (e.g. `fromPath [ \"a\" \"b\" ] 1 == { a.b = 1; }`)."
             (path: value: self.empty |> self.setPath path value);
+
+        removePath =
+          std.doc "Removes the leaf attribute at nested `path` inside `attrs` if present (dual of `Attrs.setPath`)."
+            (
+              path: attrs:
+              let
+                len = std.List.length path;
+                go =
+                  i: cur:
+                  if i >= len || !(cur |> std.Value.lte self) then
+                    cur
+                  else
+                    let
+                      k = path |> std.List.get' i;
+                    in
+                    if !(cur |> self.containsKey k) then
+                      cur
+                    else if i == len - 1 then
+                      cur |> self.remove k
+                    else
+                      cur // { ${k} = go (i + 1) cur.${k}; };
+              in
+              go 0 attrs
+            );
+
+        mapKeys = std.doc "Maps a function over attrset keys (`attrs |> Attrs.mapKeys f`)." (
+          f: attrs:
+          attrs
+          |> self.entries
+          |> std.List.map ({ name, value }: { name = f name; inherit value; })
+          |> self.fromEntries
+        );
 
         mapValues = std.doc "Maps a function over attrset values (`attrs |> Attrs.mapValues f`)." (
           f: self.map (_: f)

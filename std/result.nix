@@ -53,6 +53,8 @@
         unwrapOkOrErr =
           ((self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr)) |> std.test.eq 8;
         swap = (self.Ok 1 |> self.swap) |> std.test.eq (self.Err 1);
+        fromOptionSome = (std.Option.Some 7 |> self.fromOption "missing") |> std.test.eq (self.Ok 7);
+        fromOptionNone = (std.Option.None |> self.fromOption "missing") |> std.test.eq (self.Err "missing");
         toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
         flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
       }
@@ -61,6 +63,51 @@
         traversable- = std.Traversable;
 
         pure = self.Ok;
+
+        toOption = self.match {
+          Ok = std.Option.Some;
+          Err = std.Function.const std.Option.None;
+        };
+
+        fromOption = std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.okOr;
+
+        unwrap' = self.match {
+          Ok = std.Function.id;
+          Err = error: throw "Result.unwrap': ${toString error}";
+        };
+
+        expect' =
+          msg:
+          self.match {
+            Ok = std.Function.id;
+            Err = error: throw "${msg}: ${toString error}";
+          };
+
+        unwrapErr' = self.match {
+          Ok = std.Function.const (throw "Result.unwrapErr': called on Ok");
+          Err = std.Function.id;
+        };
+
+        unwrapOr =
+          default:
+          self.match {
+            Ok = std.Function.id;
+            Err = std.Function.const default;
+          };
+
+        mapErr =
+          f:
+          self.match {
+            inherit (self) Ok;
+            Err = error: self.Err (f error);
+          };
+
+        mapOr =
+          default: f:
+          self.match {
+            Ok = f;
+            Err = std.Function.const default;
+          };
 
         fold =
           init: f:

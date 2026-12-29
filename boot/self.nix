@@ -10,13 +10,13 @@
 
   std.merge = {
     __functor = self: self.append;
-    empty = { } |> std.kernel.tag.mark |> std.boundary;
+    empty = { } |> std.kernel.tag.mark |> std.atom;
     append = snd: fst: std.kernel.tag.wrap std.kernel.tag.types.merge { inherit fst snd; };
     concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
   };
 
-  std.boundary = {
-    __functor = _: std.kernel.tag.wrap std.kernel.tag.types.boundary;
+  std.atom = {
+    __functor = _: std.kernel.tag.wrap std.kernel.tag.types.atom;
     implicit = { };
   };
 

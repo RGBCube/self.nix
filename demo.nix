@@ -168,7 +168,7 @@ let
                 port = std.Option std.Int;
               }
             )
-            |> std.boundary;
+            |> std.atom;
 
           accent =
             example.Color.Rgb {
@@ -363,7 +363,7 @@ let
             ];
         }
         <| {
-          mount- = std.boundary ctx.computer.helium;
+          mount- = std.atom ctx.computer.helium;
 
           source = {
             ref = "github:hate-software/helium";
@@ -397,8 +397,8 @@ let
             };
           };
 
-          BUILDS = self.lobby |> self.buildsOf |> self.boundary;
-          RUNS = self.lobby |> self.runsOf |> self.boundary;
+          BUILDS = self.lobby |> self.buildsOf |> self.atom;
+          RUNS = self.lobby |> self.runsOf |> self.atom;
         }
       );
     }

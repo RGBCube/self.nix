@@ -64,6 +64,11 @@
                   Invalid = e: A.pure (self.Invalid e);
                 };
 
+              toOption = self.match {
+                Valid = std.Option.Some;
+                Invalid = std.Function.const std.Option.None;
+              };
+
               toResult = self.match {
                 Valid = std.Result.Ok;
                 Invalid = std.Result.Err;
@@ -80,6 +85,35 @@
                   Some = self.Valid;
                   None = std.Function.const (self.Invalid err);
                 };
+
+              unwrapOr =
+                default:
+                self.match {
+                  Valid = std.Function.id;
+                  Invalid = std.Function.const default;
+                };
+
+              unwrap' = self.match {
+                Valid = std.Function.id;
+                Invalid = err: throw "Validation.unwrap': ${toString err}";
+              };
+
+              expect' =
+                msg:
+                self.match {
+                  Valid = std.Function.id;
+                  Invalid = err: throw "${msg}: ${toString err}";
+                };
+
+              unwrapErr' = self.match {
+                Valid = std.Function.const (throw "Validation.unwrapErr': called on Valid");
+                Invalid = std.Function.id;
+              };
+
+              swap = self.match {
+                Valid = self.Invalid;
+                Invalid = self.Valid;
+              };
             }
           );
       in
@@ -139,6 +173,16 @@
             V = self.of std.String;
           in
           (V.Invalid "a;" |> V.ap (V.Invalid "b")) |> std.test.eq (V.Invalid "a;b");
+        conversionsAndUnwrap =
+          (
+            (self.Valid 4 |> self.toOption) == std.Option.Some 4
+            && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
+            && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
+            && (self.Valid 4 |> self.unwrap') == 4
+            && (self.Invalid [ "e" ] |> self.unwrapErr') == [ "e" ]
+            && (self.Valid 4 |> self.swap) == self.Invalid 4
+          )
+          |> std.test.ok;
       }
       <| {
         default- = mkWith std.List;

@@ -9,20 +9,6 @@
         None = std.Value.Unit "std.Option.None";
         Some = std.Value.Data "std.Option.Some" type;
 
-        any =
-          pred:
-          Option.match {
-            Some = pred;
-            None = std.Function.const false;
-          };
-
-        all =
-          pred:
-          Option.match {
-            Some = pred;
-            None = std.Function.const true;
-          };
-
         unwrap' = Option.match {
           Some = std.Function.id;
           None = std.Function.const (throw "Option.unwrap': called on None");
@@ -68,16 +54,6 @@
           Option.match {
             Some = value: pred value |> std.Bool.thenSome value;
             None = std.Function.const Option.None;
-          };
-
-        flatten = Option.flatMap (std.Value.check' std.Option);
-
-        alt =
-          other: opt:
-          opt
-          |> Option.match {
-            Some = std.Function.const opt;
-            None = std.Function.const other;
           };
 
         toList = Option.match {

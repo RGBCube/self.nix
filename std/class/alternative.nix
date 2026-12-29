@@ -26,7 +26,7 @@
               rightIdentity = values |> std.test.rightIdentity "Alternative.rightIdentity" self.empty self.alt;
             }
           )
-          <| std.Value.abstract;
+          <| std.Value.Abstract;
 
         alt =
           std.test.law "alternative" (

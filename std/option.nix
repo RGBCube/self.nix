@@ -59,6 +59,8 @@
         xorBothSome = (self.Some 1 |> self.xor (self.Some 2)) |> std.test.eq self.None;
         xorOneSome = (self.Some 1 |> self.xor self.None) |> std.test.eq (self.Some 1);
         okOr = (self.None |> self.okOr "err") |> std.test.eq (std.Result.Err "err");
+        fromResult = (std.Result.Ok 4 |> self.fromResult) |> std.test.eq (self.Some 4);
+        orAlias = (self.None |> self.or (self.Some 5)) |> std.test.eq (self.Some 5);
         choice =
           (self.choice [
             self.None
@@ -74,6 +76,14 @@
 
         pure = self.Some;
         empty = self.None;
+
+        alt =
+          other: opt:
+          opt
+          |> self.match {
+            Some = std.Function.const opt;
+            None = std.Function.const other;
+          };
 
         fold =
           init: f:
@@ -96,6 +106,8 @@
             None = std.Function.const self.None;
           };
 
+        or = std.doc "Returns the first `Some` (alias of `Option.alt`, symmetric with `and`/`xor` and `Result.or`)." self.alt;
+
         xor =
           other: opt:
           opt
@@ -110,6 +122,8 @@
             Some = std.Result.Ok;
             None = std.Function.const (std.Result.Err err);
           };
+
+        fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.okOr`)." std.Result.toOption;
 
         First =
           std.doc "Left-biased `Option` Monoid (keeps the first `Some`)."

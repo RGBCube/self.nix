@@ -6,8 +6,8 @@
 
       Abstract nodes carry `{ __lattice__; }` (inherited via Self `value-` parents, tracked in `slots.dunder`), while concrete values sit directly in the lattice.
       Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isNever`, `isConcrete`, `isLattice`.
-      Constructors: `Value name pred`, `Basic`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `List`, `Tuple`, `NonEmpty`, `Record`, `Struct`, `OpenStruct`, `Variant`, `Unit`, `Data`, `Singleton`, `Refine`, `Named`, `Opaque`, `Parameterized`.
-      Transforms & validation: `open`, `close`, `from`, `abstract`, `interface`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
+      Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `List`, `Tuple`, `NonEmpty`, `Record`, `Struct`, `OpenStruct`, `Variant`, `Unit`, `Data`, `Singleton`, `Refine`, `Named`, `Parameterized`.
+      Transforms & validation: `open`, `close`, `from`, `Abstract`, `interface`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -236,6 +236,24 @@
                 b = 2;
               }
               |> std.test.notFits (V.OpenStruct { a = std.Int; } |> V.close);
+            openHelper =
+              {
+                a = 1;
+                b = 2;
+              }
+              |> std.test.fits (V.Struct { a = std.Int; } |> V.open);
+            openList =
+              [
+                1
+                "extra"
+              ]
+              |> std.test.fits (V.Tuple [ std.Int ] |> V.open);
+            closeList =
+              [
+                1
+                2
+              ]
+              |> std.test.notFits (V.List { elems = [ std.Int ]; tail = std.Option.Some std.Int; } |> V.close);
           };
 
           # Lists: closed tuples, open lists, prefix + tail (CUE `value_test.go:1193-1233, 1437-1510`)
@@ -299,6 +317,21 @@
               "server"
               "port"
             ];
+
+          predicatesAndHelpers = {
+            isNeverTrue = (V.isNever std.Never) |> std.test.ok;
+            isNeverFalse = !(V.isNever std.Int) |> std.test.ok;
+            isConcreteTrue = (V.isConcrete { a = [ 1 "hi" ]; }) |> std.test.ok;
+            isConcreteFalse = !(V.isConcrete { a = std.Int; }) |> std.test.ok;
+            isLatticeTrue = (V.isLattice std.Int) |> std.test.ok;
+            isLatticeFalse = !(V.isLattice 42) |> std.test.ok;
+            checkOk = (42 |> V.check std.Int) |> std.test.eq (std.Option.Some 42);
+            checkBad = ("hi" |> V.check std.Int) |> std.test.eq std.Option.None;
+            checkThrows = std.test.throws ("hi" |> V.check' std.Int);
+            unwrapOk = (std.Option.Some 7 |> V.unwrap std.Option.Some) |> std.test.eq (std.Option.Some 7);
+            unwrapBad = (std.Option.None |> V.unwrap std.Option.Some) |> std.test.eq std.Option.None;
+            unwrapThrows = std.test.throws (std.Option.None |> V.unwrap' std.Option.Some);
+          };
         };
       }
       <| { }

@@ -27,7 +27,7 @@
                 );
             }
           )
-          <| std.Value.abstract;
+          <| std.Value.Abstract;
 
         bottom =
           std.test.law "lattice" (
@@ -40,7 +40,7 @@
                 );
             }
           )
-          <| std.Value.abstract;
+          <| std.Value.Abstract;
 
         lte =
           std.test.law "lattice" (

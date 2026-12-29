@@ -42,17 +42,17 @@
           }
         );
 
-      boundary =
+      atom =
         std.doc ''
-          Marks the Self/Nix boundary: treats a value or lazy thunk as opaque (neither inspected for tags nor evaluated as a Self object).
+          Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object).
         ''
         <| std.object (
           { std, ... }:
           {
             implicit =
               std.doc ''
-                Extensible predicates (`value -> Bool`) for attrsets automatically treated as boundary values rather than open Self objects.
-                Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `value` registers `tag`).
+                Extensible predicates (`value -> Bool`) for attrsets automatically treated as atoms rather than open Self objects.
+                Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `nix` registers `derivation`, `value` registers `tag`).
               ''
               <| { };
           }

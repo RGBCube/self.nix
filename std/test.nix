@@ -15,8 +15,6 @@
         Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
         Outcome = std.Value.Variant { inherit Pass Fail; };
 
-        getTests = meta: (meta ? org.self.tests) |> std.Bool.thenSome meta.org.self.tests;
-
         collectSuite =
           prefix: node:
           if node |> std.Value.lte Outcome then
@@ -39,6 +37,7 @@
         collectObject =
           obj:
           let
+            getTests = meta: (meta ? org.self.tests) |> std.Bool.thenSome meta.org.self.tests;
             m = std.reflect obj;
             path = std.pathOf obj;
             ownTests =
@@ -336,10 +335,10 @@
         );
 
         runAll =
-          std.doc "Runs all mirror-attached tests in `std.lobby`." <| (std.lobby |> self.run |> std.boundary);
+          std.doc "Runs all mirror-attached tests in `std.lobby`." <| (std.lobby |> self.run |> std.atom);
         runAll' =
           std.doc "Runs all mirror-attached tests in `std.lobby`, throwing on any failure."
-          <| (std.lobby |> self.run' |> std.boundary);
+          <| (std.lobby |> self.run' |> std.atom);
       }
     );
 }

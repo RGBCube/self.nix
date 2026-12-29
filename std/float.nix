@@ -38,9 +38,10 @@
         parseSci = ("1.5e2" |> self.parse) |> std.test.eq (std.Option.Some 150.0);
         parseRejectsInt = ("42" |> self.parse) |> std.test.eq std.Option.None;
         parseThrows = std.test.throws ("abc" |> self.parse');
+        floorCeil = ((2.7 |> self.floor) == 2 && (2.3 |> self.ceil) == 3) |> std.test.ok;
       }
       <| {
-        value- = std.Value.Basic "std.Float";
+        value- = std.Value.Atom "std.Float";
         ord- = std.Ord;
 
         compare = std.Ordering.fromCmp;
@@ -51,6 +52,8 @@
         div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
         neg = x: -x;
         abs = x: if x < 0.0 then -x else x;
+        floor = std.doc "Rounds a `Float` down to the nearest `Int`." builtins.floor;
+        ceil = std.doc "Rounds a `Float` up to the nearest `Int`." builtins.ceil;
         toString = builtins.toString;
         parse =
           std.doc

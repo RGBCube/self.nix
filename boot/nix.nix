@@ -2,7 +2,7 @@
 {
   org.nixos.nix = {
     Null = {
-      value- = std.Value.Basic "org.nixos.nix.Null";
+      value- = std.Value.Atom "org.nixos.nix.Null";
 
       toOption = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
 
@@ -13,10 +13,10 @@
     };
 
     Derivation =
-      std.Any |> std.Value.Refine "org.nixos.nix.Derivation" std.boundary.implicit.derivation;
+      std.Any |> std.Value.Refine "org.nixos.nix.Derivation" std.atom.implicit.derivation;
 
     String = {
-      value- = std.Value.Basic "std.String";
+      value- = std.Value.Atom "std.String";
 
       Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (s: !builtins.hasContext s);
 
@@ -40,6 +40,6 @@
     };
   };
 
-  std.boundary.implicit.derivation =
+  std.atom.implicit.derivation =
     attrs: builtins.isAttrs attrs && (attrs ? type) && attrs.type == "derivation";
 }

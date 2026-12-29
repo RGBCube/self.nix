@@ -28,31 +28,32 @@ let
         v
     ) b;
 
-  isEmptyMerge =
-    value:
-    builtins.isAttrs value
-    && builtins.hasAttr "_self" value
-    && !(builtins.hasAttr "_merge" value)
-    && !(builtins.hasAttr "_object" value)
-    && !(builtins.hasAttr "_resend" value)
-    && !(builtins.hasAttr "_boundary" value);
-
-  isParentKey =
-    name:
-    let
-      len = builtins.stringLength name;
-    in
-    len > 0 && builtins.substring (len - 1) 1 name == "-";
-
   stripSelf =
+    let
+      isEmptyMerge =
+        value:
+        builtins.isAttrs value
+        && builtins.hasAttr "_self" value
+        && !(builtins.hasAttr "_merge" value)
+        && !(builtins.hasAttr "_object" value)
+        && !(builtins.hasAttr "_resend" value)
+        && !(builtins.hasAttr "_atom" value);
+
+      isParentKey =
+        name:
+        let
+          len = builtins.stringLength name;
+        in
+        len > 0 && builtins.substring (len - 1) 1 name == "-";
+    in
     value:
     if
       !builtins.isAttrs value || builtins.hasAttr "__tag__" value || builtins.hasAttr "__lattice__" value
     then
       value
     else if builtins.hasAttr "_self" value then
-      if builtins.hasAttr "_boundary" value then
-        value._boundary
+      if builtins.hasAttr "_atom" value then
+        value._atom
       else if builtins.hasAttr "_merge" value then
         let
           m = value._merge;
@@ -119,50 +120,49 @@ let
   };
 
   # Stage 1: full Self-hosted standard library evaluated BY the Self kernel.
-  stage1Modules = builtins.map import [
-    ./std/test.nix
-    ./std/class/eq.nix
-    ./std/class/ord.nix
-    ./std/class/semigroup.nix
-    ./std/class/monoid.nix
-    ./std/class/lattice.nix
-    ./std/class/functor.nix
-    ./std/class/applicative.nix
-    ./std/class/monad.nix
-    ./std/class/alternative.nix
-    ./std/class/foldable.nix
-    ./std/class/traversable.nix
-    ./std/class/codec.nix
-    ./std/validation.nix
-    ./std/self.nix
-    ./std/function.nix
-    ./std/cmp.nix
-    ./std/bool.nix
-    ./std/int.nix
-    ./std/float.nix
-    ./std/list.nix
-    ./std/attrs.nix
-    ./std/string.nix
-    ./std/option.nix
-    ./std/result.nix
-    ./std/path.nix
-    ./std/nix.nix
-    ./std/json.nix
-    ./std/toml.nix
-    ./std/value.nix
-    ./std/kernel.nix
-  ];
-
-  bootLobby = bootStd.kernel.runtime.evalObject {
-    baseStd = bootBaseStd;
-    defs = bootModules |> bootStd.merge.concat |> bootStd.kernel.def.flatten { };
-  };
-
   stdLobby =
-    bootLobby
+    bootStd.kernel.runtime.evalObject {
+      baseStd = bootBaseStd;
+      defs = bootModules |> bootStd.merge.concat |> bootStd.kernel.def.flatten { };
+    }
     |> bootStd.fork (
       (
-        (stage1Modules |> bootStd.List.map bootStd.object)
+        (
+          builtins.map import [
+            ./std/test.nix
+            ./std/class/eq.nix
+            ./std/class/ord.nix
+            ./std/class/semigroup.nix
+            ./std/class/monoid.nix
+            ./std/class/lattice.nix
+            ./std/class/functor.nix
+            ./std/class/applicative.nix
+            ./std/class/monad.nix
+            ./std/class/alternative.nix
+            ./std/class/foldable.nix
+            ./std/class/traversable.nix
+            ./std/class/codec.nix
+            ./std/validation.nix
+            ./std/self.nix
+            ./std/function.nix
+            ./std/cmp.nix
+            ./std/bool.nix
+            ./std/int.nix
+            ./std/float.nix
+            ./std/list.nix
+            ./std/attrs.nix
+            ./std/string.nix
+            ./std/option.nix
+            ./std/result.nix
+            ./std/path.nix
+            ./std/nix.nix
+            ./std/json.nix
+            ./std/toml.nix
+            ./std/value.nix
+            ./std/kernel.nix
+          ]
+          |> bootStd.List.map bootStd.object
+        )
         ++ [
           (bootStd.object (
             { self, ... }:
@@ -174,12 +174,14 @@ let
       )
       |> bootStd.merge.concat
     );
-
-  # Expose the full Stage-1 `std` as `baseStd` for user modules and forks.
-  userBase = stdLobby // {
+in
+# Expose the full Stage-1 `std` as `baseStd` for user modules and forks.
+(
+  stdLobby
+  // {
     __mirror__ = (bootStd.reflect stdLobby) // {
       baseStd = stdLobby.std;
     };
-  };
-in
-userBase |> bootStd.fork (bootStd.object rootModule)
+  }
+)
+|> bootStd.fork (bootStd.object rootModule)

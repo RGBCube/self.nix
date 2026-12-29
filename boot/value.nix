@@ -5,7 +5,7 @@ let
     name: pred: attrs:
     (attrs |> std.Attrs.containsKey name) && pred attrs.${name};
 
-  isOpaque = value: !std.kernel.isEvaluated value && std.kernel.isAtomic value;
+  isLeafAtom = value: !std.kernel.isEvaluated value && std.kernel.isAtom value;
 
   isSome = opt: opt |> hasAnd "__tag__" (std.cmp.eq "std.Option.Some");
   optValue = opt: opt.__value__;
@@ -19,24 +19,19 @@ let
   # Strict value equality preserving Nix `Int` vs `Float` distinction (`1 != 1.0`).
   sameScalar = a: b: builtins.typeOf a == builtins.typeOf b && a == b;
 
-  basicKinds = {
-    "null" = "org.nixos.nix.Null";
-    bool = "std.Bool";
-    int = "std.Int";
-    float = "std.Float";
-    string = "std.String";
-    path = "std.Path";
-    lambda = "std.Function";
-  };
+  atomKindOf =
+    value:
+    std.Attrs.get (builtins.typeOf value) {
+      "null" = "org.nixos.nix.Null";
+      bool = "std.Bool";
+      int = "std.Int";
+      float = "std.Float";
+      string = "std.String";
+      path = "std.Path";
+      lambda = "std.Function";
+    };
 
-  basicKindOf = value: basicKinds |> std.Attrs.get (builtins.typeOf value);
-
-  boundKindOf =
-    op: value:
-    if op == "match" || op == "notMatch" then
-      "std.String"
-    else
-      basicKindOf value |> std.Option.unwrapOr (builtins.typeOf value);
+  valueKindOf = value: atomKindOf value |> std.Option.unwrapOr (builtins.typeOf value);
 
   boundMatches =
     op: rhs: lhs:
@@ -44,20 +39,17 @@ let
       builtins.isString lhs && builtins.match rhs lhs != null
     else if op == "notMatch" then
       builtins.isString lhs && builtins.match rhs lhs == null
-    else if boundKindOf "ne" lhs != boundKindOf op rhs then
+    else if valueKindOf lhs != valueKindOf rhs then
       false
-    else if op == "lt" then
-      lhs < rhs
-    else if op == "lte" then
-      lhs <= rhs
-    else if op == "gt" then
-      lhs > rhs
-    else if op == "gte" then
-      lhs >= rhs
-    else if op == "ne" then
-      lhs != rhs
     else
-      false;
+      std.Attrs.get op {
+        lt = lhs < rhs;
+        lte = lhs <= rhs;
+        gt = lhs > rhs;
+        gte = lhs >= rhs;
+        ne = lhs != rhs;
+      }
+      |> std.Option.unwrapOr false;
 
   isConcrete =
     value:
@@ -67,7 +59,7 @@ let
       (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
     then
       isConcrete value.__value__
-    else if isOpaque value then
+    else if isLeafAtom value then
       true
     else if builtins.isList value then
       value |> std.List.all isConcrete
@@ -88,7 +80,7 @@ let
         name = value.__tag__;
         inner = value.__value__;
       }
-    else if builtins.isAttrs value && !isOpaque value then
+    else if builtins.isAttrs value && !isLeafAtom value then
       {
         kind = "struct";
         fields = std.kernel.keysOf value |> std.Attrs.fromKeys (name: value.${name});
@@ -106,25 +98,6 @@ let
         kind = "singleton";
         inherit value;
       };
-
-  describeBoundOp =
-    op:
-    if op == "lt" then
-      "<"
-    else if op == "lte" then
-      "<="
-    else if op == "gt" then
-      ">"
-    else if op == "gte" then
-      ">="
-    else if op == "ne" then
-      "!="
-    else if op == "match" then
-      "=~"
-    else if op == "notMatch" then
-      "!~"
-    else
-      op;
 
   describeValue =
     value:
@@ -160,8 +133,8 @@ let
         value.__tag__
     else if std.kernel.isEvaluated value then
       std.pathOf value
-    else if isOpaque value then
-      "<${value |> std.Attrs.get "type" |> std.Option.unwrapOr "opaque"}${
+    else if isLeafAtom value then
+      "<${value |> std.Attrs.get "type" |> std.Option.unwrapOr "atom"}${
         value |> std.Attrs.get "name" |> std.Option.mapOr "" (n: " ${n}")
       }>"
     else if builtins.isList value then
@@ -184,12 +157,23 @@ let
       "std.Any"
     else if node.kind == "callable" then
       "std.Callable"
-    else if node.kind == "basic" then
-      node.kinds |> std.String.join " | "
+    else if node.kind == "atom" then
+      node.name
     else if node.kind == "singleton" then
       describeValue node.value
     else if node.kind == "bound" then
-      "${describeBoundOp node.op}${describeValue node.value}"
+      "${
+        std.Attrs.get node.op {
+          lt = "<";
+          lte = "<=";
+          gt = ">";
+          gte = ">=";
+          ne = "!=";
+          match = "=~";
+          notMatch = "!~";
+        }
+        |> std.Option.unwrapOr node.op
+      }${describeValue node.value}"
     else if node.kind == "refine" || node.kind == "named" then
       node.name
     else if node.kind == "data" then
@@ -238,7 +222,7 @@ let
   # Matches CUE `internal/core/subsume/value.go:bound`.
   subBound =
     a: b:
-    if boundKindOf a.op a.value != boundKindOf b.op b.value then
+    if valueKindOf a.value != valueKindOf b.value then
       false
     else if b.op == "gt" then
       (a.op == "gte" && b.value < a.value) || (a.op == "gt" && b.value <= a.value)
@@ -269,7 +253,7 @@ let
     if b.kind == "any" || a.kind == "never" then
       true
     else if b.kind == "callable" then
-      isCallable rawA || (a.kind == "basic" && a.kinds == [ "std.Function" ]) || a.kind == "callable"
+      isCallable rawA || (a.kind == "atom" && a.name == "std.Function") || a.kind == "callable"
     else if a.kind == "named" && b.kind == "named" then
       let
         pair = "${a.name}<=${b.name}";
@@ -299,11 +283,11 @@ let
       else
         !isLattice rawA && sameScalar rawA b.value && isConcrete rawA
     else if a.kind == "singleton" then
-      if b.kind == "basic" then
+      if b.kind == "atom" then
         let
-          k = basicKindOf a.value;
+          k = atomKindOf a.value;
         in
-        isSome k && (b.kinds |> std.List.contains (optValue k))
+        isSome k && optValue k == b.name
       else if b.kind == "bound" then
         boundMatches b.op b.value a.value
       else if b.kind == "refine" then
@@ -313,10 +297,10 @@ let
         && (a.value |> hasAnd "__value__" (v: sub seen v b.inner))
       else
         false
-    else if a.kind == "basic" && b.kind == "basic" then
-      a.kinds |> std.List.all (k: b.kinds |> std.List.contains k)
-    else if a.kind == "bound" && b.kind == "basic" then
-      b.kinds |> std.List.contains (boundKindOf a.op a.value)
+    else if a.kind == "atom" && b.kind == "atom" then
+      a.name == b.name
+    else if a.kind == "bound" && b.kind == "atom" then
+      valueKindOf a.value == b.name
     else if a.kind == "bound" && b.kind == "bound" then
       subBound a b
     else if a.kind == "refine" && b.kind == "refine" then
@@ -404,43 +388,6 @@ let
 
   isNeverNode = x: (nodeOf x).kind == "never";
 
-  # Simplify a pair of bounds during unification (CUE `internal/core/adt/simplify.go:SimplifyBounds`).
-  # Returns Option (Either Never or a single simplified bound); None means keep both bounds.
-  simplifyBoundPair =
-    a: b:
-    let
-      isLower = op: op == "gt" || op == "gte";
-      isUpper = op: op == "lt" || op == "lte";
-      checkOpposite =
-        lo: hi:
-        if hi.value < lo.value then
-          std.Option.Some neverNode
-        else if hi.value == lo.value then
-          if lo.op == "gte" && hi.op == "lte" then std.Option.None else std.Option.Some neverNode
-        else if
-          lo.op == "gt"
-          && hi.op == "lt"
-          && builtins.isInt lo.value
-          && builtins.isInt hi.value
-          && hi.value - lo.value <= 1
-        then
-          std.Option.Some neverNode
-        else
-          std.Option.None;
-    in
-    if boundKindOf a.op a.value != boundKindOf b.op b.value then
-      std.Option.Some neverNode
-    else if subBound a b then
-      std.Option.Some (mkLattice a)
-    else if subBound b a then
-      std.Option.Some (mkLattice b)
-    else if isLower a.op && isUpper b.op then
-      checkOpposite a b
-    else if isUpper a.op && isLower b.op then
-      checkOpposite b a
-    else
-      std.Option.None;
-
   # Unify two non-`or`, non-`and` atomic lattice nodes.
   # Returns Option Type: Some t if simplified/unified to a single node (including Never),
   # None if both constraints are compatible and irreducible (stay in `and`).
@@ -449,6 +396,41 @@ let
     let
       a = nodeOf rawA;
       b = nodeOf rawB;
+      # Simplify a pair of bounds during unification (CUE `internal/core/adt/simplify.go:SimplifyBounds`).
+      simplifyBoundPair =
+        x: y:
+        let
+          isLower = op: op == "gt" || op == "gte";
+          isUpper = op: op == "lt" || op == "lte";
+          checkOpposite =
+            lo: hi:
+            if hi.value < lo.value then
+              std.Option.Some neverNode
+            else if hi.value == lo.value then
+              if lo.op == "gte" && hi.op == "lte" then std.Option.None else std.Option.Some neverNode
+            else if
+              lo.op == "gt"
+              && hi.op == "lt"
+              && builtins.isInt lo.value
+              && builtins.isInt hi.value
+              && hi.value - lo.value <= 1
+            then
+              std.Option.Some neverNode
+            else
+              std.Option.None;
+        in
+        if valueKindOf x.value != valueKindOf y.value then
+          std.Option.Some neverNode
+        else if subBound x y then
+          std.Option.Some (mkLattice x)
+        else if subBound y x then
+          std.Option.Some (mkLattice y)
+        else if isLower x.op && isUpper y.op then
+          checkOpposite x y
+        else if isUpper x.op && isLower y.op then
+          checkOpposite y x
+        else
+          std.Option.None;
     in
     if a.kind == "never" || b.kind == "never" then
       std.Option.Some neverNode
@@ -460,24 +442,13 @@ let
       std.Option.Some rawA
     else if sub std.List.empty rawB rawA then
       std.Option.Some rawB
-    else if a.kind == "named" && !a.opaque then
+    else if a.kind == "named" then
       std.Option.Some (meet a.inner rawB)
-    else if b.kind == "named" && !b.opaque then
+    else if b.kind == "named" then
       std.Option.Some (meet rawA b.inner)
     else if a.kind == "singleton" || b.kind == "singleton" then
       # If either is a concrete scalar/unit and neither subsumed the other, conflict!
       std.Option.Some neverNode
-    else if a.kind == "basic" && b.kind == "basic" then
-      let
-        shared = a.kinds |> std.List.filter (k: b.kinds |> std.List.contains k);
-      in
-      if std.List.isEmpty shared then
-        std.Option.Some neverNode
-      else
-        std.Option.Some (mkLattice {
-          kind = "basic";
-          kinds = shared;
-        })
     else if a.kind == "bound" && b.kind == "bound" then
       simplifyBoundPair a b
     else if a.kind == "list" && b.kind == "list" then
@@ -603,48 +574,16 @@ let
     else
       std.Option.Some neverNode;
 
-  # Insert one atomic conjunct into a simplified conjunction list.
-  insertConjunct =
-    acc: x:
-    let
-      step =
-        remaining: pending: kept:
-        if std.List.isEmpty remaining then
-          kept ++ [ pending ]
-        else
-          let
-            h = std.List.head' remaining;
-            t = std.List.tail' remaining;
-            merged = unifyPair h pending;
-          in
-          if isSome merged then
-            let
-              m = optValue merged;
-            in
-            if isNeverNode m then [ neverNode ] else step t m kept
-          else
-            step t pending (kept ++ [ h ]);
-    in
-    if acc |> std.List.any isNeverNode then [ neverNode ] else step acc x std.List.empty;
-
-  flattenAnd =
-    x:
-    let
-      n = nodeOf x;
-    in
-    if n.kind == "and" then n.items |> std.List.flatMap flattenAnd else [ x ];
-
-  flattenOr =
-    x:
-    let
-      n = nodeOf x;
-    in
-    if n.kind == "or" then n.items |> std.List.flatMap flattenOr else [ x ];
-
   # Join (`⊔`): `a | b`
   join =
     rawB: rawA:
     let
+      flattenOr =
+        x:
+        let
+          n = nodeOf x;
+        in
+        if n.kind == "or" then n.items |> std.List.flatMap flattenOr else [ x ];
       items = (flattenOr rawA ++ flattenOr rawB) |> std.List.filter (x: !isNeverNode x);
     in
     if std.List.isEmpty items then
@@ -678,6 +617,34 @@ let
     let
       a = nodeOf rawA;
       b = nodeOf rawB;
+      flattenAnd =
+        x:
+        let
+          n = nodeOf x;
+        in
+        if n.kind == "and" then n.items |> std.List.flatMap flattenAnd else [ x ];
+      insertConjunct =
+        acc: x:
+        let
+          step =
+            remaining: pending: kept:
+            if std.List.isEmpty remaining then
+              kept ++ [ pending ]
+            else
+              let
+                h = std.List.head' remaining;
+                t = std.List.tail' remaining;
+                merged = unifyPair h pending;
+              in
+              if isSome merged then
+                let
+                  m = optValue merged;
+                in
+                if isNeverNode m then [ neverNode ] else step t m kept
+              else
+                step t pending (kept ++ [ h ]);
+        in
+        if acc |> std.List.any isNeverNode then [ neverNode ] else step acc x std.List.empty;
     in
     if a.kind == "never" || b.kind == "never" then
       neverNode
@@ -709,115 +676,6 @@ let
           items = reduced;
         };
 
-  # Structured validation with nested paths (like CUE's `Subsume` returning `errors.Error`).
-  validateAt =
-    path: super: value:
-    let
-      b = nodeOf super;
-      a = nodeOf value;
-      fail =
-        reason:
-        std.Result.Err {
-          inherit path reason;
-          expected = describeNode b;
-          got = describeNode a;
-        };
-    in
-    if sub std.List.empty value super then
-      std.Result.Ok value
-    else if b.kind == "named" then
-      validateAt path b.inner value
-    else if b.kind == "and" then
-      b.items
-      |> std.List.fold (std.Result.Ok value) (
-        acc: item: acc |> std.Result.flatMap (_: validateAt path item value)
-      )
-    else if b.kind == "data" && a.kind == "data" && a.name == b.name then
-      validateAt (path ++ [ b.name ]) b.inner a.inner |> std.Result.map (std.Function.const value)
-    else if b.kind == "list" && a.kind == "list" then
-      let
-        lenA = std.List.length a.elems;
-        lenB = std.List.length b.elems;
-      in
-      if lenB > lenA then
-        fail "expected at least ${toString lenB} elements, got ${toString lenA}"
-      else if !isSome b.tail && lenA > lenB then
-        fail "expected exactly ${toString lenB} elements, got ${toString lenA}"
-      else
-        std.List.generate (
-          i:
-          let
-            expectedElem = if i < lenB then builtins.elemAt b.elems i else optValue b.tail;
-          in
-          validateAt (path ++ [ "[${toString i}]" ]) expectedElem (builtins.elemAt a.elems i)
-        ) lenA
-        |> std.List.fold (std.Result.Ok value) (
-          acc: res: acc |> std.Result.flatMap (_: res |> std.Result.map (std.Function.const value))
-        )
-    else if b.kind == "struct" && a.kind == "struct" then
-      let
-        checkReq =
-          b.fields
-          |> std.Attrs.keys
-          |> std.List.fold (std.Result.Ok value) (
-            acc: k:
-            acc
-            |> std.Result.flatMap (
-              _:
-              if !(a.fields |> std.Attrs.containsKey k) then
-                std.Result.Err {
-                  path = path ++ [ k ];
-                  expected = b.fields.${k} |> nodeOf |> describeNode;
-                  got = "<missing>";
-                  reason = "missing required field '${k}'";
-                }
-              else
-                validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k} |> std.Result.map (std.Function.const value)
-            )
-          );
-        checkOpt =
-          b.optional
-          |> std.Attrs.keys
-          |> std.List.fold checkReq (
-            acc: k:
-            acc
-            |> std.Result.flatMap (
-              _:
-              if a.fields |> std.Attrs.containsKey k then
-                validateAt (path ++ [ k ]) b.optional.${k} a.fields.${k}
-                |> std.Result.map (std.Function.const value)
-              else
-                std.Result.Ok value
-            )
-          );
-        checkExtra =
-          a.fields
-          |> std.Attrs.keys
-          |> std.List.filter (
-            k: !(b.fields |> std.Attrs.containsKey k) && !(b.optional |> std.Attrs.containsKey k)
-          )
-          |> std.List.fold checkOpt (
-            acc: k:
-            acc
-            |> std.Result.flatMap (
-              _:
-              if !isSome b.rest then
-                std.Result.Err {
-                  path = path ++ [ k ];
-                  expected = "<disallowed>";
-                  got = a.fields.${k} |> nodeOf |> describeNode;
-                  reason = "unexpected field '${k}' in closed struct";
-                }
-              else
-                validateAt (path ++ [ k ]) (optValue b.rest) a.fields.${k}
-                |> std.Result.map (std.Function.const value)
-            )
-          );
-      in
-      checkExtra
-    else
-      fail "value mismatch";
-
   formatError =
     {
       path,
@@ -829,44 +687,34 @@ let
       prefix = if std.List.isEmpty path then "" else "at .${path |> std.String.join "."}: ";
     in
     "${prefix}${reason} (expected ${expected}, got ${got})";
-
-  unwrapNode =
-    node: value:
-    if node.kind == "data" then
-      value.__value__
-    else if node.kind == "named" && !node.opaque then
-      unwrapNode (nodeOf node.inner) value
-    else
-      value;
-
-  mkBound =
-    op: value:
-    mkLattice {
-      kind = "bound";
-      inherit op value;
-    };
-
-  mapReturn = f: x: if builtins.isFunction x then arg: mapReturn f (x arg) else f x;
 in
 {
   std.Value = {
-    __functor = _: name: pred: std.Any |> std.Value.Refine name pred;
-    Basic =
-      kinds:
+    Atom =
+      name:
       mkLattice {
-        kind = "basic";
-        kinds = if builtins.isList kinds then kinds else [ kinds ];
+        kind = "atom";
+        inherit name;
       };
 
-    Bound = {
-      lt = mkBound "lt";
-      lte = mkBound "lte";
-      gt = mkBound "gt";
-      gte = mkBound "gte";
-      ne = mkBound "ne";
-      match = mkBound "match";
-      notMatch = mkBound "notMatch";
-    };
+    Bound =
+      let
+        mk =
+          op: value:
+          mkLattice {
+            kind = "bound";
+            inherit op value;
+          };
+      in
+      {
+        lt = mk "lt";
+        lte = mk "lte";
+        gt = mk "gt";
+        gte = mk "gte";
+        ne = mk "ne";
+        match = mk "match";
+        notMatch = mk "notMatch";
+      };
 
     Refine =
       name: pred: super:
@@ -885,15 +733,6 @@ in
       )
       // mkLattice {
         kind = "named";
-        opaque = false;
-        inherit name inner;
-      };
-
-    Opaque =
-      name: inner:
-      mkLattice {
-        kind = "named";
-        opaque = true;
         inherit name inner;
       };
 
@@ -917,10 +756,14 @@ in
         __value__ = defaultValue;
       };
 
-    Parameterized = default: fn: {
-      value- = default fn;
-      __functor = self: mapReturn (res: self // res) fn;
-    };
+    Parameterized =
+      let
+        mapReturn = f: x: if builtins.isFunction x then arg: mapReturn f (x arg) else f x;
+      in
+      default: fn: {
+        value- = default fn;
+        __functor = self: mapReturn (res: self // res) fn;
+      };
 
     Record =
       {
@@ -1042,7 +885,7 @@ in
     meetAll = std.List.fold anyNode (acc: x: acc |> meet x);
     joinAll = std.List.fold neverNode (acc: x: acc |> join x);
 
-    abstract = std.Value.Unit "std.Value.abstract";
+    Abstract = std.Value.Unit "std.Value.Abstract";
 
     interface = schema: std.meta { org.self.interface = schema; };
 
@@ -1066,7 +909,7 @@ in
             |> std.List.all (
               { name, value }:
               (target |> std.Attrs.containsKey name)
-              && target.${name} != std.Value.abstract
+              && target.${name} != std.Value.Abstract
               && (if (nodeOf value).kind == "callable" then isCallable target.${name} else true)
             )
           else
@@ -1077,7 +920,117 @@ in
     disjoint = other: a: (a |> meet other) |> isNeverNode;
     inherit isConcrete isLattice;
 
-    validate = super: value: validateAt std.List.empty super value;
+    validate =
+      let
+        validateAt =
+          path: super: value:
+          let
+            b = nodeOf super;
+            a = nodeOf value;
+            fail =
+              reason:
+              std.Result.Err {
+                inherit path reason;
+                expected = describeNode b;
+                got = describeNode a;
+              };
+          in
+          if sub std.List.empty value super then
+            std.Result.Ok value
+          else if b.kind == "named" then
+            validateAt path b.inner value
+          else if b.kind == "and" then
+            b.items
+            |> std.List.fold (std.Result.Ok value) (
+              acc: item: acc |> std.Result.flatMap (_: validateAt path item value)
+            )
+          else if b.kind == "data" && a.kind == "data" && a.name == b.name then
+            validateAt (path ++ [ b.name ]) b.inner a.inner |> std.Result.map (std.Function.const value)
+          else if b.kind == "list" && a.kind == "list" then
+            let
+              lenA = std.List.length a.elems;
+              lenB = std.List.length b.elems;
+            in
+            if lenB > lenA then
+              fail "expected at least ${toString lenB} elements, got ${toString lenA}"
+            else if !isSome b.tail && lenA > lenB then
+              fail "expected exactly ${toString lenB} elements, got ${toString lenA}"
+            else
+              std.List.generate (
+                i:
+                let
+                  expectedElem = if i < lenB then builtins.elemAt b.elems i else optValue b.tail;
+                in
+                validateAt (path ++ [ "[${toString i}]" ]) expectedElem (builtins.elemAt a.elems i)
+              ) lenA
+              |> std.List.fold (std.Result.Ok value) (
+                acc: res: acc |> std.Result.flatMap (_: res |> std.Result.map (std.Function.const value))
+              )
+          else if b.kind == "struct" && a.kind == "struct" then
+            let
+              checkReq =
+                b.fields
+                |> std.Attrs.keys
+                |> std.List.fold (std.Result.Ok value) (
+                  acc: k:
+                  acc
+                  |> std.Result.flatMap (
+                    _:
+                    if !(a.fields |> std.Attrs.containsKey k) then
+                      std.Result.Err {
+                        path = path ++ [ k ];
+                        expected = b.fields.${k} |> nodeOf |> describeNode;
+                        got = "<missing>";
+                        reason = "missing required field '${k}'";
+                      }
+                    else
+                      validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k} |> std.Result.map (std.Function.const value)
+                  )
+                );
+              checkOpt =
+                b.optional
+                |> std.Attrs.keys
+                |> std.List.fold checkReq (
+                  acc: k:
+                  acc
+                  |> std.Result.flatMap (
+                    _:
+                    if a.fields |> std.Attrs.containsKey k then
+                      validateAt (path ++ [ k ]) b.optional.${k} a.fields.${k}
+                      |> std.Result.map (std.Function.const value)
+                    else
+                      std.Result.Ok value
+                  )
+                );
+              checkExtra =
+                a.fields
+                |> std.Attrs.keys
+                |> std.List.filter (
+                  k: !(b.fields |> std.Attrs.containsKey k) && !(b.optional |> std.Attrs.containsKey k)
+                )
+                |> std.List.fold checkOpt (
+                  acc: k:
+                  acc
+                  |> std.Result.flatMap (
+                    _:
+                    if !isSome b.rest then
+                      std.Result.Err {
+                        path = path ++ [ k ];
+                        expected = "<disallowed>";
+                        got = a.fields.${k} |> nodeOf |> describeNode;
+                        reason = "unexpected field '${k}' in closed struct";
+                      }
+                    else
+                      validateAt (path ++ [ k ]) (optValue b.rest) a.fields.${k}
+                      |> std.Result.map (std.Function.const value)
+                  )
+                );
+            in
+            checkExtra
+          else
+            fail "value mismatch";
+      in
+      super: value: validateAt std.List.empty super value;
     inherit formatError;
 
     check = schema: value: (value |> std.Value.lte schema) |> std.Bool.thenSome value;
@@ -1094,6 +1047,16 @@ in
       schema: value:
       (value |> std.Value.lte schema) |> std.Bool.thenSome (value |> std.Value.unwrap' schema);
     unwrap' =
+      let
+        unwrapNode =
+          node: value:
+          if node.kind == "data" then
+            value.__value__
+          else if node.kind == "named" then
+            unwrapNode (nodeOf node.inner) value
+          else
+            value;
+      in
       schema: value:
       unwrapNode (nodeOf schema) value
       |> std.kernel.throwIf (!(value |> std.Value.lte schema)) "expected ${std.Value.describe schema}";
@@ -1101,7 +1064,7 @@ in
     describe = value: value |> nodeOf |> describeNode;
   };
 
-  std.boundary.implicit.tag = std.Attrs.containsKey "__tag__";
+  std.atom.implicit.tag = std.Attrs.containsKey "__tag__";
 
   std.Any =
     std.doc ''

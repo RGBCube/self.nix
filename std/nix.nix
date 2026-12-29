@@ -49,7 +49,7 @@
           <| std.object ({ ... }: { });
 
         Derivation =
-          std.doc "Nix derivation lattice schema (implicitly treated as a Self boundary)."
+          std.doc "Nix derivation lattice schema (implicitly treated as an atom)."
           <| std.object ({ ... }: { });
 
         String =
