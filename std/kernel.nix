@@ -9,7 +9,7 @@
         object = "_object";
         resend = "_resend";
         merge = "_merge";
-        raw = "_raw";
+        boundary = "_boundary";
         order = "_order";
         doc = "_doc";
       };
@@ -32,23 +32,7 @@
         |> std.Bool.thenSome (value |> std.kernel.tag.uninstance type);
 
       isEvaluated = std.Attrs.containsKey "__mirror__";
-      autoRaw =
-        std.doc ''
-          Extensible predicates for attrset values treated as atomic (auto-raw) rather than open Self objects.
-          Modules register their own predicates here (e.g. `std/attrs.nix` registers `derivation`, `std/type.nix` registers `adt`).
-        ''
-        <| {
-          evaluated = std.kernel.isEvaluated;
-        };
-      isAtomic = value: std.kernel.autoRaw |> std.Attrs.values |> std.List.any (pred: pred value);
-
-      isDefinition =
-        value:
-        builtins.isAttrs value
-        && !std.kernel.isAtomic value
-        && (
-          std.kernel.tag.isTagged value -> (value |> std.kernel.tag.isInstance std.kernel.tag.types.object)
-        );
+      isAtomic = value: std.boundary.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
 
       keysOf =
         value:
@@ -75,7 +59,11 @@
         layers:
         layers
         |> std.List.filterMap (
-          { value, ... }: builtins.isAttrs value |> std.Bool.thenSome (value |> std.Attrs.keys)
+          { body, ... }:
+          body
+          |> std.kernel.def.Body.matchOr (std.trivial.const std.Option.None) {
+            Attrs = attrs: std.Option.Some (attrs |> std.Attrs.keys);
+          }
         )
         |> std.List.flatten
         |> std.List.unique;
@@ -85,15 +73,49 @@
         layers
         |> std.List.filterMap (
           entry:
-          entry.value
-          |> std.Attrs.get slotName
-          |> std.Option.map (
-            std.kernel.def.discharge {
-              inherit (entry) depth order parentPriority;
-            }
-          )
+          entry.body
+          |> std.kernel.def.Body.matchOr (std.trivial.const std.Option.None) {
+            Attrs =
+              attrs:
+              attrs
+              |> std.Attrs.get slotName
+              |> std.Option.map (
+                std.kernel.def.flatten {
+                  inherit (entry) depth order parentPriority;
+                }
+              );
+          }
         )
         |> std.List.flatten;
+
+      def.Body =
+        let
+          Attrs = std.Type.Data "std.kernel.def.Body.Attrs" std.Any;
+          Object = std.Type.Data "std.kernel.def.Body.Object" std.Any;
+          Resend = std.Type.Data "std.kernel.def.Body.Resend" std.Any;
+          Value = std.Type.Data "std.kernel.def.Body.Value" std.Any;
+        in
+        std.Type.Variant {
+          inherit
+            Attrs
+            Object
+            Resend
+            Value
+            ;
+        }
+        // {
+          inherit
+            Attrs
+            Object
+            Resend
+            Value
+            ;
+        };
+
+      def.isObject =
+        { body, ... }:
+        (body |> std.Type.memberOf std.kernel.def.Body.Attrs)
+        || (body |> std.Type.memberOf std.kernel.def.Body.Object);
 
       def.emptyOrder = {
         labels = std.List.empty;
@@ -116,8 +138,7 @@
           after = mergeField "after";
         };
 
-      def.allDefinitions =
-        xs: !std.List.isEmpty xs && (xs |> std.List.all ({ value, ... }: std.kernel.isDefinition value));
+      def.allDefinitions = xs: !std.List.isEmpty xs && (xs |> std.List.all std.kernel.def.isObject);
 
       def.resolveDoc =
         defs:
@@ -162,7 +183,7 @@
       def.implicitEdge =
         u: v: u.depth > v.depth || (u.depth == v.depth && u.parentPriority > v.parentPriority);
 
-      def.discharge =
+      def.flatten =
         {
           depth ? 0,
           parentPriority ? 0,
@@ -178,8 +199,12 @@
                 doc
                 order
                 parentPriority
-                value
                 ;
+              body =
+                if builtins.isAttrs value && !std.kernel.isAtomic value then
+                  std.kernel.def.Body.Attrs value
+                else
+                  std.kernel.def.Body.Value value;
             }
           ]
         else
@@ -198,24 +223,24 @@
           (
             value
             |> std.kernel.tag.get std.kernel.tag.types.merge
-            |> std.Option.mapOr std.List.empty (std.List.flatMap (std.kernel.def.discharge next))
+            |> std.Option.mapOr std.List.empty (std.List.flatMap (std.kernel.def.flatten next))
           )
           ++ (
             value
             |> std.kernel.tag.get std.kernel.tag.types.object
-            |> std.Option.map (fn: next // { value = std.object fn; })
+            |> std.Option.map (fn: next // { body = std.kernel.def.Body.Object fn; })
             |> std.Option.toList
           )
           ++ (
             value
             |> std.kernel.tag.get std.kernel.tag.types.resend
-            |> std.Option.map (fn: next // { value = std.resend fn; })
+            |> std.Option.map (fn: next // { body = std.kernel.def.Body.Resend fn; })
             |> std.Option.toList
           )
           ++ (
             value
-            |> std.kernel.tag.get std.kernel.tag.types.raw
-            |> std.Option.map (v: next // { value = std.raw v; })
+            |> std.kernel.tag.get std.kernel.tag.types.boundary
+            |> std.Option.map (v: next // { body = std.kernel.def.Body.Value v; })
             |> std.Option.toList
           );
 
@@ -224,31 +249,27 @@
         if std.kernel.isEvaluated resolved.target then
           (std.reflect resolved.target).defs
         else
-          resolved.target |> std.kernel.def.discharge { parentPriority = resolved.priority; };
+          resolved.target |> std.kernel.def.flatten { parentPriority = resolved.priority; };
 
       def.apply =
         path: acc: node:
-        node.value
-        |> std.kernel.tag.get std.kernel.tag.types.resend
-        |> std.Option.match {
-          Some =
+        node.body
+        |> std.kernel.def.Body.match {
+          Resend =
             fn:
             acc
             |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
             |> fn
             |> std.Option.Some;
-          None = std.trivial.const (
-            node.value
-            |> std.kernel.tag.get std.kernel.tag.types.raw
-            |> std.Option.unwrapOr node.value
-            |> std.Option.Some
-          );
+          Value = std.Option.Some;
+          Attrs = std.Option.Some;
+          Object = fn: std.Option.Some (std.object fn);
         };
 
-      def.resolve =
+      def.resolveWith =
         path: defs:
         if std.List.isEmpty defs then
-          std.merge std.List.empty
+          std.Option.None
         else
           let
             explicitGraph = std.Dag.from {
@@ -260,14 +281,17 @@
           |> std.Dag.extendEdges (
             u: v: !(explicitGraph |> std.Dag.reaches v u) && std.kernel.def.implicitEdge u.value v.value
           )
-          |> std.Dag.popSinks (entry: entry.value |> std.kernel.tag.isInstance std.kernel.tag.types.resend)
+          |> std.Dag.popSinks ({ body, ... }: body |> std.Type.memberOf std.kernel.def.Body.Resend)
           |> std.Result.match {
             Ok =
               chain:
               chain
               |> std.List.reverse
               |> std.List.fold std.Option.None (std.kernel.def.apply path)
-              |> std.Option.unwrapOr (std.merge std.List.empty);
+              |> std.Option.map (value: {
+                inherit value;
+                depth = chain |> std.List.head |> std.Option.mapOr 0 ({ depth, ... }: depth);
+              });
             Err = std.Dag.Error.match {
               Cycle =
                 items:
@@ -281,12 +305,16 @@
             };
           };
 
+      def.resolve =
+        path: defs:
+        std.kernel.def.resolveWith path defs
+        |> std.Option.mapOr (std.merge std.List.empty) ({ value, ... }: value);
+
       runtime.collectLayers =
         {
           baseStd,
           self,
           root,
-          parent,
           path,
         }:
         depth: inheritedParentPriority: defs:
@@ -314,17 +342,15 @@
 
           expand = std.List.flatMap (
             entry:
-            entry.value
-            |> std.kernel.tag.get std.kernel.tag.types.object
-            |> std.Option.match {
-              Some =
+            entry.body
+            |> std.kernel.def.Body.matchOr (std.trivial.const [ entry ]) {
+              Object =
                 fn:
                 fn scope
-                |> std.kernel.def.discharge {
+                |> std.kernel.def.flatten {
                   inherit (entry) depth order parentPriority;
                 }
                 |> expand;
-              None = std.trivial.const [ entry ];
             }
           );
 
@@ -336,17 +362,18 @@
             |> std.List.filter std.kernel.slot.isParent
             |> std.List.filterMap (
               slotName:
-              let
-                winner = expanded |> std.kernel.slot.defs slotName |> std.kernel.def.resolve (path ++ [ slotName ]);
-              in
-              (winner != std.merge std.List.empty && winner != null)
-              |> std.Bool.thenSome {
+              expanded
+              |> std.kernel.slot.defs slotName
+              |> std.kernel.def.resolveWith (path ++ [ slotName ])
+              |> std.Option.filter ({ value, ... }: value != null)
+              |> std.Option.map (resolved: {
                 name = slotName;
                 value = {
                   priority = std.kernel.slot.parentPriority slotName;
-                  target = winner;
+                  inherit (resolved) depth;
+                  target = resolved.value;
                 };
-              }
+              })
             )
             |> std.Attrs.fromEntries;
 
@@ -361,17 +388,16 @@
                 |> std.kernel.runtime.collectLayers {
                   inherit
                     baseStd
-                    parent
                     path
                     root
                     self
                     ;
-                } (depth + 1) resolved.priority
+                } (resolved.depth + 1) resolved.priority
               ).layers
             );
         in
         {
-          inherit resolvedParents;
+          inherit expanded resolvedParents;
           layers = expanded ++ parentLayers;
         };
 
@@ -390,7 +416,6 @@
             |> std.kernel.runtime.collectLayers {
               inherit
                 baseStd
-                parent
                 path
                 root
                 self
@@ -443,8 +468,15 @@
               }
             );
 
+          ownDepth =
+            collected.expanded
+            |> std.List.map ({ depth, ... }: depth)
+            |> std.List.min
+            |> std.Option.unwrapOr 0;
+
           mirror = {
             inherit
+              baseStd
               defs
               parent
               path
@@ -454,8 +486,8 @@
             slots = {
               all = allSlotNames;
               own =
-                layers
-                |> std.List.filter ({ depth, ... }: depth == 0)
+                collected.expanded
+                |> std.List.filter ({ depth, ... }: depth == ownDepth)
                 |> std.kernel.slot.names
                 |> std.List.filter std.kernel.slot.isRegular;
               meta = definedSlotNames |> std.List.filter std.kernel.slot.isMeta;
@@ -482,6 +514,27 @@
         slots // parentViews // { __mirror__ = mirror; };
 
       runtime.evalObject =
-        args: std.trivial.fix (self: args // { inherit self; } |> std.kernel.runtime.instantiate);
+        {
+          baseStd,
+          defs,
+          parent ? null,
+          path ? std.List.empty,
+          root ? null,
+        }:
+        std.trivial.fix (
+          self:
+          std.kernel.runtime.instantiate {
+            inherit
+              baseStd
+              defs
+              parent
+              path
+              self
+              ;
+            root = if std.List.isEmpty path then self else root;
+          }
+        );
     };
+
+  std.boundary.implicit.evaluated = std.kernel.isEvaluated;
 }

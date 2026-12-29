@@ -20,7 +20,7 @@
         value: builtins.isAttrs value && !(value |> std.Attrs.containsKey "__type__")
       )
       // {
-        empty = std.raw { };
+        empty = std.boundary { };
         isEmpty = std.cmp.eq std.Attrs.empty;
         length = attrs: attrs |> std.Attrs.keys |> std.List.length;
 
@@ -166,5 +166,5 @@
       }
     );
 
-  std.kernel.autoRaw.derivation = std.Attrs.isDerivation;
+  std.boundary.implicit.derivation = std.Attrs.isDerivation;
 }

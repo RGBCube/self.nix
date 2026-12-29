@@ -9,9 +9,19 @@
   std.merge =
     std.doc "Merges a list of slot or object definitions (`merge [ ]` is the monoid identity)."
     <| std.kernel.tag.instance std.kernel.tag.types.merge;
-  std.raw =
-    std.doc "Protects a value (e.g. an attrset or lazy thunk) from Self object evaluation."
-    <| std.kernel.tag.instance std.kernel.tag.types.raw;
+  std.boundary =
+    std.doc "Marks the Self/Nix boundary: treats a value or lazy thunk as opaque (neither inspected for tags nor evaluated as a Self object)."
+    <| (
+      std.trivial.functor (std.kernel.tag.instance std.kernel.tag.types.boundary)
+      // {
+        implicit =
+          std.doc ''
+            Extensible predicates (`value -> Bool`) for attrsets automatically treated as boundary values rather than open Self objects.
+            Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `attrs` registers `derivation`, `type` registers `adt`).
+          ''
+          <| { };
+      }
+    );
 
   std.order =
     let
@@ -53,7 +63,8 @@
     );
 
   std.reflect =
-    std.doc "Returns the Self mirror (`{ defs; parent; path; root; doc; slots; }`) of an object."
+    std.doc
+      "Returns the Self mirror (`{ baseStd; defs; parent; path; root; doc; slots; }`) of an object."
       (
         value:
         value.__mirror__
@@ -63,6 +74,29 @@
   std.pathOf = std.doc "Renders an object's dotted lobby path (e.g. `.example.Color`)." (
     obj: (std.reflect obj).path |> std.kernel.renderPath
   );
+
+  std.fork =
+    std.doc ''
+      Copy-on-Write forks a Self object (or a root lobby) with `delta` layered at higher precedence.
+      Forking a root lobby re-roots `root` inside the fork so transitive lookups see the overlaid definitions.
+    ''
+    <| (
+      delta: target:
+      let
+        m = std.reflect target;
+      in
+      std.kernel.runtime.evalObject {
+        inherit (m)
+          baseStd
+          parent
+          path
+          root
+          ;
+        defs =
+          (m.defs |> std.List.map (entry: entry // { depth = entry.depth + 1; }))
+          ++ (delta |> std.kernel.def.flatten { });
+      }
+    );
 
   std.when = std.doc "Conditional definition (`std.merge [ ]` when false, the monoid identity)." (
     condition: content: if condition then content else std.merge std.List.empty

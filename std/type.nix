@@ -214,7 +214,7 @@ in
       }
     );
 
-  std.kernel.autoRaw.adt = std.Attrs.containsKey "__type__";
+  std.boundary.implicit.adt = std.Attrs.containsKey "__type__";
 
   std.Any =
     std.doc ''

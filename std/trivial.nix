@@ -8,7 +8,7 @@
       id = x: x;
       const = x: _: x;
       functor = fn: { __functor = std.trivial.const fn; };
-      undefined = std.raw (throw "std.trivial.undefined: accessed uninitialized/unit value");
+      undefined = std.boundary (throw "std.trivial.undefined: accessed uninitialized/unit value");
       throwIf =
         cond: msg: value:
         if cond then throw msg else value;

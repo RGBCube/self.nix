@@ -144,7 +144,7 @@ import ./. (
               port = std.Option std.Int;
             })
             (std.order.early (
-              std.raw {
+              std.boundary {
                 host = "localhost";
                 port = std.Option.Some 8080;
               }
@@ -265,29 +265,35 @@ import ./. (
       org.nixos.nixpkgs.runs.std.update.source.flake = "update-nixpkgs";
     }
 
-    # --- 6. Self-hosted `MOUNT`: isolated sub-lobby evaluated via single-arg `std.eval`! ---
+    # --- 6. Self-hosted `MOUNT`: CoW-forked lobby via `std.fork` ---
     {
       computer.helium = std.object (
         { std, ... }:
         let
-          heliumRepo = std.eval (
-            { std, ... }:
-            {
-              computer.helium = std.object (
-                { self, ... }:
+          ctx =
+            std.lobby
+            |> std.fork (
+              std.merge [
                 {
-                  package = "helium-browser-1.0";
-                  version = "1.0";
-                  builds.std.check = "check-helium-${self.version}";
-                  # Helium's own internal updater (must NOT run when mounted into ncc!)
-                  runs.std.update.source.flake = "WRONG: mutate /nix/store/fake-helium";
+                  computer.helium = std.object (
+                    { self, org, ... }:
+                    {
+                      package = "helium-browser-1.0 (nixpkgs=${org.nixos.nixpkgs.source.rev})";
+                      version = "1.0";
+                      builds.std.check = "check-helium-${self.version}";
+                      # Helium's own internal updater (must NOT run when mounted into ncc!)
+                      runs.std.update.source.flake = "WRONG: mutate /nix/store/fake-helium";
+                    }
+                  );
+                  # Repo-local pin that stays scoped to Helium's fork and never leaks into ncc:
+                  org.helium-internal.secretFlag = true;
                 }
-              );
-            }
-          );
+                { computer.helium.mount- = null; }
+              ]
+            );
         in
         {
-          mount- = heliumRepo.computer.helium;
+          mount- = std.boundary ctx.computer.helium;
 
           source = {
             ref = "github:hate-software/helium";
@@ -321,8 +327,8 @@ import ./. (
             };
           };
 
-          BUILDS = self.raw (self.buildsOf (self.reflect self).root);
-          RUNS = self.raw (self.runsOf (self.reflect self).root);
+          BUILDS = self.boundary (self.buildsOf self.lobby);
+          RUNS = self.boundary (self.runsOf self.lobby);
         }
       );
     }

@@ -16,7 +16,7 @@ let
 
   sorted = lobby.std.List.sort;
 
-  dagTest = lobby.std.eval (
+  dagTest = import ./. (
     { std, ... }:
     {
       example.base = std.object (
@@ -132,7 +132,7 @@ let
               host = std.String;
               port = std.Option std.Int;
             })
-            (std.raw {
+            (std.boundary {
               host = "localhost";
               port = std.Option.Some "not-an-int";
             })
@@ -146,7 +146,7 @@ let
             (std.contract {
               host = std.String;
             })
-            (std.raw {
+            (std.boundary {
               host = "localhost";
               extra = 1;
             })
@@ -162,7 +162,7 @@ let
               host = "localhost";
               port = std.Option.None;
             })
-            (std.raw {
+            (std.boundary {
               host = "localhost";
               port = std.Option.None;
             })
@@ -172,7 +172,7 @@ let
               host = "localhost";
               port = std.Option.None;
             })
-            (std.raw {
+            (std.boundary {
               host = "localhost";
               port = std.Option.Some 80;
             })
@@ -202,10 +202,8 @@ let
     (assertEq "std.kernel holds only evaluator internals (no duplicate string/list/option)"
       (sorted (lobby.std.reflect lobby.std.kernel).slots.all)
       [
-        "autoRaw"
         "def"
         "isAtomic"
-        "isDefinition"
         "isEvaluated"
         "keysOf"
         "renderPath"
@@ -214,8 +212,8 @@ let
         "tag"
       ]
     )
-    (assertEq "std.kernel.autoRaw collects predicates registered across modules (kernel/attrs/type)"
-      (sorted (lobby.std.reflect lobby.std.kernel.autoRaw).slots.all)
+    (assertEq "std.boundary.implicit collects predicates registered across modules (kernel/attrs/type)"
+      (sorted (lobby.std.reflect lobby.std.boundary.implicit).slots.all)
       [
         "adt"
         "derivation"
@@ -275,12 +273,10 @@ let
     )
     (assertEq "root rejects a top-level slot named 'self' (cannot silently shadow receiver)"
       (builtins.tryEval (
-        lobby.std.eval (
-          { ... }:
-          {
-            self = 1;
-          }
-        )
+        lobby
+        |> lobby.std.fork {
+          self = 1;
+        }
       )).success
       false
     )
@@ -1943,8 +1939,14 @@ let
       ]
     )
 
-    # 6. Self-style `MOUNT` delegation (zero special cases in `std/kernel.nix`!)
-    (assertEq "mounted helium delegates package" lobby.computer.helium.package "helium-browser-1.0")
+    # 6. Self-style `MOUNT` delegation via `std.fork`
+    (assertEq "mounted helium delegates package and reads host lobby nixpkgs"
+      lobby.computer.helium.package
+      "helium-browser-1.0 (nixpkgs=08188e722768)"
+    )
+    (assertEq "mounted helium fork does not leak helium-internal slots into outer lobby" (
+      lobby.org ? helium-internal
+    ) false)
     (assertEq "mounted helium delegates builds" lobby.computer.helium.builds.std.check
       "check-helium-1.0"
     )
@@ -2055,19 +2057,23 @@ let
     ) true)
     (assertEq "empty object layer documents std.Option and std.doc + std.when false prunes cleanly" (
       let
-        pruned = lobby.std.eval (
-          { std, ... }:
-          {
-            example.a = std.doc "Pruned slot" <| std.when false 1;
-            example.b = std.doc "Kept slot" <| std.when true 2;
-          }
-        );
+        pruned =
+          lobby
+          |> lobby.std.fork (
+            lobby.std.object (
+              { std, ... }:
+              {
+                example.prunedTest.a = std.doc "Pruned slot" <| std.when false 1;
+                example.prunedTest.b = std.doc "Kept slot" <| std.when true 2;
+              }
+            )
+          );
       in
       (lobby.std.reflect lobby.std.Option).doc
       == lobby.std.Option.Some "Optional value (`std.Option.Some` or `std.Option.None`), callable as `std.Option T`."
       && !(lobby.std.Option ? _doc)
-      && !(pruned.std.reflect pruned.example).slots.docs ? a
-      && (pruned.std.reflect pruned.example).slots.docs.b == "Kept slot"
+      && !(pruned.std.reflect pruned.example.prunedTest).slots.docs ? a
+      && (pruned.std.reflect pruned.example.prunedTest).slots.docs.b == "Kept slot"
     ) true)
     (assertEq "inherited slot docs flow from trait to child while object mirror.doc stays per-object" (
       (lobby.std.reflect lobby.org.age-encryption.secret).doc
@@ -2091,6 +2097,82 @@ let
         (lobby.std.reflect lobby.std).slots.docs.doc
         == "Attaches documentation text to any value or Self object."
       && builtins.isString (builtins.toJSON (lobby.std.docsOf lobby))
+    ) true)
+
+    # 9. `std.fork` (CoW object fork, transitive ContextS lobby fork, stacked forks, & nested parent depth)
+    (assertEq "std.fork on a non-root object creates a CoW child without mutating the original" (
+      let
+        zoe = lobby.example.alice |> lobby.std.fork { name = "zoe"; };
+      in
+      zoe.greeting == "HELLO, ZOE!"
+      && lobby.example.alice.greeting == "HELLO, ALICE!"
+      && (lobby.std.reflect zoe).slots.own == [ "name" ]
+    ) true)
+    (assertEq "std.fork on the root lobby propagates transitive overrides without leaking outward" (
+      let
+        vmLobby =
+          lobby
+          |> lobby.std.fork {
+            org.age-encryption.secret.recipients = [ "ssh-ed25519 VM-TEST" ];
+          };
+      in
+      vmLobby.be.rgbcu.secret.wifi.recipients == [
+        "ssh-ed25519 VM-TEST"
+        "ssh-ed25519 PALA"
+        "ssh-ed25519 ADMIN"
+      ]
+      && vmLobby.std.lobby.org.age-encryption.secret.recipients == [ "ssh-ed25519 VM-TEST" ]
+      &&
+        lobby.be.rgbcu.secret.wifi.recipients == [
+          "ssh-ed25519 ADMIN"
+          "ssh-ed25519 PALA"
+        ]
+      && (lobby.std.reflect vmLobby.example.alice).slots.own == [ "name" ]
+    ) true)
+    (assertEq "stacked std.fork pipes compose resend across fork layers" (
+      let
+        stacked =
+          lobby
+          |> lobby.std.fork {
+            org.kotlinlang.ktfmt.release.version = lobby.std.resend (prev: "${prev}+f1");
+          }
+          |> lobby.std.fork {
+            org.kotlinlang.ktfmt.release.version = lobby.std.resend (prev: "${prev}+f2");
+          };
+      in
+      stacked.org.kotlinlang.ktfmt.release.version == "0.55+f1+f2"
+      &&
+        stacked.org.kotlinlang.ktfmt.package
+        == "ktfmt-0.55+f1+f2 (sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN)"
+      && lobby.org.kotlinlang.ktfmt.release.version == "0.55"
+    ) true)
+    (assertEq "inherited nested object declaring its own trait- preserves parent depth cleanly" (
+      let
+        nested = import ./. (
+          { std, ... }:
+          {
+            example.trait = {
+              x = 1;
+            };
+            example.parentObj = std.object (
+              { example, ... }:
+              {
+                sub = {
+                  trait- = example.trait;
+                  x = 2;
+                };
+              }
+            );
+            example.childObj = std.object (
+              { example, ... }:
+              {
+                p- = example.parentObj;
+              }
+            );
+          }
+        );
+      in
+      nested.example.childObj.sub.x == 2
     ) true)
   ];
 in

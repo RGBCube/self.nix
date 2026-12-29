@@ -6,7 +6,7 @@
 # Raw internals are never exposed outside the system — everything inside uses `std`.
 rootModule:
 let
-  # Lazy two-view bootstrap: `rawModules` retains all `std.doc`, `std.raw`, and layered
+  # Lazy two-view bootstrap: `rawModules` retains all `std.doc`, `std.boundary`, and layered
   # `{ std.<Name> = ...; }` modules for the Self lobby, while `std = (stripSelf rawRoot).std`
   # overlays them into plain functions/values for internal use.
   mergeRec =
@@ -31,8 +31,8 @@ let
     if !builtins.isAttrs value || builtins.hasAttr "__type__" value then
       value
     else if builtins.hasAttr "_self" value then
-      if builtins.hasAttr "_raw" value then
-        value._raw
+      if builtins.hasAttr "_boundary" value then
+        value._boundary
       else if builtins.hasAttr "_merge" value then
         if builtins.length value._merge == 1 then
           stripSelf (builtins.head value._merge)
@@ -82,34 +82,6 @@ let
     ++ [
       {
         std.doc = mkDoc "Attaches documentation text to any value or Self object." mkDoc;
-        std.eval =
-          std.doc
-            "Evaluates a root module (`{ std, self, ... }: ...`) inside a fresh Self lobby with `std` pre-seeded."
-            (
-              module:
-              std.trivial.fix (
-                root:
-                let
-                  baseStd = std.kernel.runtime.evalObject {
-                    inherit baseStd;
-                    root = null;
-                    parent = null;
-                    path = [ "std" ];
-                    defs =
-                      rawModules
-                      |> std.List.filterMap (std.Attrs.get "std")
-                      |> std.merge
-                      |> std.kernel.def.discharge { };
-                  };
-                in
-                std.kernel.runtime.evalObject {
-                  inherit baseStd root;
-                  parent = null;
-                  path = [ ];
-                  defs = (rawModules ++ [ (std.object module) ]) |> std.merge |> std.kernel.def.discharge { };
-                }
-              )
-            );
       }
     ];
 
@@ -119,5 +91,33 @@ let
   };
 
   std = (stripSelf rawRoot).std;
+
+  baseStd = std.kernel.runtime.evalObject {
+    inherit baseStd;
+    path = [ "std" ];
+    defs =
+      rawModules
+      |> std.List.filterMap (std.Attrs.get "std")
+      |> std.merge
+      |> std.kernel.def.flatten { };
+  };
+
+  baseLobby = std.kernel.runtime.evalObject {
+    inherit baseStd;
+    defs =
+      (
+        rawModules
+        ++ [
+          (std.object (
+            { self, ... }:
+            {
+              std.lobby = std.doc "The root lobby object of the current evaluation context." <| self;
+            }
+          ))
+        ]
+      )
+      |> std.merge
+      |> std.kernel.def.flatten { };
+  };
 in
-std.eval rootModule
+baseLobby |> std.fork (std.object rootModule)
