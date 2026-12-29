@@ -14,8 +14,8 @@
       let
         stripMirrors =
           value:
-          if std.kernel.isEvaluated value then
-            std.kernel.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
+          if std.isObject value then
+            std.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
           else if value |> std.Value.lte std.Attrs then
             value |> std.Attrs.map (_: stripMirrors)
           else if value |> std.Value.lte std.List then

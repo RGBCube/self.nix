@@ -246,11 +246,23 @@
             ];
           };
       }
-      <| {
-        monoid- = std.Monoid;
-        monad- = std.Monad;
-        alternative- = std.Alternative;
-        traversable- = std.Traversable;
+      <| (
+        std.Value.Parameterized (L: L std.Any) (type: std.Value.List { tail = type; })
+        // {
+          monoid- = std.Monoid;
+          monad- = std.Monad;
+          alternative- = std.Alternative;
+          traversable- = std.Traversable;
+
+          NonEmpty =
+            std.doc "Non-empty list value schema (`[ T, ...T ]`)."
+            <| (
+              elem:
+              std.Value.List {
+                elems = [ elem ];
+                tail = elem;
+              }
+            );
 
         append = ys: xs: xs ++ ys;
         alt = self.append;
@@ -557,5 +569,6 @@
         window' =
           size: xs: xs |> self.window size |> std.kernel.throwIf (size <= 0) "List.window': size must be > 0";
       }
+      )
     );
 }

@@ -6,15 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Semigroup
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            empty = std.Any;
-          }
-        )
-      )
-      <| {
+      {
         semigroup- = std.Semigroup;
 
         empty =
@@ -25,7 +17,7 @@
               rightIdentity = values |> std.test.rightIdentity "Monoid.rightIdentity" self.empty self.append;
             }
           )
-          <| std.Value.Abstract;
+          <| std.Value.abstract std.Any;
 
         concat =
           std.test.law "monoid" (
@@ -44,20 +36,10 @@
         Dual =
           std.doc "Dual Monoid of `self` with flipped `append` order."
           <| std.atom (
-            std.kernel.runtime.evalObject {
-              inherit (std.reflect self) baseStd root;
-              parent = std.Option.Some self;
-              path = (std.reflect self).path ++ [ "Dual" ];
-              defs =
-                std.object (
-                  { std, ... }:
-                  {
-                    monoid- = std.Monoid;
-                    inherit (self) empty;
-                    append = b: a: b |> self.append a;
-                  }
-                )
-                |> std.kernel.def.flatten { };
+            std.Monoid
+            |> std.fork {
+              inherit (self) empty;
+              append = b: a: b |> self.append a;
             }
           );
       }

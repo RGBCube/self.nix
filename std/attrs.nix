@@ -96,8 +96,10 @@
             ]
           );
       }
-      <| {
-        monoid- = std.Monoid;
+      <| (
+        std.Value.Parameterized (A: A std.Any) (type: std.Value.Attrs { rest = type; })
+        // {
+          monoid- = std.Monoid;
 
         length = attrs: attrs |> self.keys |> std.List.length;
         remove = key: attrs: builtins.removeAttrs attrs [ key ];
@@ -276,5 +278,6 @@
             }
           );
       }
+      )
     );
 }

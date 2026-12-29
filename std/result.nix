@@ -58,11 +58,37 @@
         toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
         flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
       }
-      <| {
-        monad- = std.Monad;
-        traversable- = std.Traversable;
+      <| (
+        std.Value.Parameterized (R: R std.Any std.Any) (
+          ok: err:
+          std.Function.fix (
+            Result:
+            std.Value.Variant { inherit (Result) Ok Err; }
+            // {
+              Ok = std.Value.Data "std.Result.Ok" ok;
+              Err = std.Value.Data "std.Result.Err" err;
+            }
+          )
+        )
+        // {
+          monad- = std.Monad;
+          traversable- = std.Traversable;
 
-        pure = self.Ok;
+          pure = self.Ok;
+
+          map =
+            f:
+            self.match {
+              Ok = value: self.Ok (f value);
+              inherit (self) Err;
+            };
+
+          flatMap =
+            f:
+            self.match {
+              Ok = f;
+              inherit (self) Err;
+            };
 
         toOption = self.match {
           Ok = std.Option.Some;
@@ -202,5 +228,6 @@
           Err = std.List.pure;
         };
       }
+      )
     );
 }

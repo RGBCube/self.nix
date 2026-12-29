@@ -6,12 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          eq = std.Callable;
-        }
-      )
-      <| {
+      {
         eq =
           std.test.law "eq" (
             { values, ... }:
@@ -21,7 +16,7 @@
               transitivity = values |> std.test.transitive "Eq.transitivity" self.eq;
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         ne =
           std.test.law "eq" (

@@ -27,6 +27,8 @@
           (fact 5) |> std.test.eq 120;
       }
       <| {
+        value- = std.Value.Atom "std.Function";
+
         pipe = std.doc "Left-to-right function composition (`pipe f g x == g (f x)`, dual of `Function.compose`)." (
           f: g: x:
           g (f x)

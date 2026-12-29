@@ -2,9 +2,9 @@
 # only Nix `builtins`!
 #
 # Two-stage architecture:
-#   Stage 0 (`boot/`): minimal pure-Nix seed needed to boot the Self evaluator & type lattice.
-#   Stage 1 (`std/`):  full Self-hosted standard library (algebraic classes, in-system tests,
-#                      rich data types) evaluated BY the Self kernel itself!
+#   Stage 0 (`boot/`): minimal pure-Nix seed needed to boot the Self 3.0 evaluator.
+#   Stage 1 (`std/`):  full Self-hosted standard library (CUE value lattice, algebraic classes,
+#                      in-system tests, rich data types, Nix interop) evaluated BY the Self kernel!
 #
 # Calling `import ./. rootModule` boots the full Self lobby and forks `rootModule` inside it.
 rootModule:
@@ -18,10 +18,8 @@ let
         builtins.hasAttr k a
         && builtins.isAttrs a.${k}
         && !(builtins.hasAttr "__tag__" a.${k})
-        && !(builtins.hasAttr "__lattice__" a.${k})
         && builtins.isAttrs v
         && !(builtins.hasAttr "__tag__" v)
-        && !(builtins.hasAttr "__lattice__" v)
       then
         mergeRec a.${k} v
       else
@@ -29,85 +27,39 @@ let
     ) b;
 
   stripSelf =
-    let
-      isEmptyMerge =
-        value:
-        builtins.isAttrs value
-        && builtins.hasAttr "_self" value
-        && !(builtins.hasAttr "_merge" value)
-        && !(builtins.hasAttr "_object" value)
-        && !(builtins.hasAttr "_resend" value)
-        && !(builtins.hasAttr "_atom" value);
-
-      isParentKey =
-        name:
-        let
-          len = builtins.stringLength name;
-        in
-        len > 0 && builtins.substring (len - 1) 1 name == "-";
-    in
     value:
-    if
-      !builtins.isAttrs value || builtins.hasAttr "__tag__" value || builtins.hasAttr "__lattice__" value
-    then
+    if !builtins.isAttrs value || builtins.hasAttr "__tag__" value then
       value
-    else if builtins.hasAttr "_self" value then
-      if builtins.hasAttr "_atom" value then
-        value._atom
-      else if builtins.hasAttr "_merge" value then
-        let
-          m = value._merge;
-        in
-        if isEmptyMerge m.fst then
-          stripSelf m.snd
-        else if isEmptyMerge m.snd then
-          stripSelf m.fst
+    else if builtins.hasAttr "__self__" value then
+      if value.__self__ == "atom" || value.__self__ == "meta" then
+        stripSelf value.value
+      else if value.__self__ == "merge" then
+        if builtins.isAttrs value.fst && (value.fst.__self__ or "") == "empty" then
+          stripSelf value.snd
+        else if builtins.isAttrs value.snd && (value.snd.__self__ or "") == "empty" then
+          stripSelf value.fst
         else
-          mergeRec (stripSelf m.fst) (stripSelf m.snd)
+          mergeRec (stripSelf value.fst) (stripSelf value.snd)
       else
         { }
     else
-      let
-        keys = builtins.attrNames value;
-        parentKeys = builtins.filter isParentKey keys;
-        ownKeys = builtins.filter (k: !isParentKey k) keys;
-        parents = builtins.foldl' (acc: k: mergeRec acc (stripSelf value.${k})) { } parentKeys;
-        own = builtins.listToAttrs (
-          builtins.map (name: {
-            inherit name;
-            value = stripSelf value.${name};
-          }) ownKeys
-        );
-      in
-      mergeRec parents own;
+      builtins.mapAttrs (_: stripSelf) value;
 
-  # Stage 0: minimal pure-Nix bootstrap seed.
-  bootModules =
-    builtins.map
-      (
-        file:
-        import file {
-          std = bootStd;
-          org = bootRoot.org;
-        }
-      )
-      [
-        ./boot/function.nix
-        ./boot/cmp.nix
-        ./boot/value.nix
-        ./boot/bool.nix
-        ./boot/option.nix
-        ./boot/result.nix
-        ./boot/list.nix
-        ./boot/attrs.nix
-        ./boot/string.nix
-        ./boot/nix.nix
-        ./boot/kernel.nix
-        ./boot/self.nix
-      ];
+  # Stage 0: minimal pure-Nix Self VM bootstrap seed.
+  bootModules = builtins.map (file: import file { std = bootStd; }) [
+    ./boot/function.nix
+    ./boot/cmp.nix
+    ./boot/bool.nix
+    ./boot/option.nix
+    ./boot/list.nix
+    ./boot/attrs.nix
+    ./boot/string.nix
+    ./boot/nix.nix
+    ./boot/kernel.nix
+    ./boot/self.nix
+  ];
 
-  bootRoot = builtins.foldl' (acc: m: mergeRec acc (stripSelf m)) { } bootModules;
-  bootStd = bootRoot.std;
+  bootStd = (builtins.foldl' (acc: m: mergeRec acc (stripSelf m)) { } bootModules).std;
 
   bootBaseStd = bootStd.kernel.runtime.evalObject {
     baseStd = bootBaseStd;
@@ -129,6 +81,7 @@ let
       (
         (
           builtins.map import [
+            ./std/value.nix
             ./std/test.nix
             ./std/class/eq.nix
             ./std/class/ord.nix
@@ -158,7 +111,6 @@ let
             ./std/nix.nix
             ./std/json.nix
             ./std/toml.nix
-            ./std/value.nix
             ./std/kernel.nix
           ]
           |> bootStd.List.map bootStd.object

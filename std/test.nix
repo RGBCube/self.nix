@@ -25,12 +25,12 @@
               }
             ]
           else if node |> std.Value.lte std.Attrs then
-            std.kernel.keysOf node |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
+            std.keysOf node |> std.List.flatMap (k: collectSuite "${prefix}.${k}" node.${k})
           else
             [
               {
                 name = prefix;
-                outcome = Fail "expected std.test.Outcome or test group, got ${node |> std.Value.Singleton |> std.Value.describe}";
+                outcome = Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
               }
             ];
 
@@ -44,7 +44,6 @@
               getTests m.meta |> std.Option.mapOr std.List.empty (suite: collectSuite "${path}:" suite);
             slotTests =
               m.slots.meta
-              |> std.Attrs.filter (name: _: !(m.slots.children |> std.Attrs.containsKey name))
               |> std.Attrs.entries
               |> std.List.flatMap (
                 { name, value }:
@@ -81,11 +80,11 @@
                     m:
                     (m ? org.self.laws)
                     |> std.Bool.thenSome m.org.self.laws
-                    |> std.Option.mapOr std.List.empty std.kernel.keysOf
+                    |> std.Option.mapOr std.List.empty std.keysOf
                   )
                   |> std.List.unique;
                 hasOwnLaws =
-                  std.kernel.isEvaluated obj
+                  std.isObject obj
                   && (
                     let
                       sm = (std.reflect obj).slots.meta;
@@ -98,8 +97,8 @@
                   else
                     iface
                     |> std.fork (
-                      if std.kernel.isEvaluated obj then
-                        std.kernel.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
+                      if std.isObject obj then
+                        std.keysOf obj |> std.Attrs.fromKeys (k: obj.${k})
                       else
                         obj
                     );
@@ -150,7 +149,7 @@
           if actual == expected then
             Pass
           else
-            Fail "expected ${expected |> std.Value.Singleton |> std.Value.describe}, got ${actual |> std.Value.Singleton |> std.Value.describe}"
+            Fail "expected ${std.Value.describe expected}, got ${std.Value.describe actual}"
         );
 
         ne = std.doc "Asserts `actual != unexpected` (`actual |> test.ne unexpected`)." (
@@ -158,7 +157,7 @@
           if actual != unexpected then
             Pass
           else
-            Fail "expected value different from ${unexpected |> std.Value.Singleton |> std.Value.describe}"
+            Fail "expected value different from ${std.Value.describe unexpected}"
         );
 
         throws = std.doc "Asserts that forcing `expr` throws an evaluation error." (
@@ -204,8 +203,7 @@
           label: pred: xs:
           xs
           |> std.List.map (
-            x:
-            if pred x then Pass else Fail "${label}: failed for ${x |> std.Value.Singleton |> std.Value.describe}"
+            x: if pred x then Pass else Fail "${label}: failed for ${std.Value.describe x}"
           )
           |> std.List.find (r: r |> std.Value.lte Fail)
           |> std.Option.unwrapOr Pass

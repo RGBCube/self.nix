@@ -6,16 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Applicative
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            empty = std.Any;
-            alt = std.Callable;
-          }
-        )
-      )
-      <| {
+      {
         applicative- = std.Applicative;
 
         empty =
@@ -26,7 +17,7 @@
               rightIdentity = values |> std.test.rightIdentity "Alternative.rightIdentity" self.empty self.alt;
             }
           )
-          <| std.Value.Abstract;
+          <| std.Value.abstract std.Any;
 
         alt =
           std.test.law "alternative" (
@@ -35,7 +26,7 @@
               associativity = values |> std.test.associative "Alternative.associativity" self.alt;
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         guard = cond: if cond then self.pure std.Unit else self.empty;
         choice = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.alt x);

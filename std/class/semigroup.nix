@@ -6,12 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          append = std.Callable;
-        }
-      )
-      <| {
+      {
         append =
           std.test.law "semigroup" (
             { values, ... }:
@@ -19,7 +14,7 @@
               associativity = values |> std.test.associative "Semigroup.associativity" self.append;
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         concat1 =
           xs:

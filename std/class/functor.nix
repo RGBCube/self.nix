@@ -6,12 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          map = std.Callable;
-        }
-      )
-      <| {
+      {
         map =
           std.test.law "functor" (
             {
@@ -29,7 +24,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         as = value: fa: fa |> self.map (std.Function.const value);
         void = fa: fa |> self.as std.Unit;

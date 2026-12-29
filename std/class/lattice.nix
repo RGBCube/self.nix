@@ -6,16 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          top = std.Any;
-          bottom = std.Any;
-          meet = std.Callable;
-          join = std.Callable;
-          lte = std.Callable;
-        }
-      )
-      <| {
+      {
         top =
           std.test.law "lattice" (
             { values, ... }:
@@ -27,7 +18,7 @@
                 );
             }
           )
-          <| std.Value.Abstract;
+          <| std.Value.abstract std.Any;
 
         bottom =
           std.test.law "lattice" (
@@ -40,7 +31,7 @@
                 );
             }
           )
-          <| std.Value.Abstract;
+          <| std.Value.abstract std.Any;
 
         lte =
           std.test.law "lattice" (
@@ -58,7 +49,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         meet =
           std.test.law "lattice" (
@@ -83,7 +74,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         join =
           std.test.law "lattice" (
@@ -101,7 +92,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         gte = b: a: b |> self.lte a;
         eq = b: a: (a |> self.lte b) && (b |> self.lte a);

@@ -6,17 +6,12 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          fold = std.Callable;
-          foldMap = std.Callable;
-        }
-      )
-      <| {
-        fold = std.Callable;
+      {
+        fold = std.Value.abstract std.Callable;
 
         foldMap =
-          std.test.law "foldable" (
+          std.meta { org.self.requires = std.Callable; }
+          <| std.test.law "foldable" (
             {
               values,
               f,

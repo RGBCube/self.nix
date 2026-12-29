@@ -1,38 +1,14 @@
 { std, ... }:
 {
   std.kernel = {
-    tag.types = {
-      object = "_object";
-      resend = "_resend";
-      merge = "_merge";
-      atom = "_atom";
-      meta = "_meta";
-    };
-
-    tag.mark = value: value // { _self = true; };
-    tag.isTagged = std.Attrs.containsKey "_self";
-    tag.wrap = type: value: std.kernel.tag.mark <| { ${type} = value; };
-
-    tag.unwrap =
-      type: value:
-      value.${type}
-      |> std.kernel.throwIf (!std.kernel.tag.isTagged value) "tag.unwrap: expected tagged value";
-
-    tag.get =
-      type: value:
-      (std.kernel.tag.isTagged value && (value |> std.Attrs.containsKey type))
-      |> std.Bool.thenSome (value |> std.kernel.tag.unwrap type);
+    expr = kind: fields: fields // { __self__ = kind; };
+    isExpr = std.Attrs.containsKey "__self__";
 
     throwIf =
       cond: msg: value:
       if cond then throw msg else value;
 
-    isEvaluated = std.Attrs.containsKey "__mirror__";
     isAtom = value: std.atom.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
-
-    keysOf =
-      value:
-      if std.kernel.isEvaluated value then (std.reflect value).slots.all else value |> std.Attrs.keys;
 
     renderPath = path: "." + (path |> std.String.join ".");
 
@@ -45,11 +21,7 @@
       layers:
       layers
       |> std.List.filterMap (
-        { body, ... }:
-        body
-        |> std.kernel.def.Body.matchOr (std.Function.const std.Option.None) {
-          Attrs = attrs: std.Option.Some (attrs |> std.Attrs.keys);
-        }
+        { body, ... }: (body.kind == "attrs") |> std.Bool.thenSome (body.value |> std.Attrs.keys)
       )
       |> std.List.flatten
       |> std.List.unique;
@@ -59,61 +31,72 @@
       layers
       |> std.List.filterMap (
         entry:
-        entry.body
-        |> std.kernel.def.Body.matchOr (std.Function.const std.Option.None) {
-          Attrs =
-            attrs:
-            attrs
-            |> std.Attrs.get slotName
-            |> std.Option.map (
-              std.kernel.def.flatten {
-                inherit (entry) parentDepth forkDepth;
-              }
-            );
-        }
+        if entry.body.kind == "attrs" then
+          entry.body.value
+          |> std.Attrs.get slotName
+          |> std.Option.map (
+            std.kernel.def.flatten {
+              inherit (entry) parentDepth forkDepth;
+            }
+          )
+        else
+          std.Option.None
       )
       |> std.List.flatten;
 
-    def.Body =
-      let
-        Attrs = std.Value.Data "std.kernel.def.Body.Attrs" std.Any;
-        Object = std.Value.Data "std.kernel.def.Body.Object" std.Any;
-        Resend = std.Value.Data "std.kernel.def.Body.Resend" std.Any;
-        Value = std.Value.Data "std.kernel.def.Body.Value" std.Any;
-        Atom = std.Value.Data "std.kernel.def.Body.Atom" std.Any;
-      in
-      std.Value.Variant {
-        inherit
-          Attrs
-          Object
-          Resend
-          Value
-          Atom
-          ;
-      }
-      // {
-        inherit
-          Attrs
-          Object
-          Resend
-          Value
-          Atom
-          ;
+    def.body = {
+      attrs = value: {
+        kind = "attrs";
+        inherit value;
       };
+      object = fn: {
+        kind = "object";
+        inherit fn;
+      };
+      resend = fn: {
+        kind = "resend";
+        inherit fn;
+      };
+      atom = value: {
+        kind = "atom";
+        inherit value;
+      };
+    };
 
-    def.isObject =
-      { body, ... }:
-      (body |> std.Value.lte std.kernel.def.Body.Attrs)
-      || (body |> std.Value.lte std.kernel.def.Body.Object);
+    def.isObject = { body, ... }: body.kind == "attrs" || body.kind == "object";
+    def.isResend = { body, ... }: body.kind == "resend";
 
-    def.isResend = { body, ... }: body |> std.Value.lte std.kernel.def.Body.Resend;
-
-    def.allDefinitions =
+    # Classifies a slot's defs: if all non-resend definitions at the shallowest depth are objects,
+    # returns `Some { objDefs; resends; }` (shadowing any deeper non-object definitions).
+    def.classifyObject =
       xs:
       let
-        nonResends = xs |> std.List.filter (d: !std.kernel.def.isResend d);
+        split = xs |> std.List.partition std.kernel.def.isResend;
+        resends = split.matched;
+        nonResends = split.rest;
       in
-      !std.List.isEmpty nonResends && (nonResends |> std.List.all std.kernel.def.isObject);
+      if std.List.isEmpty nonResends then
+        std.Option.None
+      else
+        let
+          minDepth = nonResends |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+          shallowest = nonResends |> std.List.filter (std.kernel.def.sameDepth minDepth);
+        in
+        if shallowest |> std.List.all std.kernel.def.isObject then
+          let
+            nonObjects = nonResends |> std.List.filter (d: !std.kernel.def.isObject d);
+            objDefs =
+              if std.List.isEmpty nonObjects then
+                nonResends
+              else
+                let
+                  barrier = nonObjects |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+                in
+                nonResends |> std.List.filter (d: std.kernel.def.isObject d && std.kernel.def.lessDepth d barrier);
+          in
+          std.Option.Some { inherit objDefs resends; }
+        else
+          std.Option.None;
 
     def.collectMeta = defs: defs |> std.List.flatMap ({ meta, ... }: meta);
 
@@ -140,68 +123,54 @@
         meta ? std.List.empty,
       }:
       value:
-      if !std.kernel.tag.isTagged value then
+      let
+        entry = body: {
+          inherit
+            parentDepth
+            forkDepth
+            meta
+            body
+            ;
+        };
+      in
+      if !std.kernel.isExpr value then
         [
-          {
-            inherit
-              parentDepth
-              forkDepth
-              meta
-              ;
-            body =
-              if builtins.isAttrs value && !std.kernel.isAtom value then
-                std.kernel.def.Body.Attrs value
-              else
-                std.kernel.def.Body.Value value;
-          }
+          (entry (
+            if builtins.isAttrs value && !std.kernel.isAtom value then
+              std.kernel.def.body.attrs value
+            else
+              std.kernel.def.body.atom value
+          ))
         ]
       else
-        let
-          addedMeta =
-            value
-            |> std.kernel.tag.get std.kernel.tag.types.meta
-            |> std.Option.mapOr std.List.empty (
-              std.kernel.def.flatten {
+        std.Attrs.get value.__self__ {
+          empty = std.List.empty;
+          object = [ (entry (std.kernel.def.body.object value.fn)) ];
+          resend = [ (entry (std.kernel.def.body.resend value.fn)) ];
+          atom = [ (entry (std.kernel.def.body.atom value.value)) ];
+          merge =
+            let
+              next = {
                 inherit parentDepth forkDepth;
-              }
-            );
-          allMeta = meta ++ addedMeta;
-          next = {
-            inherit parentDepth forkDepth;
-            meta = std.List.empty;
-          };
-          entries =
-            (
-              value
-              |> std.kernel.tag.get std.kernel.tag.types.merge
-              |> std.Option.mapOr std.List.empty (
-                { fst, snd }: (fst |> std.kernel.def.flatten next) ++ (snd |> std.kernel.def.flatten next)
-              )
-            )
-            ++ (
-              value
-              |> std.kernel.tag.get std.kernel.tag.types.object
-              |> std.Option.map (fn: next // { body = std.kernel.def.Body.Object fn; })
-              |> std.Option.toList
-            )
-            ++ (
-              value
-              |> std.kernel.tag.get std.kernel.tag.types.resend
-              |> std.Option.map (fn: next // { body = std.kernel.def.Body.Resend fn; })
-              |> std.Option.toList
-            )
-            ++ (
-              value
-              |> std.kernel.tag.get std.kernel.tag.types.atom
-              |> std.Option.map (v: next // { body = std.kernel.def.Body.Atom v; })
-              |> std.Option.toList
-            );
-        in
-        entries |> std.kernel.def.attachMeta allMeta;
+              };
+            in
+            ((value.fst |> std.kernel.def.flatten next) ++ (value.snd |> std.kernel.def.flatten next))
+            |> std.kernel.def.attachMeta meta;
+          meta =
+            let
+              addedMeta = value.meta |> std.kernel.def.flatten { inherit parentDepth forkDepth; };
+            in
+            value.value
+            |> std.kernel.def.flatten {
+              inherit parentDepth forkDepth;
+              meta = meta ++ addedMeta;
+            };
+        }
+        |> std.Option.expect' "def.flatten: unknown __self__ kind '${toString value.__self__}'";
 
     def.ofParent =
       resolved:
-      if std.kernel.isEvaluated resolved.target then
+      if std.isObject resolved.target then
         (std.reflect resolved.target).defs
       else
         resolved.target |> std.kernel.def.flatten { };
@@ -229,44 +198,21 @@
               let
                 winner = builtins.head top;
               in
-              winner.body
-              |> std.kernel.def.Body.match {
-                Resend =
-                  fn:
-                  step rest
-                  |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
-                  |> (
-                    { value, ... }:
-                    std.Option.Some {
-                      value = fn value;
-                      inherit (winner) parentDepth forkDepth;
-                    }
-                  );
-                Value =
-                  value:
+              if winner.body.kind == "resend" then
+                step rest
+                |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
+                |> (
+                  { value, ... }:
                   std.Option.Some {
-                    inherit value;
+                    value = winner.body.fn value;
                     inherit (winner) parentDepth forkDepth;
-                  };
-                Atom =
-                  value:
-                  std.Option.Some {
-                    inherit value;
-                    inherit (winner) parentDepth forkDepth;
-                  };
-                Attrs =
-                  value:
-                  std.Option.Some {
-                    inherit value;
-                    inherit (winner) parentDepth forkDepth;
-                  };
-                Object =
-                  fn:
-                  std.Option.Some {
-                    value = std.object fn;
-                    inherit (winner) parentDepth forkDepth;
-                  };
-              };
+                  }
+                )
+              else
+                std.Option.Some {
+                  value = if winner.body.kind == "object" then std.object winner.body.fn else winner.body.value;
+                  inherit (winner) parentDepth forkDepth;
+                };
       in
       step defs;
 
@@ -302,17 +248,15 @@
 
         expand = std.List.flatMap (
           entry:
-          entry.body
-          |> std.kernel.def.Body.matchOr (std.Function.const [ entry ]) {
-            Object =
-              fn:
-              fn scope
-              |> std.kernel.def.flatten {
-                inherit (entry) parentDepth forkDepth;
-              }
-              |> expand
-              |> std.kernel.def.attachMeta entry.meta;
-          }
+          if entry.body.kind == "object" then
+            entry.body.fn scope
+            |> std.kernel.def.flatten {
+              inherit (entry) parentDepth forkDepth;
+            }
+            |> expand
+            |> std.kernel.def.attachMeta entry.meta
+          else
+            [ entry ]
         );
 
         # Self 3.0 diamond rule: walk the parent DAG and deduplicate visits to the same canonical
@@ -331,7 +275,6 @@
                 expanded
                 |> std.kernel.slot.defs slotName
                 |> std.kernel.def.resolveWith (path ++ [ slotName ])
-                |> std.Option.filter ({ value, ... }: value |> std.cmp.ne std.Option.None)
                 |> std.Option.map (resolved: {
                   name = slotName;
                   value = {
@@ -351,10 +294,7 @@
                   childParentDepth = baseParentDepth + resolved.parentDepth + 1;
                   childForkDepth = baseForkDepth + resolved.forkDepth;
                   childOrigin =
-                    if std.kernel.isEvaluated resolved.target then
-                      (std.reflect resolved.target).origin
-                    else
-                      std.Option.None;
+                    if std.isObject resolved.target then (std.reflect resolved.target).origin else std.Option.None;
                   sub = collectTree childParentDepth childForkDepth (std.kernel.def.ofParent resolved);
                 in
                 [
@@ -374,7 +314,7 @@
 
         dedupParents = std.List.fold std.List.empty (
           acc: node:
-          if node.origin |> std.Value.lte std.Option.None then
+          if node.origin == std.Option.None then
             acc ++ [ node ]
           else if acc |> std.List.any (existing: existing.origin == node.origin) then
             acc
@@ -441,41 +381,52 @@
 
         allSlotNames = definedSlotNames |> std.List.filter std.kernel.slot.isRegular;
 
+        defsBySlot = definedSlotNames |> std.Attrs.fromKeys (name: layers |> std.kernel.slot.defs name);
+
+        classifiedBySlot =
+          allSlotNames |> std.Attrs.fromKeys (name: std.kernel.def.classifyObject defsBySlot.${name});
+
         slots =
           definedSlotNames
           |> std.Attrs.fromKeys (
             slotName:
             let
               slotPath = path ++ [ slotName ];
-              slotDefs = layers |> std.kernel.slot.defs slotName;
+              slotDefs = defsBySlot.${slotName};
             in
-            if !std.kernel.slot.isDunder slotName && std.kernel.def.allDefinitions slotDefs then
-              let
-                split = slotDefs |> std.List.partition std.kernel.def.isResend;
-                resends = split.matched;
-                objDefs = split.rest;
-                obj = std.kernel.runtime.evalObject {
-                  inherit baseStd root;
-                  parent = std.Option.Some self;
-                  path = slotPath;
-                  defs = objDefs;
-                };
-              in
-              if std.List.isEmpty resends then
-                obj
-              else
+            if !std.kernel.slot.isDunder slotName then
+              classifiedBySlot.${slotName}
+              |> std.Option.mapOr (std.kernel.def.resolve slotPath slotDefs) (
+                { objDefs, resends }:
                 let
-                  minObj = objDefs |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
-                  baseNode = {
-                    inherit (minObj) parentDepth forkDepth;
-                    meta = std.List.empty;
-                    body = std.kernel.def.Body.Atom obj;
+                  obj = std.kernel.runtime.evalObject {
+                    inherit baseStd root;
+                    parent = std.Option.Some self;
+                    path = slotPath;
+                    defs = objDefs;
                   };
                 in
-                std.kernel.def.resolve slotPath ([ baseNode ] ++ resends)
+                if std.List.isEmpty resends then
+                  obj
+                else
+                  let
+                    minObj = objDefs |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+                    baseNode = {
+                      inherit (minObj) parentDepth forkDepth;
+                      meta = std.List.empty;
+                      body = std.kernel.def.body.atom obj;
+                    };
+                  in
+                  std.kernel.def.resolve slotPath ([ baseNode ] ++ resends)
+              )
             else
               std.kernel.def.resolve slotPath slotDefs
           );
+
+        isChildSlot =
+          name:
+          classifiedBySlot.${name}
+          |> std.Option.mapOr false ({ resends, ... }: std.List.isEmpty resends || std.isObject slots.${name});
 
         parentViews =
           collected.resolvedParents
@@ -527,12 +478,14 @@
               |> std.kernel.slot.names
               |> std.List.filter std.kernel.slot.isRegular;
             dunder = definedSlotNames |> std.List.filter std.kernel.slot.isDunder;
+            # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror__.meta`.
             meta =
               allSlotNames
+              |> std.List.filter (name: !isChildSlot name)
               |> std.List.filterMap (
                 slotName:
                 let
-                  metaDefs = layers |> std.kernel.slot.defs slotName |> std.kernel.def.collectMeta;
+                  metaDefs = defsBySlot.${slotName} |> std.kernel.def.collectMeta;
                 in
                 (!std.List.isEmpty metaDefs)
                 |> std.Bool.thenSome {
@@ -547,10 +500,7 @@
                 }
               )
               |> std.Attrs.fromEntries;
-            children =
-              allSlotNames
-              |> std.List.filter (name: layers |> std.kernel.slot.defs name |> std.kernel.def.allDefinitions)
-              |> std.Attrs.fromKeys (slotName: slots.${slotName});
+            children = allSlotNames |> std.List.filter isChildSlot |> std.Attrs.fromKeys (name: slots.${name});
           };
         };
       in
@@ -581,5 +531,5 @@
       );
   };
 
-  std.atom.implicit.evaluated = std.kernel.isEvaluated;
+  std.atom.implicit.evaluated = std.isObject;
 }

@@ -63,15 +63,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Eq
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            compare = std.Callable;
-          }
-        )
-      )
-      <| {
+      {
         eq- = std.Eq;
 
         compare =
@@ -85,7 +77,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         eq =
           std.test.law "ord" (

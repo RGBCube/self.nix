@@ -7,116 +7,6 @@
     ''
     <| std.object (
       { self, std, ... }:
-      let
-        mkWith =
-          ErrSemigroup:
-          std.object (
-            { self, std, ... }:
-            {
-              applicative- = std.Applicative;
-              traversable- = std.Traversable;
-              variant- = std.Value.Variant { inherit (self) Valid Invalid; };
-
-              Valid = std.Value.Data "std.Validation.Valid" std.Any;
-              Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
-
-              pure = self.Valid;
-
-              map =
-                f:
-                self.match {
-                  Valid = v: self.Valid (f v);
-                  inherit (self) Invalid;
-                };
-
-              mapErr =
-                f:
-                self.match {
-                  inherit (self) Valid;
-                  Invalid = e: self.Invalid (f e);
-                };
-
-              ap =
-                va: vf:
-                vf
-                |> self.match {
-                  Valid = f: va |> self.map f;
-                  Invalid =
-                    e1:
-                    va
-                    |> self.match {
-                      Valid = std.Function.const (self.Invalid e1);
-                      Invalid = e2: self.Invalid (e1 |> ErrSemigroup.append e2);
-                    };
-                };
-
-              fold =
-                init: f:
-                self.match {
-                  Valid = x: f init x;
-                  Invalid = std.Function.const init;
-                };
-
-              traverse =
-                A: f:
-                self.match {
-                  Valid = x: f x |> A.map self.Valid;
-                  Invalid = e: A.pure (self.Invalid e);
-                };
-
-              toOption = self.match {
-                Valid = std.Option.Some;
-                Invalid = std.Function.const std.Option.None;
-              };
-
-              toResult = self.match {
-                Valid = std.Result.Ok;
-                Invalid = std.Result.Err;
-              };
-
-              fromResult = std.Result.match {
-                Ok = self.Valid;
-                Err = self.Invalid;
-              };
-
-              fromOption =
-                err:
-                std.Option.match {
-                  Some = self.Valid;
-                  None = std.Function.const (self.Invalid err);
-                };
-
-              unwrapOr =
-                default:
-                self.match {
-                  Valid = std.Function.id;
-                  Invalid = std.Function.const default;
-                };
-
-              unwrap' = self.match {
-                Valid = std.Function.id;
-                Invalid = err: throw "Validation.unwrap': ${toString err}";
-              };
-
-              expect' =
-                msg:
-                self.match {
-                  Valid = std.Function.id;
-                  Invalid = err: throw "${msg}: ${toString err}";
-                };
-
-              unwrapErr' = self.match {
-                Valid = std.Function.const (throw "Validation.unwrapErr': called on Valid");
-                Invalid = std.Function.id;
-              };
-
-              swap = self.match {
-                Valid = self.Invalid;
-                Invalid = self.Valid;
-              };
-            }
-          );
-      in
       std.test.suite {
         laws =
           let
@@ -185,16 +75,113 @@
           |> std.test.ok;
       }
       <| {
-        default- = mkWith std.List;
+        applicative- = std.Applicative;
+        traversable- = std.Traversable;
+        variant- = std.Value.Variant { inherit (self) Valid Invalid; };
+
+        errSemigroup = std.List;
+
         of = std.doc "Constructs a `Validation` applicative accumulating errors via `ErrSemigroup`." (
-          ErrSemigroup:
-          std.kernel.runtime.evalObject {
-            inherit (std.reflect self) baseStd root;
-            parent = std.Option.Some self;
-            path = (std.reflect self).path ++ [ "<of>" ];
-            defs = mkWith ErrSemigroup |> std.kernel.def.flatten { };
-          }
+          ErrSemigroup: self |> std.fork { errSemigroup = ErrSemigroup; }
         );
+
+        Valid = std.Value.Data "std.Validation.Valid" std.Any;
+        Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
+
+        pure = self.Valid;
+
+        map =
+          f:
+          self.match {
+            Valid = v: self.Valid (f v);
+            inherit (self) Invalid;
+          };
+
+        mapErr =
+          f:
+          self.match {
+            inherit (self) Valid;
+            Invalid = e: self.Invalid (f e);
+          };
+
+        ap =
+          va: vf:
+          vf
+          |> self.match {
+            Valid = f: va |> self.map f;
+            Invalid =
+              e1:
+              va
+              |> self.match {
+                Valid = std.Function.const (self.Invalid e1);
+                Invalid = e2: self.Invalid (e1 |> self.errSemigroup.append e2);
+              };
+          };
+
+        fold =
+          init: f:
+          self.match {
+            Valid = x: f init x;
+            Invalid = std.Function.const init;
+          };
+
+        traverse =
+          A: f:
+          self.match {
+            Valid = x: f x |> A.map self.Valid;
+            Invalid = e: A.pure (self.Invalid e);
+          };
+
+        toOption = self.match {
+          Valid = std.Option.Some;
+          Invalid = std.Function.const std.Option.None;
+        };
+
+        toResult = self.match {
+          Valid = std.Result.Ok;
+          Invalid = std.Result.Err;
+        };
+
+        fromResult = std.Result.match {
+          Ok = self.Valid;
+          Err = self.Invalid;
+        };
+
+        fromOption =
+          err:
+          std.Option.match {
+            Some = self.Valid;
+            None = std.Function.const (self.Invalid err);
+          };
+
+        unwrapOr =
+          default:
+          self.match {
+            Valid = std.Function.id;
+            Invalid = std.Function.const default;
+          };
+
+        unwrap' = self.match {
+          Valid = std.Function.id;
+          Invalid = err: throw "Validation.unwrap': ${toString err}";
+        };
+
+        expect' =
+          msg:
+          self.match {
+            Valid = std.Function.id;
+            Invalid = err: throw "${msg}: ${toString err}";
+          };
+
+        unwrapErr' = self.match {
+          Valid = std.Function.const (throw "Validation.unwrapErr': called on Valid");
+          Invalid = std.Function.id;
+        };
+
+        swap = self.match {
+          Valid = self.Invalid;
+          Invalid = self.Valid;
+        };
       }
     );
 }

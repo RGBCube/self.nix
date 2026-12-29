@@ -1,66 +1,80 @@
 { std, ... }:
 {
-  std.Option = std.Value.Parameterized (O: O std.Any) (
-    type:
-    std.Function.fix (
-      Option:
-      std.Value.Variant { inherit (Option) Some None; }
-      // {
-        None = std.Value.Unit "std.Option.None";
-        Some = std.Value.Data "std.Option.Some" type;
+  std.Option = {
+    None = {
+      __tag__ = "std.Option.None";
+    };
 
-        unwrap' = Option.match {
-          Some = std.Function.id;
-          None = std.Function.const (throw "Option.unwrap': called on None");
-        };
+    Some = value: {
+      __tag__ = "std.Option.Some";
+      __value__ = value;
+    };
 
-        expect' =
-          msg:
-          Option.match {
-            Some = std.Function.id;
-            None = std.Function.const (throw msg);
-          };
+    match =
+      let
+        isTag = tag: opt: (opt ? __tag__) && opt.__tag__ == tag;
+      in
+      { Some, None }:
+      opt:
+      if isTag "std.Option.Some" opt then
+        Some opt.__value__
+      else if isTag "std.Option.None" opt then
+        None opt
+      else
+        throw "Option.match: expected std.Option.Some or std.Option.None";
 
-        unwrapOr =
-          default:
-          Option.match {
-            Some = std.Function.id;
-            None = std.Function.const default;
-          };
+    unwrap' = std.Option.match {
+      Some = std.Function.id;
+      None = std.Function.const (throw "Option.unwrap': called on None");
+    };
 
-        map =
-          f:
-          Option.match {
-            Some = value: Option.Some (f value);
-            None = std.Function.const Option.None;
-          };
+    expect' =
+      msg:
+      std.Option.match {
+        Some = std.Function.id;
+        None = std.Function.const (throw msg);
+      };
 
-        mapOr =
-          default: f:
-          Option.match {
-            Some = f;
-            None = std.Function.const default;
-          };
+    unwrapOr =
+      default:
+      std.Option.match {
+        Some = std.Function.id;
+        None = std.Function.const default;
+      };
 
-        flatMap =
-          f:
-          Option.match {
-            Some = f;
-            None = std.Function.const Option.None;
-          };
+    map =
+      f:
+      std.Option.match {
+        Some = value: std.Option.Some (f value);
+        None = std.Function.const std.Option.None;
+      };
 
-        filter =
-          pred:
-          Option.match {
-            Some = value: pred value |> std.Bool.thenSome value;
-            None = std.Function.const Option.None;
-          };
+    mapOr =
+      default: f:
+      std.Option.match {
+        Some = f;
+        None = std.Function.const default;
+      };
 
-        toList = Option.match {
-          Some = std.List.pure;
-          None = std.Function.const std.List.empty;
-        };
-      }
-    )
-  );
+    flatMap =
+      f:
+      std.Option.match {
+        Some = f;
+        None = std.Function.const std.Option.None;
+      };
+
+    filter =
+      pred:
+      std.Option.match {
+        Some = value: pred value |> std.Bool.thenSome value;
+        None = std.Function.const std.Option.None;
+      };
+
+    toList = std.Option.match {
+      Some = std.List.pure;
+      None = std.Function.const std.List.empty;
+    };
+  };
+
+  std.atom.implicit.tag = std.Attrs.containsKey "__tag__";
 }

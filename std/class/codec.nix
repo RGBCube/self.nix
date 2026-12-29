@@ -6,13 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.OpenStruct {
-          encode = std.Callable;
-          decode' = std.Callable;
-        }
-      )
-      <| {
+      {
         encode =
           std.test.law "codec" (
             { values, ... }:
@@ -20,9 +14,9 @@
               roundtrip = values |> std.test.roundtrip "Codec.roundtrip" self.encode self.decode';
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
-        decode' = std.Callable;
+        decode' = std.Value.abstract std.Callable;
 
         roundtrip = value: value |> self.encode |> self.decode';
       }

@@ -162,12 +162,10 @@ let
               host = "localhost";
               port = std.Option.Some 8080;
             }
-            |> std.Value.check' (
-              std.Value.Struct {
-                host = std.String;
-                port = std.Option std.Int;
-              }
-            )
+            |> std.Value.check' {
+              host = std.String;
+              port = std.Option std.Int;
+            }
             |> std.atom;
 
           accent =
@@ -339,7 +337,7 @@ let
                 # Repo-local pin that stays scoped to Helium's fork and never leaks into ncc:
                 org.helium-internal.secretFlag = true;
               }
-              |> std.merge { computer.helium.mount- = std.Option.None; }
+              |> std.merge { computer.helium.mount- = { }; }
             );
         in
         std.test.suite {

@@ -51,24 +51,12 @@
           {
             implicit =
               std.doc ''
-                Extensible predicates (`value -> Bool`) for attrsets automatically treated as atoms rather than open Self objects.
-                Modules register their own predicates here (e.g. `kernel` registers `evaluated`, `nix` registers `derivation`, `value` registers `tag`).
+                Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
+                Malleable during Stage-0 bootstrap (`boot/`); frozen at Stage 1 — user code uses `std.atom` explicitly.
               ''
-              <| { };
+              <| std.resend (prev: std.keysOf prev |> std.Attrs.fromKeys (k: prev.${k}));
           }
         );
-
-      meta =
-        std.doc ''
-          Attaches a Self metadata definition (evaluated into the object/slot mirror's `.meta` Self tree) to any value or Self object.
-        ''
-        <| std.resend std.Function.id;
-
-      doc =
-        std.doc ''
-          Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.
-        ''
-        <| std.resend std.Function.id;
 
       docOf =
         std.doc
@@ -119,7 +107,7 @@
                     {
                       direct = self.List.empty;
                       sub =
-                        self.kernel.keysOf tagNode
+                        self.keysOf tagNode
                         |> self.Attrs.fromKeys (key: t.fromTagTrie item tagNode.${key})
                         |> self.Attrs.filter (_: child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
                     }
@@ -146,7 +134,6 @@
                     m = self.reflect node;
                   in
                   m.slots.meta
-                  |> self.Attrs.filter (name: _: !(m.slots.children |> self.Attrs.containsKey name))
                   |> self.Attrs.entries
                   |> self.List.filterMap (
                     { name, value }:
@@ -217,10 +204,7 @@
                     || !self.Attrs.isEmpty child.slots
                     || !self.Attrs.isEmpty child.children
                   );
-                slots =
-                  m.slots.meta
-                  |> self.Attrs.filter (name: _: !(m.slots.children |> self.Attrs.containsKey name))
-                  |> self.Attrs.filterMap (_: docOfMeta);
+                slots = m.slots.meta |> self.Attrs.filterMap (_: docOfMeta);
               in
               {
                 path = self.pathOf node;

@@ -1,54 +1,65 @@
 { std, ... }:
+let
+  rawMeta = meta: value: std.kernel.expr "meta" { inherit meta value; };
+  rawDoc =
+    text:
+    rawMeta {
+      org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
+    };
+in
 {
   std.object =
-    std.doc "Marks a lambda (`{ std, self, ... }: ...`) as a Self object definition."
-    <| std.kernel.tag.wrap std.kernel.tag.types.object;
+    rawDoc "Marks a lambda (`{ std, self, ... }: ...`) as a Self object definition."
+    <| (fn: std.kernel.expr "object" { inherit fn; });
 
   std.resend =
-    std.doc "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."
-    <| std.kernel.tag.wrap std.kernel.tag.types.resend;
+    rawDoc "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."
+    <| (fn: std.kernel.expr "resend" { inherit fn; });
 
   std.merge = {
     __functor = self: self.append;
-    empty = { } |> std.kernel.tag.mark |> std.atom;
-    append = snd: fst: std.kernel.tag.wrap std.kernel.tag.types.merge { inherit fst snd; };
+    empty = std.atom (std.kernel.expr "empty" { });
+    append = snd: fst: std.kernel.expr "merge" { inherit fst snd; };
     concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
   };
 
   std.atom = {
-    __functor = _: std.kernel.tag.wrap std.kernel.tag.types.atom;
+    __functor = _: value: std.kernel.expr "atom" { inherit value; };
     implicit = { };
   };
 
   std.meta =
-    metaDef: value:
-    let
-      prev = value |> std.kernel.tag.get std.kernel.tag.types.meta;
-      combined = prev |> std.Option.mapOr metaDef (p: p |> std.merge.append metaDef);
-    in
-    (if std.kernel.tag.isTagged value then value else std.merge.empty |> std.merge.append value)
-    // (combined |> std.kernel.tag.wrap std.kernel.tag.types.meta);
+    rawDoc
+      "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.meta` Self tree) to any value or Self object."
+      rawMeta;
 
   std.doc =
-    text:
-    std.meta {
-      org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
-    };
+    rawDoc
+      "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object."
+      rawDoc;
+
+  std.isObject =
+    rawDoc "Returns whether `value` is an evaluated Self object (carries `__mirror__`)."
+    <| std.Attrs.containsKey "__mirror__";
 
   std.reflect =
-    std.doc
+    rawDoc
       "Returns the Self mirror (`{ baseStd; defs; origin; parent; path; root; meta; slots; }`) of an object."
       (
         value:
-        value.__mirror__ |> std.kernel.throwIf (!std.kernel.isEvaluated value) "reflect: expected an object"
+        value.__mirror__ |> std.kernel.throwIf (!std.isObject value) "reflect: expected an object"
       );
 
-  std.pathOf = std.doc "Renders an object's dotted lobby path (e.g. `.example.Color`)." (
+  std.keysOf =
+    rawDoc "Returns the regular slot names of a Self object, or the attribute keys of a plain Nix attrset."
+      (value: if std.isObject value then (std.reflect value).slots.all else value |> std.Attrs.keys);
+
+  std.pathOf = rawDoc "Renders an object's dotted lobby path (e.g. `.example.Color`)." (
     obj: (std.reflect obj).path |> std.kernel.renderPath
   );
 
   std.fork =
-    std.doc ''
+    rawDoc ''
       Copy-on-Write forks a Self object (or a root lobby) with `delta` layered at higher precedence.
       Forking a root lobby re-roots `root` inside the fork so transitive lookups see the overlaid definitions.
     ''
@@ -71,7 +82,7 @@
       }
     );
 
-  std.when = std.doc "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
+  std.when = rawDoc "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
     condition: content: if condition then content else std.merge.empty
   );
 }

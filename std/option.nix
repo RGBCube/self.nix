@@ -69,10 +69,22 @@
           ])
           |> std.test.eq (self.Some 7);
       }
-      <| {
-        monad- = std.Monad;
-        alternative- = std.Alternative;
-        traversable- = std.Traversable;
+      <| (
+        std.Value.Parameterized (O: O std.Any) (
+          type:
+          std.Function.fix (
+            Option:
+            std.Value.Variant { inherit (Option) Some None; }
+            // {
+              None = std.Value.Unit "std.Option.None";
+              Some = std.Value.Data "std.Option.Some" type;
+            }
+          )
+        )
+        // {
+          monad- = std.Monad;
+          alternative- = std.Alternative;
+          traversable- = std.Traversable;
 
         pure = self.Some;
         empty = self.None;
@@ -153,5 +165,6 @@
             }
           );
       }
+      )
     );
 }

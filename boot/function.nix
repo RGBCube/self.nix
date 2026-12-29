@@ -1,7 +1,6 @@
 { std, ... }:
 {
   std.Function = {
-    value- = std.Value.Atom "std.Function";
     id = x: x;
     const = x: _: x;
     callable = fn: { __functor = std.Function.const fn; };

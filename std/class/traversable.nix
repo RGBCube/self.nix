@@ -6,16 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Functor
-        |> std.Value.meet (std.Value.interfaceOf std.Foldable)
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            traverse = std.Callable;
-          }
-        )
-      )
-      <| {
+      {
         functor- = std.Functor;
         foldable- = std.Foldable;
 
@@ -40,7 +31,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         sequence = A: self.traverse A std.Function.id;
         forEach =

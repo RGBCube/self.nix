@@ -82,8 +82,14 @@
         times = ("ab" |> self.times 3) |> std.test.eq "ababab";
       }
       <| {
+        value- = std.Value.Atom "std.String";
         monoid- = std.Monoid;
         ord- = std.Ord;
+
+        match =
+          std.doc
+            "Matches an entire string against a POSIX extended regex, returning `Option<[String | org.nixos.nix.Null]>`."
+            (pattern: s: builtins.match pattern s |> org.nixos.nix.Null.toOption);
 
         append = b: a: a + b;
         compare = std.Ordering.fromCmp;

@@ -31,6 +31,7 @@
         thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
       }
       <| {
+        value- = std.Value.Atom "std.Bool";
         lattice- = std.Lattice;
         ord- = std.Ord;
 

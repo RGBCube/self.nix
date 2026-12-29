@@ -6,19 +6,10 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Functor
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            pure = std.Callable;
-            ap = std.Callable;
-          }
-        )
-      )
-      <| {
+      {
         functor- = std.Functor;
 
-        pure = std.Callable;
+        pure = std.Value.abstract std.Callable;
 
         ap =
           std.test.law "applicative" (
@@ -48,7 +39,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         map =
           std.test.law "applicative" (

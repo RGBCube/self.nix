@@ -6,15 +6,7 @@
     ''
     <| std.object (
       { self, std, ... }:
-      std.Value.interface (
-        std.Value.interfaceOf std.Applicative
-        |> std.Value.meet (
-          std.Value.OpenStruct {
-            flatMap = std.Callable;
-          }
-        )
-      )
-      <| {
+      {
         applicative- = std.Applicative;
 
         flatMap =
@@ -37,7 +29,7 @@
                 );
             }
           )
-          <| std.Callable;
+          <| std.Value.abstract std.Callable;
 
         ap = ma: mf: mf |> self.flatMap (f: ma |> self.map f);
         flatten = mma: mma |> self.flatMap std.Function.id;
