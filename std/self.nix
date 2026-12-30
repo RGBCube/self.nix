@@ -174,13 +174,11 @@
                   subNodes
                   // (
                     !self.List.isEmpty items
-                    |> self.Bool.thenAttrs (
-                      self.Function.callable ({ }: combine keyPath items)
-                      // {
-                        _items = items;
-                        __functionArgs = { };
-                      }
-                    )
+                    |> self.Bool.thenAttrs {
+                      __functor = _: { }: combine keyPath items;
+                      _items = items;
+                      __functionArgs = { };
+                    }
                   );
               });
             in

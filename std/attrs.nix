@@ -166,7 +166,7 @@
               A.pure (m: v: m // { ${name} = v; }) |> A.apply acc |> A.apply (f value)
             );
 
-          append = overrides: base: base // overrides;
+          combine = overrides: base: base // overrides;
 
           select =
             keys: attrs:

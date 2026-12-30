@@ -1,5 +1,53 @@
 { std, ... }:
 {
+  std.Equatable =
+    std.doc ''
+      Equivalence relation trait (`eq`, deriving `ne` and `by`).
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          {
+            spec- = std.test.Spec;
+
+            cases.std.Equatable = {
+              conforms = self.target |> std.test.implements std.Equatable;
+              reflexivity = self.values |> std.test.forAll "std.Equatable.reflexivity" (a: a |> self.target.eq a);
+              symmetry =
+                self.values
+                |> std.test.forAllPairs "std.Equatable.symmetry" (
+                  a: b: (a |> self.target.eq b) |> std.cmp.eq (b |> self.target.eq a)
+                );
+              transitivity =
+                self.values
+                |> std.test.forAllTriples "std.Equatable.transitivity" (
+                  a: b: c:
+                  ((a |> self.target.eq b) |> std.Bool.and (b |> self.target.eq c) |> std.Bool.not)
+                  |> std.Bool.or (a |> self.target.eq c)
+                );
+              negation =
+                self.values
+                |> std.test.forAllPairs "std.Equatable.negation" (
+                  a: b: (a |> self.target.ne b) |> std.cmp.eq (a |> self.target.eq b |> std.Bool.not)
+                );
+            };
+          }
+        )
+      )
+      <| {
+        eq = std.Value.abstract std.Function;
+        ne = other: x: x |> self.eq other |> std.Bool.not;
+        by =
+          key:
+          std.Equatable
+          |> std.fork {
+            eq = other: x: key x |> self.eq (key other);
+          };
+      }
+    );
+
   std.Ordering =
     std.doc ''
       Three-way comparison result (`Less | Equal | Greater`), forming a lexicographic `Reducible`, `Bounded`, and `Steppable`.
@@ -46,7 +94,7 @@
         Greater = std.Value.Unit "std.Ordering.Greater";
 
         empty = self.Equal;
-        append =
+        combine =
           b: a:
           a
           |> self.match {
@@ -148,7 +196,7 @@
       <| {
         equatable- = std.Equatable;
 
-        compare = std.Value.abstract std.Callable;
+        compare = std.Value.abstract std.Function;
         eq =
           other: x:
           x
@@ -189,7 +237,7 @@
           second:
           std.Orderable
           |> std.fork {
-            compare = other: x: (x |> self.compare other) |> std.Ordering.append (x |> second.compare other);
+            compare = other: x: (x |> self.compare other) |> std.Ordering.combine (x |> second.compare other);
           };
 
         chain =
@@ -198,8 +246,117 @@
           |> std.fork {
             compare =
               other: x:
-              ords |> std.List.fold std.Ordering.Equal (acc: ord: acc |> std.Ordering.append (x |> ord.compare other));
+              ords |> std.List.fold std.Ordering.Equal (acc: ord: acc |> std.Ordering.combine (x |> ord.compare other));
           };
+      }
+    );
+
+  std.Bounded =
+    std.doc ''
+      Bounded totally-ordered trait (`orderable-`): `minBound` and `maxBound`.
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          let
+            B = self.target;
+          in
+          {
+            orderable- = std.test.specOf std.Orderable;
+
+            cases.std.Bounded = {
+              conforms = B |> std.test.implements std.Bounded;
+              minIsLeast = self.values |> std.test.forAll "std.Bounded.minIsLeast" (a: B.minBound |> B.lte a);
+              maxIsGreatest =
+                self.values |> std.test.forAll "std.Bounded.maxIsGreatest" (a: a |> B.lte B.maxBound);
+              boundsOrdered = (B.minBound |> B.lte B.maxBound) |> std.test.ok;
+            };
+          }
+        )
+      )
+      <| {
+        orderable- = std.Orderable;
+
+        minBound = std.Value.abstract std.Any;
+        maxBound = std.Value.abstract std.Any;
+      }
+    );
+
+  std.Steppable =
+    std.doc ''
+      Discrete steppable trait (`orderable-`): `next` and `prev` (`a -> Option a`), deriving `next'`, `prev'`, `range`, and `rangeUntil`.
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.spec (
+        std.object (
+          { self, std, ... }:
+          let
+            S = self.target;
+          in
+          {
+            orderable- = std.test.specOf std.Orderable;
+
+            cases.std.Steppable = {
+              conforms = S |> std.test.implements std.Steppable;
+              nextPrev =
+                self.values
+                |> std.test.forAll "std.Steppable.nextPrev" (
+                  x: x |> S.next |> std.Option.all (n: (n |> S.prev) |> std.cmp.eq (std.Option.Some x))
+                );
+              prevNext =
+                self.values
+                |> std.test.forAll "std.Steppable.prevNext" (
+                  x: x |> S.prev |> std.Option.all (p: (p |> S.next) |> std.cmp.eq (std.Option.Some x))
+                );
+              nextIncreases =
+                self.values
+                |> std.test.forAll "std.Steppable.nextIncreases" (
+                  x: x |> S.next |> std.Option.all (n: x |> S.lt n)
+                );
+              prevDecreases =
+                self.values
+                |> std.test.forAll "std.Steppable.prevDecreases" (
+                  x: x |> S.prev |> std.Option.all (p: p |> S.lt x)
+                );
+            };
+          }
+        )
+      )
+      <| {
+        orderable- = std.Orderable;
+
+        next = std.Value.abstract std.Function;
+        prev = std.Value.abstract std.Function;
+
+        next' = x: x |> self.next |> std.Option.expect' "Steppable.next': no next element";
+        prev' = x: x |> self.prev |> std.Option.expect' "Steppable.prev': no previous element";
+
+        range =
+          hi: lo:
+          std.List.unfold (
+            cur:
+            cur
+            |> std.Option.filter (x: x |> self.lte hi)
+            |> std.Option.map (value: {
+              inherit value;
+              next = value |> self.next;
+            })
+          ) (std.Option.Some lo);
+
+        rangeUntil =
+          hi: lo:
+          std.List.unfold (
+            cur:
+            cur
+            |> std.Option.filter (x: x |> self.lt hi)
+            |> std.Option.map (value: {
+              inherit value;
+              next = value |> self.next;
+            })
+          ) (std.Option.Some lo);
       }
     );
 }

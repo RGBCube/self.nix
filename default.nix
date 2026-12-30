@@ -93,30 +93,14 @@ let
           builtins.map import [
             ./std/value.nix
             ./std/test.nix
-            ./std/class/equatable.nix
-            ./std/class/orderable.nix
-            ./std/class/bounded.nix
-            ./std/class/steppable.nix
-            ./std/class/numeric.nix
-            ./std/class/combinable.nix
-            ./std/class/reducible.nix
-            ./std/class/lattice.nix
-            ./std/class/producer.nix
-            ./std/class/consumer.nix
-            ./std/class/biproducer.nix
-            ./std/class/adapter.nix
-            ./std/class/filterable.nix
-            ./std/class/fallback.nix
-            ./std/class/applicable.nix
-            ./std/class/fallback-empty.nix
-            ./std/class/chainable.nix
-            ./std/class/foldable.nix
-            ./std/class/traversable.nix
-            ./std/class/encoder.nix
-            ./std/class/decoder.nix
+            ./std/class/order.nix
+            ./std/class/algebra.nix
+            ./std/class/mapping.nix
+            ./std/class/control.nix
+            ./std/class/container.nix
             ./std/class/codec.nix
+            ./std/class/focus.nix
             ./std/predicate.nix
-            ./std/optics.nix
             ./std/validation.nix
             ./std/self.nix
             ./std/function.nix

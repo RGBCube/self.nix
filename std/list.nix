@@ -293,7 +293,6 @@
               }
             );
 
-          append = ys: xs: xs ++ ys;
           isEmpty = xs: self.length xs |> std.Int.eq 0;
           head = self.get 0;
           tail = xs: xs |> std.Option.takeIfNot self.isEmpty |> std.Option.map (self.drop 1);

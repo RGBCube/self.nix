@@ -86,7 +86,8 @@
             "Matches an entire string against a POSIX extended regex, returning `Option<[String | org.nixos.nix.Null]>`."
             (pattern: s: builtins.match pattern s |> org.nixos.nix.Null.toOption);
 
-        append = b: a: a + b;
+        combine = b: a: a + b;
+        append = self.combine;
         isEmpty = s: s |> self.length |> std.Int.eq 0;
         compare = std.Ordering.fromCmp;
         inherit (std.cmp) eq lt;

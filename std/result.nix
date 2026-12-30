@@ -2,14 +2,13 @@
 {
   std.Result =
     std.doc ''
-      Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Chainable`, `Fallback`, `BiProducer`, `Traversable`).
+      Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Chainable`, `Fallback`, `Traversable`).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
         chainable- = std.test.specOf std.Chainable;
         fallback- = std.test.specOf std.Fallback;
-        biproducer- = std.test.specOf std.BiProducer;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -20,8 +19,6 @@
         x = 5;
         f = std.Int.add 1;
         g = std.Int.mul 2;
-        secondF = std.String.append "!";
-        secondG = std.String.append "?";
         u = self.Ok (std.Int.add 10);
         v = self.Ok (std.Int.mul 2);
         bindF = x: (x |> std.Int.gt 0) |> std.Bool.branch (self.Ok (x |> std.Int.add 1)) (self.Err "neg");
@@ -58,6 +55,14 @@
           fromOptionNone = (std.Option.None |> self.fromOption "missing") |> std.test.eq (self.Err "missing");
           toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
           flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
+          mapAndTraverseCases =
+            (
+              (self.Ok 3 |> self.mapCases { Ok = std.Int.mul 2; Err = std.String.toUpper; }) == self.Ok 6
+              && (self.Err "e" |> self.mapCases { Ok = std.Int.mul 2; Err = std.String.toUpper; }) == self.Err "E"
+              && (self.Err "e" |> self.traverseCases std.Option { Err = s: std.Option.Some "${s}!"; })
+              == std.Option.Some (self.Err "e!")
+            )
+            |> std.test.ok;
         };
       }
       <| (
@@ -75,7 +80,6 @@
         // {
           chainable- = std.Chainable;
           fallback- = std.Fallback;
-          biproducer- = std.BiProducer;
           traversable- = std.Traversable;
 
           pure = self.Ok;
@@ -87,8 +91,8 @@
               Err = error: self.Err (g error);
             };
 
-          map = self.mapFirst;
-          mapErr = self.mapSecond;
+          map = f: self.mapBoth f std.Function.id;
+          mapErr = g: self.mapBoth std.Function.id g;
 
           flatMap =
             f:

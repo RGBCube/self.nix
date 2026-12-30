@@ -86,24 +86,24 @@
           p (f x);
 
         All =
-          std.doc "Conjunction Reducible on predicates (`empty = always`, `append = and`)."
+          std.doc "Conjunction Reducible on predicates (`empty = always`, `combine = and`)."
           <| std.object (
             { std, ... }:
             {
               reducible- = std.Reducible;
               empty = self.always;
-              append = self.and;
+              combine = self.and;
             }
           );
 
         Any =
-          std.doc "Disjunction Reducible on predicates (`empty = never`, `append = or`)."
+          std.doc "Disjunction Reducible on predicates (`empty = never`, `combine = or`)."
           <| std.object (
             { std, ... }:
             {
               reducible- = std.Reducible;
               empty = self.never;
-              append = self.or;
+              combine = self.or;
             }
           );
       }

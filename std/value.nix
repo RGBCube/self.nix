@@ -17,7 +17,6 @@
 
       neverNode = mkLattice { kind = "never"; };
       anyNode = mkLattice { kind = "any"; };
-      callableNode = mkLattice { kind = "callable"; };
       abstractUnit = {
         __tag__ = "std.Value.Abstract";
       };
@@ -130,6 +129,7 @@
 
       isNeverNode = x: (nodeOf x).kind == "never";
       isAnyNode = x: (nodeOf x).kind == "any";
+      isAnyFn = n: n.kind == "fn" && isNeverNode n.arg && isAnyNode n.ret;
 
       describeScalar =
         value:
@@ -173,10 +173,11 @@
           "std.Never"
         else if node.kind == "any" then
           "std.Any"
-        else if node.kind == "callable" then
-          "std.Callable"
         else if node.kind == "fn" then
-          "(${node.arg |> nodeOf |> describeNode} -> ${node.ret |> nodeOf |> describeNode})"
+          if isNeverNode node.arg && isAnyNode node.ret then
+            "std.Function"
+          else
+            "(${node.arg |> nodeOf |> describeNode} -> ${node.ret |> nodeOf |> describeNode})"
         else if node.kind == "atom" then
           node.name
         else if node.kind == "scalar" then
@@ -275,14 +276,6 @@
         in
         if b.kind == "any" || a.kind == "never" then
           true
-        else if b.kind == "callable" then
-          isCallable rawA
-          || (a.kind == "atom" && a.name == "std.Function")
-          || a.kind == "callable"
-          || a.kind == "fn"
-          || (a.kind == "attrs" && (a.fields |> hasAnd "__functor" (f: sub seen f rawB)))
-        else if a.kind == "fn" && b.kind == "fn" then
-          sub seen b.arg a.arg && sub seen a.ret b.ret
         else if a.kind == "named" && b.kind == "named" then
           let
             pair = "${a.name}<=${b.name}";
@@ -302,6 +295,10 @@
           sub seen a.inner rawB
         else if b.kind == "named" then
           sub seen rawA b.inner
+        else if a.kind == "fn" && b.kind == "fn" then
+          sub seen b.arg a.arg && sub seen a.ret b.ret
+        else if isAnyFn b then
+          isCallable rawA || (a.kind == "attrs" && (a.fields |> hasAnd "__functor" (f: sub seen f rawB)))
         else if b.kind == "scalar" then
           a.kind == "scalar" && sameScalar a.value b.value
         else if a.kind == "scalar" then
@@ -492,7 +489,7 @@
             ret = meet a.ret b.ret;
           })
         else if
-          (a.kind == "callable" && canBeCallable b.kind) || (b.kind == "callable" && canBeCallable a.kind)
+          (isAnyFn a && canBeCallable b.kind) || (isAnyFn b && canBeCallable a.kind)
         then
           std.Option.None
         else if a.kind == "list" && b.kind == "list" then
@@ -777,12 +774,12 @@
                     a = 1;
                     __functor = self: x: x + self.a;
                   };
-                  schema = std.Callable |> V.meet ({ a = std.Int; } |> V.open);
+                  schema = std.Function |> V.meet ({ a = std.Int; } |> V.open);
                 in
                 (
                   (fnAttrs |> V.lte schema)
-                  && (({ __functor = std.Function; } |> V.open) |> V.lte std.Callable)
-                  && (std.Callable |> V.disjoint std.Int)
+                  && (({ __functor = std.Function; } |> V.open) |> V.lte std.Function)
+                  && (std.Function |> V.disjoint std.Int)
                 )
                 |> std.test.ok;
 
@@ -793,11 +790,11 @@
                 in
                 (
                   (inc 41) == 42
-                  && (inc |> V.lte (V.Fn std.Int std.Int))
-                  && (inc |> V.lte (V.Fn std.Int std.Any))
-                  && (inc |> V.lte std.Callable)
-                  && (V.Fn std.Any std.Int |> V.lte (V.Fn std.Int std.Any))
-                  && !(V.Fn std.Int std.Any |> V.lte (V.Fn std.Any std.Int))
+                  && (inc |> V.lte (std.Function std.Int std.Int))
+                  && (inc |> V.lte (std.Function std.Int std.Any))
+                  && (inc |> V.lte std.Function)
+                  && (std.Function std.Any std.Int |> V.lte (std.Function std.Int std.Any))
+                  && !(std.Function std.Int std.Any |> V.lte (std.Function std.Any std.Int))
                   && !(builtins.tryEval (inc "nope")).success
                   && !(builtins.tryEval (badRet 1)).success
                 )
@@ -867,6 +864,29 @@
                     )
                   )
                   |> std.test.ok;
+                variantMapAndTraverseCases =
+                  let
+                    Color = std.Function.fix (
+                      C:
+                      V.Variant { inherit (C) Transparent Gray Rgb; }
+                      // {
+                        Transparent = V.Unit "test.Color.Transparent";
+                        Gray = V.Data "test.Color.Gray" std.Int;
+                        Rgb = V.Data "test.Color.Rgb" std.String;
+                      }
+                    );
+                  in
+                  (
+                    (Color.Gray 10 |> Color.mapCases { Gray = std.Int.mul 2; }) == Color.Gray 20
+                    && (Color.Rgb "abc" |> Color.mapCases { Rgb = std.String.toUpper; }) == Color.Rgb "ABC"
+                    && (Color.Transparent |> Color.mapCases { Gray = std.Int.mul 2; }) == Color.Transparent
+                    && (Color.Gray 10 |> Color.traverseCases std.Option { Gray = x: std.Option.Some (x + 1); })
+                    == std.Option.Some (Color.Gray 11)
+                    && (Color.Transparent |> Color.traverseCases std.Option { Gray = x: std.Option.Some (x + 1); })
+                    == std.Option.Some Color.Transparent
+                    && !(builtins.tryEval (Color.Transparent |> Color.mapCases { Unknown = std.Function.id; })).success
+                  )
+                  |> std.test.ok;
               };
             };
           }
@@ -885,9 +905,7 @@
                 inherit arg ret;
               };
 
-            fn =
-              arg: ret: f:
-              std.Function.callable (x: f (x |> self.check' arg) |> self.check' ret) // self.Fn arg ret;
+            fn = arg: ret: f: std.Function.of arg ret f;
 
             Bound =
               let
@@ -943,7 +961,12 @@
               (
                 (inner |> std.Attrs.containsKey "match")
                 |> std.Bool.thenAttrs {
-                  inherit (inner) match matchOr;
+                  inherit (inner)
+                    match
+                    matchOr
+                    mapCases
+                    traverseCases
+                    ;
                 }
               )
               // mkLattice {
@@ -955,10 +978,12 @@
 
             Data =
               name: defaultValue:
-              std.Function.callable (value: {
-                __tag__ = name;
-                __value__ = value;
-              })
+              {
+                __functor = _: value: {
+                  __tag__ = name;
+                  __value__ = value;
+                };
+              }
               // mkLattice {
                 kind = "data";
                 inherit name;
@@ -1048,6 +1073,7 @@
                     handlers.${name} (unwrapNode (nodeOf cases.${name}) value)
                   else
                     fallback value;
+                wrapCase = name: if (nodeOf cases.${name}).kind == "data" then cases.${name} else std.Function.id;
               in
               mkLattice node
               // {
@@ -1062,6 +1088,18 @@
                     dispatch (std.Function.const (throw "unreachable")) handlers value;
 
                 matchOr = dispatch;
+
+                mapCases =
+                  handlers:
+                  dispatch std.Function.id (
+                    handlers |> std.Attrs.mapWithKey (name: f: x: wrapCase name (f x))
+                  );
+
+                traverseCases =
+                  A: handlers:
+                  dispatch A.pure (
+                    handlers |> std.Attrs.mapWithKey (name: f: x: f x |> A.map (wrapCase name))
+                  );
               };
 
             lattice- = std.Lattice;
@@ -1233,12 +1271,15 @@
 
             check' =
               schema: value:
-              value
-              |> self.validate schema
-              |> std.Result.match {
-                Ok = std.Function.id;
-                Err = err: throw (formatError err);
-              };
+              if sub std.List.empty value schema then
+                value
+              else
+                value
+                |> self.validate schema
+                |> std.Result.match {
+                  Ok = std.Function.id;
+                  Err = err: throw (formatError err);
+                };
 
             unwrap =
               schema: value:
@@ -1272,12 +1313,6 @@
         <| {
           __tag__ = "std.Unit";
         };
-
-      Callable =
-        std.doc ''
-          Any callable Nix value (a lambda or an attrset with `__functor`, including constructors like `Option.Some`).
-        ''
-        <| callableNode;
     }
   );
 }

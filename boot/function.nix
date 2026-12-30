@@ -5,7 +5,6 @@
     {
       id = x: x;
       const = x: _: x;
-      callable = fn: { __functor = self.const fn; };
       fix =
         f:
         let

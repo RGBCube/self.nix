@@ -174,7 +174,7 @@
               <| {
                 reducible- = std.Reducible;
                 empty = std.Option.None;
-                append = std.Option.or;
+                combine = std.Option.or;
               }
             );
 
@@ -194,7 +194,7 @@
               <| {
                 reducible- = std.Reducible;
                 empty = std.Option.None;
-                append =
+                combine =
                   b: a:
                   b
                   |> std.Option.match {

@@ -10,7 +10,6 @@
       std.test.suite {
         applicable- = std.test.specOf std.Applicable;
         fallback- = std.test.specOf std.Fallback;
-        biproducer- = std.test.specOf std.BiProducer;
         traversable- = std.test.specOf std.Traversable;
 
         target = self;
@@ -21,8 +20,6 @@
         x = 5;
         f = std.Int.add 1;
         g = std.Int.mul 2;
-        secondF = std.List.append [ "!" ];
-        secondG = std.List.append [ "?" ];
         u = self.Valid (std.Int.add 10);
         v = self.Valid (std.Int.mul 3);
 
@@ -88,7 +85,6 @@
       <| {
         applicable- = std.Applicable;
         fallback- = std.Fallback;
-        biproducer- = std.BiProducer;
         traversable- = std.Traversable;
         variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
@@ -110,8 +106,8 @@
             Invalid = e: self.Invalid (g e);
           };
 
-        map = self.mapFirst;
-        mapErr = self.mapSecond;
+        map = f: self.mapBoth f std.Function.id;
+        mapErr = g: self.mapBoth std.Function.id g;
 
         or =
           other:
@@ -130,7 +126,7 @@
               va
               |> self.match {
                 Valid = std.Function.const (self.Invalid e1);
-                Invalid = e2: self.Invalid (e1 |> self.errCombinable.append e2);
+                Invalid = e2: self.Invalid (e1 |> self.errCombinable.combine e2);
               };
           };
 

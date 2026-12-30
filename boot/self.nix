@@ -10,17 +10,23 @@ in
 {
   std.object =
     rawDoc "Marks a lambda (`{ std, self, ... }: ...`) as a Self object definition."
-    <| (fn: std.kernel.expr "object" { inherit fn; });
+    <| (
+      fn:
+      if (fn ? __self__) && fn.__self__ == "object" then
+        fn
+      else
+        std.kernel.expr "object" { inherit fn; }
+    );
 
   std.resend =
     rawDoc "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."
     <| (fn: std.kernel.expr "resend" { inherit fn; });
 
   std.merge = {
-    __functor = self: self.append;
+    __functor = self: self.combine;
     empty = std.atom (std.kernel.expr "empty" { });
-    append = snd: fst: std.kernel.expr "merge" { inherit fst snd; };
-    concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.append x);
+    combine = snd: fst: std.kernel.expr "merge" { inherit fst snd; };
+    concat = std.List.fold std.merge.empty (acc: x: acc |> std.merge.combine x);
   };
 
   std.atom = {

@@ -12,7 +12,8 @@
       map = builtins.map;
 
       empty = [ ];
-      append = ys: xs: xs ++ ys;
+      combine = ys: xs: xs ++ ys;
+      append = self.combine;
       isEmpty = std.cmp.eq self.empty;
       pure = x: [ x ];
 

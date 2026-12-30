@@ -100,13 +100,16 @@
             }
           );
 
-        file = std.doc "Constructs a lazy `std.Vfs.File` object from `{ read; ... }`." (
-          spec: self.File |> std.fork (spec |> std.Attrs.map std.atom)
+        file = std.doc "Constructs a lazy `std.Vfs.File` object from `{ read; ... }` (idempotent)." (
+          spec: if self.isFile spec then spec else self.File |> std.fork (spec |> std.Attrs.map std.atom)
         );
 
         dir =
-          std.doc "Constructs a lazy, anchored `std.Vfs.Dir` object from `{ <name> = <File | Dir>; }`."
-            (entries: self.Dir |> std.fork (entries |> std.Attrs.map std.atom));
+          std.doc "Constructs a lazy, anchored `std.Vfs.Dir` object from `{ <name> = <File | Dir>; }` (idempotent)."
+            (
+              entries:
+              if self.isDir entries then entries else self.Dir |> std.fork (entries |> std.Attrs.map std.atom)
+            );
 
         isFile = std.doc "Returns whether `node` is a `std.Vfs.File`." (
           node: (node ? __vfs__) && node.__vfs__ == "file"

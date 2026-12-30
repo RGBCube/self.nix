@@ -148,7 +148,11 @@
           empty = std.List.empty;
           object = [ (entry (std.kernel.def.body.object value.fn)) ];
           resend = [ (entry (std.kernel.def.body.resend value.fn)) ];
-          atom = [ (entry (std.kernel.def.body.atom value.value)) ];
+          atom =
+            let
+              unwrap = v: if (v ? __self__) && v.__self__ == "atom" then unwrap v.value else v;
+            in
+            [ (entry (std.kernel.def.body.atom (unwrap value.value))) ];
           merge =
             let
               next = {

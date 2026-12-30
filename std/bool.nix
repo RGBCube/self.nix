@@ -114,8 +114,8 @@
               };
           };
 
-        All = std.doc "Boolean conjunction Reducible (`empty = true`, `append = &&`)." <| self.Meet;
-        Any = std.doc "Boolean disjunction Reducible (`empty = false`, `append = ||`)." <| self.Join;
+        All = std.doc "Boolean conjunction Reducible (`empty = true`, `combine = &&`)." <| self.Meet;
+        Any = std.doc "Boolean disjunction Reducible (`empty = false`, `combine = ||`)." <| self.Join;
       }
     );
 }

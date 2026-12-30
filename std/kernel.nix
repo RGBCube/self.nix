@@ -79,7 +79,7 @@
                   { std, ... }:
                   {
                     reducible- = std.Reducible;
-                    append = y: x: x + y;
+                    combine = y: x: x + y;
                   }
                 );
                 test.incompleteChainable = std.object (
@@ -156,6 +156,17 @@
             forked = std.lobby |> std.fork { test.v = 99; };
           in
           (forked.std.lobby.test.v == 99 && !(std.lobby |> std.Attrs.containsKey "test")) |> std.test.ok;
+        atomAndObjectIdempotent =
+          let
+            forked =
+              std.lobby
+              |> std.fork {
+                a = std.atom (std.atom 42);
+                lazyAtom = std.atom (throw "lazy");
+                o = std.object (std.object ({ ... }: { v = 7; }));
+              };
+          in
+          (forked.a == 42 && forked.o.v == 7 && (forked |> std.Attrs.containsKey "lazyAtom")) |> std.test.ok;
       }
       <| { }
     );
