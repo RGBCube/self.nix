@@ -8,11 +8,11 @@ let
   lowerChars = self.chars "abcdefghijklmnopqrstuvwxyz";
   upperChars = self.chars "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   trimMatch =
-    pattern: s:
-    s
+    pattern: text:
+    text
     |> self.match pattern
     |> std.Option.mapOr "" std.List.head'
-    |> org.nixos.nix.String.copyContextFrom s;
+    |> org.nixos.nix.String.copyContextFrom text;
 in
 std.document ''
   String type (`Reducible`, `Orderable`) and pipe-last string operations.
@@ -84,56 +84,56 @@ std.document ''
   match =
     std.document
       "Matches an entire string against a POSIX extended regex, returning `Option<[String | org.nixos.nix.Null]>`."
-      (pattern: s: builtins.match pattern s |> org.nixos.nix.Null.toOption);
+      (pattern: text: builtins.match pattern text |> org.nixos.nix.Null.toOption);
 
-  combine = b: a: a + b;
+  combine = right: left: left + right;
   append = self.combine;
-  isEmpty = s: s |> self.length |> std.Integer.eq 0;
+  isEmpty = text: text |> self.length |> std.Integer.eq 0;
   compare = std.Ordering.fromCompare;
   inherit (std.cmp) eq lt;
 
   slice =
-    start: end: s:
+    start: end: text:
     let
       lo = start |> std.Integer.max 0;
       length = (end |> std.Integer.sub lo) |> std.Integer.max 0;
     in
-    builtins.substring lo length s;
+    builtins.substring lo length text;
 
   startsWith =
-    prefix: s:
+    prefix: text:
     let
-      lengthPrefix = self.length prefix;
+      prefixLength = self.length prefix;
     in
-    (self.length s |> std.Integer.gte lengthPrefix)
-    |> std.Bool.and ((s |> self.slice 0 lengthPrefix) |> self.eq prefix);
+    (self.length text |> std.Integer.gte prefixLength)
+    |> std.Bool.and ((text |> self.slice 0 prefixLength) |> self.eq prefix);
 
   endsWith =
-    suffix: s:
+    suffix: text:
     let
-      lengthText = self.length s;
-      lengthPrefix = self.length suffix;
+      textLength = self.length text;
+      suffixLength = self.length suffix;
     in
-    (lengthText |> std.Integer.gte lengthPrefix)
+    (textLength |> std.Integer.gte suffixLength)
     |> std.Bool.and (
-      (s |> self.slice (lengthText |> std.Integer.sub lengthPrefix) lengthText) |> self.eq suffix
+      (text |> self.slice (textLength |> std.Integer.sub suffixLength) textLength) |> self.eq suffix
     );
 
   stripStart =
-    prefix: s:
-    (s |> self.startsWith prefix)
-    |> std.Bool.thenSome (s |> self.slice (self.length prefix) (self.length s));
+    prefix: text:
+    (text |> self.startsWith prefix)
+    |> std.Bool.thenSome (text |> self.slice (self.length prefix) (self.length text));
   stripStart' =
-    prefix: s:
-    s |> self.stripStart prefix |> std.Option.expect' "String.stripStart': missing prefix '${prefix}'";
+    prefix: text:
+    text |> self.stripStart prefix |> std.Option.expect' "std.String.stripStart': missing prefix '${prefix}'";
 
   stripEnd =
-    suffix: s:
-    (s |> self.endsWith suffix)
-    |> std.Bool.thenSome (s |> self.slice 0 (self.length s |> std.Integer.sub (self.length suffix)));
+    suffix: text:
+    (text |> self.endsWith suffix)
+    |> std.Bool.thenSome (text |> self.slice 0 (self.length text |> std.Integer.sub (self.length suffix)));
   stripEnd' =
-    suffix: s:
-    s |> self.stripEnd suffix |> std.Option.expect' "String.stripEnd': missing suffix '${suffix}'";
+    suffix: text:
+    text |> self.stripEnd suffix |> std.Option.expect' "std.String.stripEnd': missing suffix '${suffix}'";
 
   replace = from: to: builtins.replaceStrings [ from ] [ to ];
   replaceMany = builtins.replaceStrings;
@@ -141,75 +141,77 @@ std.document ''
   toLower = self.replaceMany upperChars lowerChars;
 
   chars =
-    s: std.List.generate (index: s |> self.slice index (index |> std.Integer.add 1)) (self.length s);
+    text: std.List.generate (index: text |> self.slice index (index |> std.Integer.add 1)) (self.length text);
 
-  contains = sub: s: self.isEmpty sub |> std.Bool.or ((s |> self.replace sub "") |> self.ne s);
+  contains = needle: text: self.isEmpty needle |> std.Bool.or ((text |> self.replace needle "") |> self.ne text);
 
   split =
     let
       special = self.chars "\\[{()^$?*+|.";
-      escapeRegex = self.replaceMany special (special |> std.List.map (c: "\\${c}"));
+      escapeRegex = self.replaceMany special (special |> std.List.map (char: "\\${char}"));
     in
-    separator: s:
+    separator: text:
     self.isEmpty separator
-    |> std.Bool.branch (self.chars s) (
-      builtins.split (escapeRegex separator) s
+    |> std.Bool.branch (self.chars text) (
+      builtins.split (escapeRegex separator) text
       |> std.List.filter (std.Value.lte self)
-      |> std.List.map (org.nixos.nix.String.copyContextFrom s)
+      |> std.List.map (org.nixos.nix.String.copyContextFrom text)
     );
 
   lines =
     std.document
-      "Splits `s` into lines on `\\n` or `\\r\\n` (matching Rust's `str::lines`: ignores a single trailing newline, preserves bare `\\r`)."
+      "Splits `text` into lines on `\\n` or `\\r\\n` (matching Rust's `str::lines`: ignores a single trailing newline, preserves bare `\\r`)."
       (
-        s:
-        self.isEmpty s
+        text:
+        self.isEmpty text
         |> std.Bool.branch std.List.empty (
           let
             trimmed =
-              s
+              text
               |> self.stripEnd "\r\n"
-              |> std.Option.or (s |> self.stripEnd "\n")
-              |> std.Option.unwrapOr s;
+              |> std.Option.or (text |> self.stripEnd "\n")
+              |> std.Option.unwrapOr text;
           in
           builtins.split "\r?\n" trimmed
           |> std.List.filter (std.Value.lte self)
-          |> std.List.map (org.nixos.nix.String.copyContextFrom s)
+          |> std.List.map (org.nixos.nix.String.copyContextFrom text)
         )
       );
 
   words =
-    s:
-    builtins.split "[ \t\n\r]+" s
-    |> std.List.filter (x: (x |> std.Value.lte self) |> std.Bool.and (self.isEmpty x |> std.Bool.not))
-    |> std.List.map (org.nixos.nix.String.copyContextFrom s);
+    text:
+    builtins.split "[ \t\n\r]+" text
+    |> std.List.filter (
+      part: (part |> std.Value.lte self) |> std.Bool.and (self.isEmpty part |> std.Bool.not)
+    )
+    |> std.List.map (org.nixos.nix.String.copyContextFrom text);
 
   trimStart = trimMatch "[ \t\r\n]*(.*)";
   trimEnd = trimMatch "(.*[^ \t\r\n])[ \t\r\n]*";
   trim = trimMatch "[ \t\r\n]*(.*[^ \t\r\n])[ \t\r\n]*";
 
   trimStartMatches =
-    std.document "Repeatedly strips literal substring `pattern` from the start of `s`."
+    std.document "Repeatedly strips literal substring `pattern` from the start of `text`."
       (
         pattern:
         std.Function.applyIfNot (self.isEmpty pattern) (
-          std.Function.fix (go: s: s |> self.stripStart pattern |> std.Option.mapOr s go)
+          std.Function.fix (step: text: text |> self.stripStart pattern |> std.Option.mapOr text step)
         )
       );
 
-  trimEndMatches = std.document "Repeatedly strips literal substring `pattern` from the end of `s`." (
+  trimEndMatches = std.document "Repeatedly strips literal substring `pattern` from the end of `text`." (
     pattern:
     std.Function.applyIfNot (self.isEmpty pattern) (
-      std.Function.fix (go: s: s |> self.stripEnd pattern |> std.Option.mapOr s go)
+      std.Function.fix (step: text: text |> self.stripEnd pattern |> std.Option.mapOr text step)
     )
   );
 
-  trimMatches = std.document "Repeatedly strips literal substring `pattern` from both ends of `s`." (
-    pattern: s: s |> self.trimStartMatches pattern |> self.trimEndMatches pattern
+  trimMatches = std.document "Repeatedly strips literal substring `pattern` from both ends of `text`." (
+    pattern: text: text |> self.trimStartMatches pattern |> self.trimEndMatches pattern
   );
 
   trimStartAny =
-    std.document "Repeatedly strips any substring in list `patterns` from the start of `s`."
+    std.document "Repeatedly strips any substring in list `patterns` from the start of `text`."
       (
         patterns:
         let
@@ -220,13 +222,14 @@ std.document ''
         in
         std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
           std.Function.fix (
-            go: s: nonEmpty |> std.List.findMap (pattern: s |> self.stripStart pattern) |> std.Option.mapOr s go
+            step: text:
+            nonEmpty |> std.List.findMap (pattern: text |> self.stripStart pattern) |> std.Option.mapOr text step
           )
         )
       );
 
   trimEndAny =
-    std.document "Repeatedly strips any substring in list `patterns` from the end of `s`."
+    std.document "Repeatedly strips any substring in list `patterns` from the end of `text`."
       (
         patterns:
         let
@@ -237,40 +240,41 @@ std.document ''
         in
         std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
           std.Function.fix (
-            go: s: nonEmpty |> std.List.findMap (pattern: s |> self.stripEnd pattern) |> std.Option.mapOr s go
+            step: text:
+            nonEmpty |> std.List.findMap (pattern: text |> self.stripEnd pattern) |> std.Option.mapOr text step
           )
         )
       );
 
-  trimAny = std.document "Repeatedly strips any substring in list `patterns` from both ends of `s`." (
-    patterns: s: s |> self.trimStartAny patterns |> self.trimEndAny patterns
+  trimAny = std.document "Repeatedly strips any substring in list `patterns` from both ends of `text`." (
+    patterns: text: text |> self.trimStartAny patterns |> self.trimEndAny patterns
   );
 
-  trimStartBy = std.document "Repeatedly strips leading 1-char strings matching `pred` from `s`." (
+  trimStartBy = std.document "Repeatedly strips leading 1-char strings matching `pred` from `text`." (
     pred:
     std.Function.fix (
-      go: s:
-      (self.isEmpty s |> std.Bool.not |> std.Bool.and (pred (s |> self.slice 0 1)))
-      |> std.Bool.branch (go (s |> self.slice 1 (self.length s))) s
+      step: text:
+      (self.isEmpty text |> std.Bool.not |> std.Bool.and (pred (text |> self.slice 0 1)))
+      |> std.Bool.branch (step (text |> self.slice 1 (self.length text))) text
     )
   );
 
-  trimEndBy = std.document "Repeatedly strips trailing 1-char strings matching `pred` from `s`." (
+  trimEndBy = std.document "Repeatedly strips trailing 1-char strings matching `pred` from `text`." (
     pred:
     std.Function.fix (
-      go: s:
+      step: text:
       let
-        length = self.length s;
+        length = self.length text;
       in
       (
         (length |> std.Integer.gt 0)
-        |> std.Bool.and (pred (s |> self.slice (length |> std.Integer.sub 1) length))
+        |> std.Bool.and (pred (text |> self.slice (length |> std.Integer.sub 1) length))
       )
-      |> std.Bool.branch (go (s |> self.slice 0 (length |> std.Integer.sub 1))) s
+      |> std.Bool.branch (step (text |> self.slice 0 (length |> std.Integer.sub 1))) text
     )
   );
 
-  trimBy = std.document "Repeatedly strips 1-char strings matching `pred` from both ends of `s`." (
-    pred: s: s |> self.trimStartBy pred |> self.trimEndBy pred
+  trimBy = std.document "Repeatedly strips 1-char strings matching `pred` from both ends of `text`." (
+    pred: text: text |> self.trimStartBy pred |> self.trimEndBy pred
   );
 }

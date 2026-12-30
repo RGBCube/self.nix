@@ -84,7 +84,7 @@ std.document ''
     self.branch "true" "false"
   );
   thenSome = value: self.branch (std.Option.Some value) std.Option.None;
-  thenString = s: self.branch s "";
+  thenString = text: self.branch text "";
   thenList = value: self.branch (std.List.pure value) std.List.empty;
   thenAttrs = attrs: self.branch attrs { };
 
@@ -92,24 +92,26 @@ std.document ''
   bottom = false;
   minBound = false;
   maxBound = true;
-  next = b: b |> self.not |> self.thenSome true;
-  prev = b: b |> self.thenSome false;
+  next = value: value |> self.not |> self.thenSome true;
+  prev = value: value |> self.thenSome false;
 
   match =
-    std.document "Exhaustive named-arm conditional (`cond |> Bool.match { true = ...; false = ...; }`)."
+    std.document "Exhaustive named-arm conditional (`cond |> std.Bool.match { true = ...; false = ...; }`)."
       ({ true, false }@cases: cond: cond |> self.branch cases."true" cases."false");
 
-  meet = b: a: a |> self.branch b false;
-  join = b: a: a |> self.branch true b;
-  and = std.document "Bool conjunction (`a |> Bool.and b`, alias of `meet`)." (
-    b: a: a |> self.meet b
+  meet = right: left: left |> self.branch right false;
+  join = right: left: left |> self.branch true right;
+  and = std.document "Bool conjunction (`left |> std.Bool.and right`, alias of `meet`)." (
+    right: left: left |> self.meet right
   );
-  or = std.document "Bool disjunction (`a |> Bool.or b`, alias of `join`)." (b: a: a |> self.join b);
-  lte = b: a: a |> self.not |> self.or b;
+  or = std.document "Bool disjunction (`left |> std.Bool.or right`, alias of `join`)." (
+    right: left: left |> self.join right
+  );
+  lte = right: left: left |> self.not |> self.or right;
 
   compare =
-    other: x:
-    x
+    other: value:
+    value
     |> self.match {
       true =
         other

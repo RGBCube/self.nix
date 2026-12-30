@@ -21,10 +21,10 @@
       <| {
         encode = std.Value.abstract std.Function;
         preMap =
-          f:
+          fn:
           std.Encoder
           |> std.fork {
-            encode = x: f x |> self.encode;
+            encode = value: fn value |> self.encode;
           };
       }
     );
@@ -50,10 +50,10 @@
       <| {
         decode' = std.Value.abstract std.Function;
         postMap =
-          f:
+          fn:
           std.Decoder
           |> std.fork {
-            decode' = s: s |> self.decode' |> f;
+            decode' = encoded: encoded |> self.decode' |> fn;
           };
       }
     );

@@ -40,15 +40,15 @@ std.document ''
 }
 <| {
   orderable- = std.Orderable.chain [
-    (std.Integer.by (v: v.major))
-    (std.Integer.by (v: v.minor))
-    (std.Integer.by (v: v.patch))
+    (std.Integer.by (version: version.major))
+    (std.Integer.by (version: version.minor))
+    (std.Integer.by (version: version.patch))
   ];
 
   steppable- = std.Steppable;
 
-  next = v: std.Option.Some (v // { patch = v.patch + 1; });
-  prev = v: (v.patch > 0) |> std.Bool.thenSome (v // { patch = v.patch - 1; });
+  next = version: std.Option.Some (version // { patch = version.patch + 1; });
+  prev = version: (version.patch > 0) |> std.Bool.thenSome (version // { patch = version.patch - 1; });
 
-  format = v: "${toString v.major}.${toString v.minor}.${toString v.patch}";
+  format = version: "${toString version.major}.${toString version.minor}.${toString version.patch}";
 }

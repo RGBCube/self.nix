@@ -68,23 +68,23 @@ let
       { ... }:
       {
         reducible- = std.Reducible;
-        combine = y: x: x + y;
+        combine = right: left: left + right;
       }
     );
     incompleteChainable = std.object (
       { ... }:
       {
         chainable- = std.Chainable;
-        pure = x: [ x ];
+        pure = value: [ value ];
       }
     );
-    metaDoc =
+    metadataDoc =
       std.document "Custom doc"
       <| std.metadata { org.example.tag = "v1"; }
       <| {
-        a = std.document "Slot A" 1;
+        slot = std.document "Slot A" 1;
         pruned = std.document "Gone" <| std.when false 2;
-        nested = std.document "Nested doc" <| { v = 1; };
+        nested = std.document "Nested doc" <| { value = 1; };
       };
   };
   forkedOverlay =
@@ -127,23 +127,23 @@ std.document ''
       && (std.atom.implicit |> std.Attrs.containsKey "derivation")
     )
     |> std.test.ok;
-  metaTree =
+  metadataTree =
     let
-      mirror = std.mirrorOf sandbox.metaDoc;
+      mirror = std.mirrorOf sandbox.metadataDoc;
     in
     (
-      std.documentOf sandbox.metaDoc == std.Option.Some "Custom doc"
+      std.documentOf sandbox.metadataDoc == std.Option.Some "Custom doc"
       && mirror.metadata.org.example.tag == "v1"
-      && mirror.slots.metadata.a.org.markdown.documentation == "Slot A"
+      && mirror.slots.metadata.slot.org.markdown.documentation == "Slot A"
       && !(mirror.slots.metadata |> std.Attrs.containsKey "pruned")
-      # Child object metadata lives only on `child.__mirror__.meta`, not duplicated in `slots.meta`:
+      # Child object metadata lives only on `child.__mirror__.metadata`, not duplicated in `slots.metadata`:
       && !(mirror.slots.metadata |> std.Attrs.containsKey "nested")
-      && std.documentOf sandbox.metaDoc.nested == std.Option.Some "Nested doc"
+      && std.documentOf sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
     )
     |> std.test.ok;
   mirrorIsLocal =
     let
-      mirror = std.mirrorOf sandbox.metaDoc;
+      mirror = std.mirrorOf sandbox.metadataDoc;
     in
     (
       (mirror |> std.Attrs.keys) == [
@@ -155,20 +155,21 @@ std.document ''
   forkReRootsScope =
     let
       base = std.evaluate {
-        v = 1;
-        read = std.object ({ v, ... }: { value = v; });
+        num = 1;
+        read = std.object ({ num, ... }: { value = num; });
       };
-      forked = base |> std.fork { v = 99; };
+      forked = base |> std.fork { num = 99; };
     in
     (forked.read.value == 99 && base.read.value == 1) |> std.test.ok;
   atomAndObjectIdempotent =
     let
       local = std.evaluate {
-        a = std.atom (std.atom 42);
+        atomValue = std.atom (std.atom 42);
         lazyAtom = std.atom (throw "lazy");
-        o = std.object (std.object ({ ... }: { v = 7; }));
+        obj = std.object (std.object ({ ... }: { value = 7; }));
       };
     in
-    (local.a == 42 && local.o.v == 7 && (local |> std.Attrs.containsKey "lazyAtom")) |> std.test.ok;
+    (local.atomValue == 42 && local.obj.value == 7 && (local |> std.Attrs.containsKey "lazyAtom"))
+    |> std.test.ok;
 }
 <| { }

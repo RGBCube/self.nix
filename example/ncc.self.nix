@@ -3,7 +3,7 @@
 { self, std, ... }:
 let
   buildsOf = std.aggregate {
-    select = meta: (meta ? org.nixos.build) |> std.Bool.thenSome meta.org.nixos.build;
+    select = metadata: (metadata ? org.nixos.build) |> std.Bool.thenSome metadata.org.nixos.build;
     combine = keyPath: items: {
       kind = "build-farm";
       key = keyPath |> std.String.join ".";
@@ -12,7 +12,7 @@ let
   };
 
   runsOf = std.aggregate {
-    select = meta: (meta ? org.nixos.run) |> std.Bool.thenSome meta.org.nixos.run;
+    select = metadata: (metadata ? org.nixos.run) |> std.Bool.thenSome metadata.org.nixos.run;
     combine = keyPath: items: {
       kind = "run-sequence";
       key = keyPath |> std.String.join ".";
@@ -41,9 +41,9 @@ let
 
           edit =
             let
-              ct = self.ciphertext |> std.Value.check' std.String;
+              ciphertext = self.ciphertext |> std.Value.check' std.String;
             in
-            "rage --decrypt [${ct}] --recipients ${self.recipients |> std.String.join ","}";
+            "rage --decrypt [${ciphertext}] --recipients ${self.recipients |> std.String.join ","}";
 
           verify =
             std.metadata { org.nixos.build.org.age-encryption.verify = true; }

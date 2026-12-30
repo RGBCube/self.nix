@@ -14,14 +14,14 @@ std.document ''
     (self.Some 1)
     (self.Some 2)
   ];
-  x = 5;
-  f = std.Integer.add 1;
-  g = std.Integer.mul 2;
+  sample = 5;
+  fn1 = std.Integer.add 1;
+  fn2 = std.Integer.mul 2;
   pred = std.Integer.gt 1;
-  u = self.Some (std.Integer.add 10);
-  v = self.Some (std.Integer.mul 2);
-  bindF = x: (x |> std.Integer.gt 0) |> std.Bool.thenSome (x |> std.Integer.add 1);
-  bindG = x: self.Some (x |> std.Integer.mul 2);
+  lifted1 = self.Some (std.Integer.add 10);
+  lifted2 = self.Some (std.Integer.mul 2);
+  bind1 = value: (value |> std.Integer.gt 0) |> std.Bool.thenSome (value |> std.Integer.add 1);
+  bind2 = value: self.Some (value |> std.Integer.mul 2);
 
   cases = {
     sequenceAllSome =
@@ -63,10 +63,10 @@ std.document ''
       |> std.test.eq (self.Some 7);
     takeIfAndNot =
       (
-        (5 |> self.takeIf (x: x > 0)) == self.Some 5
-        && ((-1) |> self.takeIf (x: x > 0)) == self.None
-        && (5 |> self.takeIfNot (x: x < 0)) == self.Some 5
-        && ((-1) |> self.takeIfNot (x: x < 0)) == self.None
+        (5 |> self.takeIf (value: value > 0)) == self.Some 5
+        && ((-1) |> self.takeIf (value: value > 0)) == self.None
+        && (5 |> self.takeIfNot (value: value < 0)) == self.Some 5
+        && ((-1) |> self.takeIfNot (value: value < 0)) == self.None
       )
       |> std.test.ok;
   };
@@ -95,7 +95,7 @@ std.document ''
 
     unwrap' = self.match {
       Some = std.Function.id;
-      None = std.Function.const (throw "Option.unwrap': called on None");
+      None = std.Function.const (throw "std.Option.unwrap': called on None");
     };
 
     expect' =
@@ -113,23 +113,23 @@ std.document ''
       };
 
     map =
-      f:
+      fn:
       self.match {
-        Some = value: self.Some (f value);
+        Some = value: self.Some (fn value);
         None = std.Function.const self.None;
       };
 
     mapOr =
-      default: f:
+      default: fn:
       self.match {
-        Some = f;
+        Some = fn;
         None = std.Function.const default;
       };
 
     flatMap =
-      f:
+      fn:
       self.match {
-        Some = f;
+        Some = fn;
         None = std.Function.const self.None;
       };
 
@@ -145,12 +145,12 @@ std.document ''
       None = std.Function.const std.List.empty;
     };
 
-    takeIf = std.document "Returns `Some x` if `pred x` is true, else `None`." (
-      pred: x: pred x |> std.Bool.thenSome x
+    takeIf = std.document "Returns `Some value` if `pred value` is true, else `None`." (
+      pred: value: pred value |> std.Bool.thenSome value
     );
 
-    takeIfNot = std.document "Returns `Some x` if `pred x` is false, else `None`." (
-      pred: x: pred x |> std.Bool.not |> std.Bool.thenSome x
+    takeIfNot = std.document "Returns `Some value` if `pred value` is false, else `None`." (
+      pred: value: pred value |> std.Bool.not |> std.Bool.thenSome value
     );
 
     or =
@@ -161,16 +161,16 @@ std.document ''
       };
 
     fold =
-      init: f:
+      init: fn:
       self.match {
-        Some = x: f init x;
+        Some = value: fn init value;
         None = std.Function.const init;
       };
 
     traverse =
-      applicable: f:
+      applicable: fn:
       self.match {
-        Some = x: f x |> applicable.map self.Some;
+        Some = value: fn value |> applicable.map self.Some;
         None = std.Function.const (applicable.pure self.None);
       };
 
@@ -243,11 +243,11 @@ std.document ''
           reducible- = std.Reducible;
           empty = std.Option.None;
           combine =
-            b: a:
-            b
+            right: left:
+            right
             |> std.Option.match {
-              Some = std.Function.const b;
-              None = std.Function.const a;
+              Some = std.Function.const right;
+              None = std.Function.const left;
             };
         }
       );

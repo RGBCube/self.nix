@@ -126,37 +126,41 @@ std.document ''
 
   compare = std.Ordering.fromCompare;
   inherit (std.cmp) eq lt;
-  next = x: std.Option.Some (x |> self.add 1);
-  prev = x: std.Option.Some (x |> self.sub 1);
+  next = value: std.Option.Some (value |> self.add 1);
+  prev = value: std.Option.Some (value |> self.sub 1);
   zero = 0;
   one = 1;
-  add = std.document "Adds `y` to `x` (`x |> Int.add y`)." (y: x: x + y);
-  mul = std.document "Multiplies `x` by `y`." (y: x: x * y);
-  neg = x: -x;
+  add = std.document "Adds `right` to `left` (`left |> std.Integer.add right`)." (
+    right: left: left + right
+  );
+  mul = std.document "Multiplies `left` by `right`." (right: left: left * right);
+  neg = value: -value;
 
   div = std.document "Safe integer division (`Option.None` on divide by zero)." (
-    y: x: y |> std.Option.takeIf (self.ne 0) |> std.Option.map (builtins.div x)
+    right: left: right |> std.Option.takeIf (self.ne 0) |> std.Option.map (builtins.div left)
   );
-  div' = y: x: x |> self.div y |> std.Option.expect' "Int.div': division by zero";
+  div' = right: left: left |> self.div right |> std.Option.expect' "std.Integer.div': division by zero";
   mod = std.document "Safe integer remainder (`Option.None` on divide by zero)." (
-    y: x:
-    y
+    right: left:
+    right
     |> std.Option.takeIf (self.ne 0)
-    |> std.Option.map (divisor: x - (builtins.div x divisor) * divisor)
+    |> std.Option.map (divisor: left - (builtins.div left divisor) * divisor)
   );
-  mod' = y: x: x |> self.mod y |> std.Option.expect' "Int.mod': division by zero";
-  isEven = x: x |> self.mod' 2 |> self.eq 0;
-  isOdd = x: x |> self.mod' 2 |> self.ne 0;
+  mod' = right: left: left |> self.mod right |> std.Option.expect' "std.Integer.mod': division by zero";
+  isEven = value: value |> self.mod' 2 |> self.eq 0;
+  isOdd = value: value |> self.mod' 2 |> self.ne 0;
   toString = builtins.toString;
-  toFloat = std.document "Converts an `Int` to a `Float` explicitly (`42 |> Int.toFloat == 42.0`)." (
-    x: x + 0.0
-  );
-  parse = std.document "Parses a base-10 integer string into `Option<Int>`." (
-    s:
-    (s |> std.Value.lte std.String)
-    |> std.Bool.thenSome s
+  toFloat =
+    std.document "Converts a `std.Integer` to a `std.Float` explicitly (`42 |> std.Integer.toFloat == 42.0`)."
+      (value: value + 0.0);
+  parse = std.document "Parses a base-10 integer string into `Option<Integer>`." (
+    text:
+    (text |> std.Value.lte std.String)
+    |> std.Bool.thenSome text
     |> std.Option.flatMap (std.String.match "-?(0|[1-9][0-9]*)")
-    |> std.Option.map (std.Function.const (std.Json.decode' s))
+    |> std.Option.map (std.Function.const (std.Json.decode' text))
   );
-  parse' = s: s |> self.parse |> std.Option.expect' "Int.parse': invalid integer '${toString s}'";
+  parse' =
+    text:
+    text |> self.parse |> std.Option.expect' "std.Integer.parse': invalid integer '${toString text}'";
 }

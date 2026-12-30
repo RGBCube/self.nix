@@ -83,9 +83,9 @@ prelude.fix (kernel: {
     # Classifies a slot's definitions: if all non-resend definitions at the shallowest depth are objects,
     # returns `Some { objectDefinitions; resends; }` (shadowing any deeper non-object definitions).
     classifyObject =
-      xs:
+      definitions:
       let
-        split = xs |> prelude.List.partition kernel.definition.isResend;
+        split = definitions |> prelude.List.partition kernel.definition.isResend;
         resends = split.matched;
         nonResends = split.rest;
       in
@@ -118,10 +118,11 @@ prelude.fix (kernel: {
     collectMetadata = definitions: definitions |> prelude.List.flatMap ({ metadata, ... }: metadata);
 
     lessDepth =
-      a: b:
-      a.parentDepth < b.parentDepth || (a.parentDepth == b.parentDepth && a.forkDepth < b.forkDepth);
+      left: right:
+      left.parentDepth < right.parentDepth
+      || (left.parentDepth == right.parentDepth && left.forkDepth < right.forkDepth);
 
-    sameDepth = a: b: a.parentDepth == b.parentDepth && a.forkDepth == b.forkDepth;
+    sameDepth = left: right: left.parentDepth == right.parentDepth && left.forkDepth == right.forkDepth;
 
     attachMetadata =
       extraMetadata: entries:
@@ -167,7 +168,7 @@ prelude.fix (kernel: {
           resend = [ (entry (kernel.definition.body.resend value.fn)) ];
           atom =
             let
-              unwrap = v: if (v ? __self__) && v.__self__ == "atom" then unwrap v.value else v;
+              unwrap = inner: if (inner ? __self__) && inner.__self__ == "atom" then unwrap inner.value else inner;
             in
             [ (entry (kernel.definition.body.atom (unwrap value.value))) ];
           merge =
@@ -188,7 +189,7 @@ prelude.fix (kernel: {
               metadata = metadata ++ addedMetadata;
             };
         }
-        |> prelude.Option.expect' "definition.flatten: unknown __self__ kind '${toString value.__self__}'";
+        |> prelude.Option.expect' "std.kernel.definition.flatten: unknown __self__ kind '${toString value.__self__}'";
 
     ofParent =
       resolved:

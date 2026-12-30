@@ -95,7 +95,7 @@ prelude.fix (
         __functor = self: self.combine;
         empty = boot.kernel.expression "empty" { };
         combine = snd: fst: boot.kernel.expression "merge" { inherit fst snd; };
-        concat = prelude.List.fold boot.raw.merge.empty (acc: x: acc |> boot.raw.merge.combine x);
+        concat = prelude.List.fold boot.raw.merge.empty (acc: item: acc |> boot.raw.merge.combine item);
       };
 
       atom = {
@@ -109,7 +109,7 @@ prelude.fix (
         value:
         let
           mirror =
-            value.__mirror__ |> boot.kernel.throwIf (!boot.raw.isObject value) "mirrorOf: expected an object";
+            value.__mirror__ |> boot.kernel.throwIf (!boot.raw.isObject value) "std.mirrorOf: expected an object";
         in
         {
           inherit (mirror) metadata slots;
@@ -134,7 +134,7 @@ prelude.fix (
         delta: target:
         let
           mirror =
-            target.__mirror__ |> boot.kernel.throwIf (!boot.raw.isObject target) "fork: expected an object";
+            target.__mirror__ |> boot.kernel.throwIf (!boot.raw.isObject target) "std.fork: expected an object";
         in
         boot.kernel.runtime.evaluateObject {
           inherit (mirror) parent path root;

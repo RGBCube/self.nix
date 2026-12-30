@@ -1,6 +1,6 @@
 { self, std, ... }:
 std.document ''
-  Pipe-last comparison predicates (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `x |> cmp.gt 2` checks `x > 2`.
+  Pipe-last comparison predicates (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `value |> cmp.gt 2` checks `value > 2`.
 ''
 <| std.test.suite {
   eq = (3 |> self.eq 3) |> std.test.ok;
@@ -11,10 +11,10 @@ std.document ''
   lte = (3 |> self.lte 3) |> std.test.ok;
 }
 <| {
-  eq = other: x: x == other;
-  lt = bound: x: x < bound;
-  ne = other: x: x |> self.eq other |> std.Bool.not;
-  gt = bound: x: bound |> self.lt x;
-  lte = bound: x: x |> self.gt bound |> std.Bool.not;
-  gte = bound: x: x |> self.lt bound |> std.Bool.not;
+  eq = other: value: value == other;
+  lt = bound: value: value < bound;
+  ne = other: value: value |> self.eq other |> std.Bool.not;
+  gt = bound: value: bound |> self.lt value;
+  lte = bound: value: value |> self.gt bound |> std.Bool.not;
+  gte = bound: value: value |> self.lt bound |> std.Bool.not;
 }

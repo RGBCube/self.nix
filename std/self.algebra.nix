@@ -20,9 +20,9 @@
               associativity =
                 self.values
                 |> std.test.forAllTriples "std.Combinable.associativity" (
-                  a: b: c:
-                  ((a |> target.combine b) |> target.combine c)
-                  |> std.cmp.eq (a |> target.combine (b |> target.combine c))
+                  first: second: third:
+                  ((first |> target.combine second) |> target.combine third)
+                  |> std.cmp.eq (first |> target.combine (second |> target.combine third))
                 );
             };
           }
@@ -32,19 +32,19 @@
         combine = std.Value.abstract std.Function;
 
         concat1 =
-          xs:
-          xs
+          list:
+          list
           |> std.List.head
           |> std.Option.map (
-            head: xs |> std.List.tail' |> std.List.fold head (acc: x: acc |> self.combine x)
+            head: list |> std.List.tail' |> std.List.fold head (acc: value: acc |> self.combine value)
           );
 
         times1 =
-          count: x:
+          count: value:
           (count |> std.Integer.lte 1)
-          |> std.Bool.branch x (
-            std.List.repeat (count |> std.Integer.sub 1) x
-            |> std.List.fold x (acc: value: acc |> self.combine value)
+          |> std.Bool.branch value (
+            std.List.repeat (count |> std.Integer.sub 1) value
+            |> std.List.fold value (acc: item: acc |> self.combine item)
           );
       }
     );
@@ -69,17 +69,17 @@
               leftIdentity =
                 self.values
                 |> std.test.forAll "std.Reducible.leftIdentity" (
-                  x: (target.empty |> target.combine x) |> std.cmp.eq x
+                  value: (target.empty |> target.combine value) |> std.cmp.eq value
                 );
               rightIdentity =
                 self.values
                 |> std.test.forAll "std.Reducible.rightIdentity" (
-                  x: (x |> target.combine target.empty) |> std.cmp.eq x
+                  value: (value |> target.combine target.empty) |> std.cmp.eq value
                 );
               concatConsistency =
                 (
                   target.concat self.values
-                  |> std.cmp.eq (self.values |> std.List.fold target.empty (acc: x: acc |> target.combine x))
+                  |> std.cmp.eq (self.values |> std.List.fold target.empty (acc: value: acc |> target.combine value))
                 )
                 |> std.test.ok;
             };
@@ -90,9 +90,9 @@
         combinable- = std.Combinable;
 
         empty = std.Value.abstract std.Any;
-        concat = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.combine x);
-        when = cond: x: cond |> std.Bool.branch x self.empty;
-        times = count: x: std.List.repeat count x |> self.concat;
+        concat = list: list |> std.List.fold self.empty (acc: value: acc |> self.combine value);
+        when = cond: value: cond |> std.Bool.branch value self.empty;
+        times = count: value: std.List.repeat count value |> self.concat;
 
         Dual =
           std.document "Dual Reducible of `self` with flipped `combine` order."
@@ -100,7 +100,7 @@
             std.Reducible
             |> std.fork {
               inherit (self) empty;
-              combine = b: a: b |> self.combine a;
+              combine = right: left: right |> self.combine left;
             }
           );
       }
@@ -126,56 +126,70 @@
               topBound =
                 self.values
                 |> std.test.forAll "std.Lattice.topBound" (
-                  a: (a |> target.lte target.top) |> std.Bool.and (a |> target.meet target.top |> target.eq a)
+                  value:
+                  (value |> target.lte target.top) |> std.Bool.and (value |> target.meet target.top |> target.eq value)
                 );
               bottomBound =
                 self.values
                 |> std.test.forAll "std.Lattice.bottomBound" (
-                  a: (target.bottom |> target.lte a) |> std.Bool.and (a |> target.join target.bottom |> target.eq a)
+                  value:
+                  (target.bottom |> target.lte value)
+                  |> std.Bool.and (value |> target.join target.bottom |> target.eq value)
                 );
-              reflexivity = self.values |> std.test.forAll "std.Lattice.reflexivity" (a: a |> target.lte a);
+              reflexivity =
+                self.values |> std.test.forAll "std.Lattice.reflexivity" (value: value |> target.lte value);
               orderConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Lattice.orderConsistency" (
-                  a: b:
+                  left: right:
                   let
-                    isLessOrEqual = a |> target.lte b;
+                    isLessOrEqual = left |> target.lte right;
                   in
-                  (isLessOrEqual |> std.cmp.eq (a |> target.meet b |> target.eq a))
-                  |> std.Bool.and (isLessOrEqual |> std.cmp.eq (a |> target.join b |> target.eq b))
+                  (isLessOrEqual |> std.cmp.eq (left |> target.meet right |> target.eq left))
+                  |> std.Bool.and (isLessOrEqual |> std.cmp.eq (left |> target.join right |> target.eq right))
                 );
-              meetComm =
+              meetCommutativity =
                 self.values
-                |> std.test.forAllPairs "std.Lattice.meetComm" (
-                  a: b: a |> target.meet b |> target.eq (b |> target.meet a)
+                |> std.test.forAllPairs "std.Lattice.meetCommutativity" (
+                  left: right: left |> target.meet right |> target.eq (right |> target.meet left)
                 );
-              meetIdemp =
-                self.values |> std.test.forAll "std.Lattice.meetIdemp" (a: a |> target.meet a |> target.eq a);
-              meetAssoc =
+              meetIdempotence =
                 self.values
-                |> std.test.forAllTriples "std.Lattice.meetAssoc" (
-                  a: b: c:
-                  (a |> target.meet b) |> target.meet c |> target.eq (a |> target.meet (b |> target.meet c))
+                |> std.test.forAll "std.Lattice.meetIdempotence" (
+                  value: value |> target.meet value |> target.eq value
                 );
-              joinComm =
+              meetAssociativity =
                 self.values
-                |> std.test.forAllPairs "std.Lattice.joinComm" (
-                  a: b: a |> target.join b |> target.eq (b |> target.join a)
+                |> std.test.forAllTriples "std.Lattice.meetAssociativity" (
+                  first: second: third:
+                  (first |> target.meet second)
+                  |> target.meet third
+                  |> target.eq (first |> target.meet (second |> target.meet third))
                 );
-              joinIdemp =
-                self.values |> std.test.forAll "std.Lattice.joinIdemp" (a: a |> target.join a |> target.eq a);
-              joinAssoc =
+              joinCommutativity =
                 self.values
-                |> std.test.forAllTriples "std.Lattice.joinAssoc" (
-                  a: b: c:
-                  (a |> target.join b) |> target.join c |> target.eq (a |> target.join (b |> target.join c))
+                |> std.test.forAllPairs "std.Lattice.joinCommutativity" (
+                  left: right: left |> target.join right |> target.eq (right |> target.join left)
+                );
+              joinIdempotence =
+                self.values
+                |> std.test.forAll "std.Lattice.joinIdempotence" (
+                  value: value |> target.join value |> target.eq value
+                );
+              joinAssociativity =
+                self.values
+                |> std.test.forAllTriples "std.Lattice.joinAssociativity" (
+                  first: second: third:
+                  (first |> target.join second)
+                  |> target.join third
+                  |> target.eq (first |> target.join (second |> target.join third))
                 );
               absorption =
                 self.values
                 |> std.test.forAllPairs "std.Lattice.absorption" (
-                  a: b:
-                  (a |> target.meet (a |> target.join b) |> target.eq a)
-                  |> std.Bool.and (a |> target.join (a |> target.meet b) |> target.eq a)
+                  left: right:
+                  (left |> target.meet (left |> target.join right) |> target.eq left)
+                  |> std.Bool.and (left |> target.join (left |> target.meet right) |> target.eq left)
                 );
             };
           }
@@ -188,10 +202,10 @@
         meet = std.Value.abstract std.Function;
         join = std.Value.abstract std.Function;
 
-        gte = b: a: b |> self.lte a;
-        eq = b: a: (a |> self.lte b) |> std.Bool.and (b |> self.lte a);
-        meetAll = xs: xs |> std.List.fold self.top (acc: x: acc |> self.meet x);
-        joinAll = xs: xs |> std.List.fold self.bottom (acc: x: acc |> self.join x);
+        gte = right: left: right |> self.lte left;
+        eq = right: left: (left |> self.lte right) |> std.Bool.and (right |> self.lte left);
+        meetAll = list: list |> std.List.fold self.top (acc: value: acc |> self.meet value);
+        joinAll = list: list |> std.List.fold self.bottom (acc: value: acc |> self.join value);
 
         Meet =
           std.document "Meet Reducible of `self` (`empty = top`, `combine = meet`)."
@@ -244,37 +258,37 @@
                 target = target.Product;
                 inherit (self) values;
               };
-              addComm =
+              addCommutativity =
                 self.values
-                |> std.test.forAllPairs "std.Numeric.addComm" (
-                  a: b: (a |> target.add b) |> std.cmp.eq (b |> target.add a)
+                |> std.test.forAllPairs "std.Numeric.addCommutativity" (
+                  left: right: (left |> target.add right) |> std.cmp.eq (right |> target.add left)
                 );
-              mulComm =
+              mulCommutativity =
                 self.values
-                |> std.test.forAllPairs "std.Numeric.mulComm" (
-                  a: b: (a |> target.mul b) |> std.cmp.eq (b |> target.mul a)
+                |> std.test.forAllPairs "std.Numeric.mulCommutativity" (
+                  left: right: (left |> target.mul right) |> std.cmp.eq (right |> target.mul left)
                 );
               addInverse =
                 self.values
                 |> std.test.forAll "std.Numeric.addInverse" (
-                  a: (a |> target.add (target.neg a)) |> std.cmp.eq target.zero
+                  value: (value |> target.add (target.neg value)) |> std.cmp.eq target.zero
                 );
               subConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Numeric.subConsistency" (
-                  a: b: (a |> target.sub b) |> std.cmp.eq (a |> target.add (target.neg b))
+                  left: right: (left |> target.sub right) |> std.cmp.eq (left |> target.add (target.neg right))
                 );
               distributive =
                 self.values
                 |> std.test.forAllTriples "std.Numeric.distributive" (
-                  a: b: c:
-                  (a |> target.mul (b |> target.add c))
-                  |> std.cmp.eq ((a |> target.mul b) |> target.add (a |> target.mul c))
+                  first: second: third:
+                  (first |> target.mul (second |> target.add third))
+                  |> std.cmp.eq ((first |> target.mul second) |> target.add (first |> target.mul third))
                 );
               absSignum =
                 self.values
                 |> std.test.forAll "std.Numeric.absSignum" (
-                  a: (target.abs a |> target.mul (target.signum a)) |> std.cmp.eq a
+                  value: (target.abs value |> target.mul (target.signum value)) |> std.cmp.eq value
                 );
             };
           }
@@ -289,23 +303,23 @@
         mul = std.Value.abstract std.Function;
         neg = std.Value.abstract std.Function;
 
-        sub = y: x: x |> self.add (self.neg y);
+        sub = right: left: left |> self.add (self.neg right);
         abs = std.Function.applyIfBy (self.lt self.zero) self.neg;
         signum =
-          x:
-          (x |> self.lt self.zero)
+          value:
+          (value |> self.lt self.zero)
           |> std.Bool.match {
             true = self.neg self.one;
             false =
-              (x |> self.gt self.zero)
+              (value |> self.gt self.zero)
               |> std.Bool.match {
                 true = self.one;
                 false = self.zero;
               };
           };
 
-        sum = xs: xs |> self.Sum.concat;
-        product = xs: xs |> self.Product.concat;
+        sum = list: list |> self.Sum.concat;
+        product = list: list |> self.Product.concat;
 
         Sum =
           std.document "Additive Reducible of `self` (`empty = zero`, `combine = add`)."

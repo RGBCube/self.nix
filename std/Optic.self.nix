@@ -1,6 +1,6 @@
 { self, std, ... }:
 std.document ''
-  Profunctor-backed composable optics (callable as `std.Optic [ ... ]` to chain), core constructors (`Iso`, `Lens`, `Prism`, `Affine`, `Traversal`, `Setter`), and common optics (`field`, `path`, `fieldOr`, `optionalField`, `tryField`, `index`, `filtered`, `ofData`, `each`, `eachIndexed`, `indexedTraversal`, `ifiltered`, `reindexed`).
+  Profunctor-backed composable optics (`chain`, `pipe`), core constructors (`Iso`, `Lens`, `Prism`, `Affine`, `Traversal`, `Setter`), and common optics (`field`, `path`, `fieldOr`, `optionalField`, `tryField`, `index`, `filtered`, `ofData`, `each`, `eachIndexed`, `indexedTraversal`, `ifiltered`, `reindexed`).
 ''
 <| std.test.suite {
   isoAddOne = {
@@ -17,8 +17,8 @@ std.document ''
       1
       6
     ];
-    f = std.Integer.add 1;
-    g = std.Integer.mul 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
   };
 
   isoComposedAndInverted =
@@ -32,7 +32,7 @@ std.document ''
       && ((-6) |> composed.from) == 5
       && ((-6) |> composed.invert.to) == 5
       && (5 |> composed.invert.from) == (-6)
-      && (5 |> addOne.modify (number: number * 2)) == 11
+      && (5 |> addOne.map (number: number * 2)) == 11
     )
     |> std.test.ok;
 
@@ -60,8 +60,8 @@ std.document ''
       443
       8443
     ];
-    f = std.Integer.add 1;
-    g = std.Integer.mul 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
   };
 
   lensOptionalField = {
@@ -89,7 +89,7 @@ std.document ''
     (
       ({ } |> count.get) == 0
       && ({ count = 5; } |> count.get) == 5
-      && ({ } |> count.modify (std.Integer.add 1)) == { count = 1; }
+      && ({ } |> count.map (std.Integer.add 1)) == { count = 1; }
     )
     |> std.test.ok;
 
@@ -107,8 +107,8 @@ std.document ''
       1
       42
     ];
-    f = std.Integer.add 1;
-    g = std.Integer.mul 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
   };
 
   prismNestedOption =
@@ -164,8 +164,8 @@ std.document ''
       10
       20
     ];
-    f = std.Integer.add 1;
-    g = std.Integer.mul 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
   };
 
   affineTryField = {
@@ -187,7 +187,7 @@ std.document ''
 
   affineLensPipePrism = {
     affine- = (std.metadataOf self.Affine).std.test.spec;
-    target = self [
+    target = self.chain [
       (self.field "preferences")
       (self.ofData std.Option.Some)
       (self.field "theme")
@@ -209,14 +209,14 @@ std.document ''
     (
       (4 |> even.tryGet) == std.Option.Some 4
       && (3 |> even.tryGet) == std.Option.None
-      && (4 |> even.modify (std.Integer.add 1)) == 5
-      && (3 |> even.modify (std.Integer.add 1)) == 3
+      && (4 |> even.map (std.Integer.add 1)) == 5
+      && (3 |> even.map (std.Integer.add 1)) == 3
     )
     |> std.test.ok;
 
   traversalNestedScores = {
     traversal- = (std.metadataOf self.Traversal).std.test.spec;
-    target = self [
+    target = self.chain [
       (self.field "items")
       (self.each std.List)
       (self.field "score")
@@ -231,13 +231,13 @@ std.document ''
         ];
       }
     ];
-    f = std.Integer.add 1;
-    g = std.Integer.mul 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
   };
 
   traversalOps =
     let
-      itemScores = self [
+      itemScores = self.chain [
         (self.field "items")
         (self.each std.List)
         (self.field "score")
@@ -270,13 +270,13 @@ std.document ''
 
   setterWriteOnly =
     let
-      boxValue = self [
+      boxValue = self.chain [
         (self.field "box")
         (self.Setter (transform: record: record // { value = transform record.value; }))
       ];
     in
     (
-      ({ box.value = 3; } |> boxValue.modify (std.Integer.mul 2)) == {
+      ({ box.value = 3; } |> boxValue.map (std.Integer.mul 2)) == {
         box.value = 6;
       }
       && ({ box.value = 3; } |> boxValue.set 9) == { box.value = 9; }
@@ -328,7 +328,7 @@ std.document ''
         {
           port = 80;
         }
-        |> (self [
+        |> (self.chain [
           portLens
           (self.ifiltered (_: _: true))
         ]).toList
@@ -373,14 +373,14 @@ std.document ''
           }
         ];
       };
-      boostedScores = self [
+      boostedScores = self.chain [
         (self.field "players")
         (self.eachIndexed std.List)
         (self.ifiltered (position: player: position >= 5 && player.stats.score < 100))
         (self.field "stats")
         (self.field "score")
       ];
-      allScores = self [
+      allScores = self.chain [
         (self.field "players")
         (self.each std.List)
         (self.field "stats")
@@ -388,7 +388,7 @@ std.document ''
       ];
     in
     (
-      (game |> boostedScores.modify (score: score * 2) |> allScores.toList) == [
+      (game |> boostedScores.map (score: score * 2) |> allScores.toList) == [
         12
         84
         101
@@ -428,7 +428,7 @@ std.document ''
           reward.xp = 10;
         };
       };
-      arenaXp = self [
+      arenaXp = self.chain [
         (self.eachIndexed std.Attrs)
         (self.ifiltered (zoneName: _: zoneName |> std.String.startsWith "arena-"))
         (self.field "reward")
@@ -542,9 +542,9 @@ std.document ''
         |> std.Option.match {
           None = _: std.Option.Some localIndex;
           Some =
-            previous:
+            prev:
             std.Option.Some {
-              fst = previous;
+              fst = prev;
               snd = localIndex;
             };
         };
@@ -585,20 +585,20 @@ std.document ''
             ) container;
 
           ifilter =
-            predicate: transform: index: whole:
+            pred: transform: index: whole:
             let
-              currentIndex = requireIndex "ifiltered" index;
+              curr = requireIndex "ifiltered" index;
             in
-            builtins.seq currentIndex (
-              predicate currentIndex whole |> std.Bool.branch (transform index whole) whole
+            builtins.seq curr (
+              pred curr whole |> std.Bool.branch (transform index whole) whole
             );
 
           reindex =
             mapper: transform: index: whole:
             let
-              currentIndex = requireIndex "reindexed" index;
+              curr = requireIndex "reindexed" index;
             in
-            builtins.seq currentIndex (transform (std.Option.Some (mapper currentIndex)) whole);
+            builtins.seq curr (transform (std.Option.Some (mapper curr)) whole);
 
           setOnly =
             mapper: transform: index: whole:
@@ -637,20 +637,20 @@ std.document ''
             ) container;
 
           ifilter =
-            predicate: transform: index: whole:
+            pred: transform: index: whole:
             let
-              currentIndex = requireIndex "ifiltered" index;
+              curr = requireIndex "ifiltered" index;
             in
-            builtins.seq currentIndex (
-              predicate currentIndex whole |> std.Bool.branch (transform index whole) (applicable.pure whole)
+            builtins.seq curr (
+              pred curr whole |> std.Bool.branch (transform index whole) (applicable.pure whole)
             );
 
           reindex =
             mapper: transform: index: whole:
             let
-              currentIndex = requireIndex "reindexed" index;
+              curr = requireIndex "reindexed" index;
             in
-            builtins.seq currentIndex (transform (std.Option.Some (mapper currentIndex)) whole);
+            builtins.seq curr (transform (std.Option.Some (mapper curr)) whole);
 
           setOnly =
             _: _: _: _:
@@ -658,9 +658,9 @@ std.document ''
         };
 
         Forget =
-          monoid:
+          reducible:
           let
-            constant = std.Const monoid;
+            constant = std.Const reducible;
           in
           {
             adapt =
@@ -676,12 +676,12 @@ std.document ''
               result
               |> std.Result.match {
                 Ok = part: reader index part;
-                Err = _: monoid.empty;
+                Err = _: reducible.empty;
               };
 
             traverse =
               traversable: reader: index: container:
-              container |> traversable.foldMap monoid (reader index);
+              container |> traversable.foldMap reducible (reader index);
 
             itraverse =
               itraverseFn: reader: outerIndex: container:
@@ -690,20 +690,20 @@ std.document ''
               ) container;
 
             ifilter =
-              predicate: reader: index: whole:
+              pred: reader: index: whole:
               let
-                currentIndex = requireIndex "ifiltered" index;
+                curr = requireIndex "ifiltered" index;
               in
-              builtins.seq currentIndex (
-                predicate currentIndex whole |> std.Bool.branch (reader index whole) monoid.empty
+              builtins.seq curr (
+                pred curr whole |> std.Bool.branch (reader index whole) reducible.empty
               );
 
             reindex =
               mapper: reader: index: whole:
               let
-                currentIndex = requireIndex "reindexed" index;
+                curr = requireIndex "reindexed" index;
               in
-              builtins.seq currentIndex (reader (std.Option.Some (mapper currentIndex)) whole);
+              builtins.seq curr (reader (std.Option.Some (mapper curr)) whole);
 
             setOnly =
               _: _: _: _:
@@ -804,19 +804,18 @@ std.document ''
       );
 
       # Unindexed update / read / traverse operations
-      modify = transform: whole: self.run (_: _: transform) adapters.Modify std.Option.None whole;
-      map = self.modify;
-      set = value: self.modify (std.Function.const value);
+      map = transform: whole: self.run (_: _: transform) adapters.Modify std.Option.None whole;
+      set = value: self.map (std.Function.const value);
 
       foldMap =
-        monoid: transform: whole:
-        self.run (_: _: transform) (adapters.Forget monoid) std.Option.None whole;
+        reducible: transform: whole:
+        self.run (_: _: transform) (adapters.Forget reducible) std.Option.None whole;
 
       toList = self.foldMap std.List std.List.pure;
       tryGet = self.foldMap std.Option.First std.Option.Some;
       fold =
-        initial: reducer: whole:
-        whole |> self.toList |> std.List.fold initial reducer;
+        init: reducer: whole:
+        whole |> self.toList |> std.List.fold init reducer;
 
       traverse =
         applicable: transform: whole:
@@ -828,44 +827,41 @@ std.document ''
         self.run (
           _: index:
           let
-            currentIndex = requireIndex "imap" index;
+            curr = requireIndex "imap" index;
           in
-          builtins.seq currentIndex (transform currentIndex)
+          builtins.seq curr (transform curr)
         ) adapters.Modify std.Option.None whole;
-      imodify = self.imap;
       iset = transform: self.imap (index: _: transform index);
 
       ifoldMap =
-        monoid: transform: whole:
+        reducible: transform: whole:
         self.run (
           _: index:
           let
-            currentIndex = requireIndex "ifoldMap" index;
+            curr = requireIndex "ifoldMap" index;
           in
-          builtins.seq currentIndex (transform currentIndex)
-        ) (adapters.Forget monoid) std.Option.None whole;
+          builtins.seq curr (transform curr)
+        ) (adapters.Forget reducible) std.Option.None whole;
 
       itoList = self.ifoldMap std.List (index: value: [ { inherit index value; } ]);
       itryGet = self.ifoldMap std.Option.First (index: value: std.Option.Some { inherit index value; });
       ifold =
-        initial: reducer: whole:
+        init: reducer: whole:
         whole
         |> self.itoList
-        |> std.List.fold initial (accumulator: { index, value }: reducer accumulator index value);
+        |> std.List.fold init (acc: { index, value }: reducer acc index value);
 
       itraverse =
         applicable: transform: whole:
         self.run (
           _: index:
           let
-            currentIndex = requireIndex "itraverse" index;
+            curr = requireIndex "itraverse" index;
           in
-          builtins.seq currentIndex (transform currentIndex)
+          builtins.seq curr (transform curr)
         ) (adapters.Star applicable) std.Option.None whole;
     }
   );
-
-  __functor = _: self.chain;
 
   # Core optic constructors (each carries its own `std.test.spec`)
   Iso =
@@ -892,15 +888,11 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: to: from:
-          std.Optic.prototype-
-          |> std.fork {
-            run = inner: adapter: adapter.adapt to from (inner adapter);
-          };
+    <| std.callable (
+      to: from:
+      self.prototype-
+      |> std.fork {
+        run = inner: adapter: adapter.adapt to from (inner adapter);
       }
     );
 
@@ -942,20 +934,16 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: get: set:
-          std.Optic.prototype-
-          |> std.fork {
-            run =
-              inner: adapter:
-              adapter.adapt (whole: {
-                fst = whole |> get;
-                snd = whole;
-              }) (pair: pair.snd |> set pair.fst) (adapter.first (inner adapter));
-          };
+    <| std.callable (
+      get: set:
+      self.prototype-
+      |> std.fork {
+        run =
+          inner: adapter:
+          adapter.adapt (whole: {
+            fst = whole |> get;
+            snd = whole;
+          }) (pair: pair.snd |> set pair.fst) (adapter.first (inner adapter));
       }
     );
 
@@ -987,31 +975,27 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: tryGet: build:
-          std.Optic.prototype-
-          |> std.fork {
-            run =
-              inner: adapter:
-              adapter.adapt
-                (
-                  whole:
-                  whole
-                  |> tryGet
-                  |> std.Option.match {
-                    Some = std.Result.Ok;
-                    None = _: std.Result.Err whole;
-                  }
-                )
-                (std.Result.match {
-                  Ok = build;
-                  Err = std.Function.id;
-                })
-                (adapter.left (inner adapter));
-          };
+    <| std.callable (
+      tryGet: build:
+      self.prototype-
+      |> std.fork {
+        run =
+          inner: adapter:
+          adapter.adapt
+            (
+              whole:
+              whole
+              |> tryGet
+              |> std.Option.match {
+                Some = std.Result.Ok;
+                None = _: std.Result.Err whole;
+              }
+            )
+            (std.Result.match {
+              Ok = build;
+              Err = std.Function.id;
+            })
+            (adapter.left (inner adapter));
       }
     );
 
@@ -1063,40 +1047,36 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: tryGet: set:
-          std.Optic.prototype-
-          |> std.fork {
-            run =
-              inner: adapter:
-              adapter.adapt
-                (
-                  whole:
-                  whole
-                  |> tryGet
-                  |> std.Option.match {
-                    Some =
-                      part:
-                      std.Result.Ok {
-                        fst = part;
-                        snd = whole;
-                      };
-                    None = _: std.Result.Err whole;
-                  }
-                )
-                (std.Result.match {
-                  Ok = std.Function.id;
-                  Err = std.Function.id;
-                })
-                (
-                  adapter.left (
-                    adapter.adapt std.Function.id (pair: pair.snd |> set pair.fst) (adapter.first (inner adapter))
-                  )
-                );
-          };
+    <| std.callable (
+      tryGet: set:
+      self.prototype-
+      |> std.fork {
+        run =
+          inner: adapter:
+          adapter.adapt
+            (
+              whole:
+              whole
+              |> tryGet
+              |> std.Option.match {
+                Some =
+                  part:
+                  std.Result.Ok {
+                    fst = part;
+                    snd = whole;
+                  };
+                None = _: std.Result.Err whole;
+              }
+            )
+            (std.Result.match {
+              Ok = std.Function.id;
+              Err = std.Function.id;
+            })
+            (
+              adapter.left (
+                adapter.adapt std.Function.id (pair: pair.snd |> set pair.fst) (adapter.first (inner adapter))
+              )
+            );
       }
     );
 
@@ -1117,15 +1097,11 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: traversable:
-          std.Optic.prototype-
-          |> std.fork {
-            run = inner: adapter: adapter.traverse traversable (inner adapter);
-          };
+    <| std.callable (
+      traversable:
+      self.prototype-
+      |> std.fork {
+        run = inner: adapter: adapter.traverse traversable (inner adapter);
       }
     );
 
@@ -1146,15 +1122,11 @@ std.document ''
         }
       )
     )
-    <| std.object (
-      { std, ... }:
-      {
-        __functor =
-          _: mapper:
-          std.Optic.prototype-
-          |> std.fork {
-            run = inner: adapter: adapter.setOnly mapper (inner adapter);
-          };
+    <| std.callable (
+      mapper:
+      self.prototype-
+      |> std.fork {
+        run = inner: adapter: adapter.setOnly mapper (inner adapter);
       }
     );
 
@@ -1164,7 +1136,7 @@ std.document ''
     indexedTraversable:
     self.prototype-
     |> std.fork {
-      run = inner: adapter: adapter.itraverse indexedTraversable.traverseWithIndex (inner adapter);
+      run = inner: adapter: adapter.itraverse indexedTraversable.itraverse (inner adapter);
     };
 
   indexedTraversal =
@@ -1208,18 +1180,18 @@ std.document ''
     self.Affine (std.List.get position) (value: std.List.update position (std.Function.const value));
 
   filtered =
-    predicate:
-    self.Affine (std.Option.takeIf predicate) (
-      value: whole: predicate whole |> std.Bool.branch value whole
+    pred:
+    self.Affine (std.Option.takeIf pred) (
+      value: whole: pred whole |> std.Bool.branch value whole
     );
 
   ofData = constructor: self.Prism (std.Value.unwrap constructor) constructor;
 
   ifiltered =
-    predicate:
+    pred:
     self.prototype-
     |> std.fork {
-      run = inner: adapter: adapter.ifilter predicate (inner adapter);
+      run = inner: adapter: adapter.ifilter pred (inner adapter);
     };
 
   reindexed =

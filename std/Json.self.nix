@@ -8,7 +8,7 @@ let
   stripMirrors =
     value:
     if std.isObject value then
-      std.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
+      std.keysOf value |> std.Attrs.fromKeys (key: stripMirrors value.${key})
     else if value |> std.Value.lte std.Attrs then
       value |> std.Attrs.map stripMirrors
     else if value |> std.Value.lte std.List then
@@ -17,7 +17,7 @@ let
       value;
 in
 std.document ''
-  JSON value type (`null | Bool | Int | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
+  JSON value type (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
 ''
 <| std.test.suite {
   codec- = (std.metadataOf std.Codec).std.test.spec;
@@ -42,13 +42,13 @@ std.document ''
   ];
 
   cases = {
-    rejectsFunction = std.test.throws ((x: x) |> self.encode);
+    rejectsFunction = std.test.throws ((value: value) |> self.encode);
     rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
     encoderPreMap =
       let
-        encOpt = self.preMap org.nixos.nix.Null.fromOption;
+        encodeOption = self.preMap org.nixos.nix.Null.fromOption;
       in
-      (std.Option.None |> encOpt.encode) |> std.test.eq "null";
+      (std.Option.None |> encodeOption.encode) |> std.test.eq "null";
   };
 }
 <| {
@@ -57,7 +57,7 @@ std.document ''
     std.Value.Variant {
       Null = org.nixos.nix.Null;
       Bool = std.Bool;
-      Int = std.Integer;
+      Integer = std.Integer;
       Float = std.Float;
       String = std.String;
       Array = std.List self;

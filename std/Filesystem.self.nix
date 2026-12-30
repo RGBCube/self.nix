@@ -122,7 +122,7 @@ std.document ''
 }
 <| {
   File =
-    std.document "Prototype for a VFS file (`read`, deriving `readTrimmed` and `readLines`)."
+    std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
     <| std.object (
       { self, std, ... }:
       {
@@ -134,7 +134,7 @@ std.document ''
     );
 
   Dir =
-    std.document "Prototype for an anchored VFS directory whose regular slots are its child entries."
+    std.document "Prototype for an anchored `std.Filesystem` directory whose regular slots are its child entries."
     <| std.object (
       { ... }:
       {

@@ -30,12 +30,12 @@ std.document ''
 
   Value =
     std.document ''
-      TOML value (`Bool | Int | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
+      TOML value (`Bool | Integer | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
     ''
     <| std.Value.Named "std.Toml.Value" (
       std.Value.Variant {
         Bool = std.Bool;
-        Int = std.Integer;
+        Integer = std.Integer;
         Float = std.Float;
         String = std.String;
         Array = std.List self.Value;

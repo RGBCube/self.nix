@@ -17,7 +17,7 @@ let
     else if node |> std.Attrs.containsKey "cases" then
       collectSuite prefix keys node.cases
     else if node |> std.Value.lte std.Attrs then
-      std.keysOf node |> std.List.flatMap (k: collectSuite prefix (keys ++ [ k ]) node.${k})
+      std.keysOf node |> std.List.flatMap (key: collectSuite prefix (keys ++ [ key ]) node.${key})
     else
       [
         {
@@ -29,7 +29,7 @@ let
   collectObject =
     relativePath: object:
     let
-      getTests = meta: (meta ? std.test.suite) |> std.Bool.thenSome meta.std.test.suite;
+      getTests = metadata: (metadata ? std.test.suite) |> std.Bool.thenSome metadata.std.test.suite;
       mirror = std.mirrorOf object;
       path = renderRelativePath relativePath;
       ownTests =
@@ -122,7 +122,7 @@ std.document ''
             2
             3
           ]
-          |> self.forAll "lt2" (x: x < 2)
+          |> self.forAll "lt2" (value: value < 2)
         )
         |> self.eq (self.Outcome.Fail "lt2: failed for 2");
     };
@@ -189,7 +189,7 @@ std.document ''
   spec =
     std.document
       "Attaches a reusable Self test specification prototype to an object mirror under `std.test.spec`."
-      (s: std.metadata { std.test.spec = s; });
+      (spec: std.metadata { std.test.spec = spec; });
 
   okWith = std.document "Asserts that a bool is `true` with a custom failure message." (
     message: cond: if cond then self.Outcome.Pass else self.Outcome.Fail message
@@ -251,61 +251,61 @@ std.document ''
         |> self.okWith "expected ${std.Value.describe object} not to implement ${std.Value.describe interface}"
       );
 
-  equiv = std.document "Asserts `a ≡ b` in the value lattice (`a |> test.equiv b`)." (
-    other: a:
-    a
+  equiv = std.document "Asserts `value ≡ other` in the value lattice (`value |> test.equiv other`)." (
+    other: value:
+    value
     |> std.Value.eq other
-    |> self.okWith "expected ${std.Value.describe a} ≡ ${std.Value.describe other}"
+    |> self.okWith "expected ${std.Value.describe value} ≡ ${std.Value.describe other}"
   );
 
-  notEquiv = std.document "Asserts `a ≢ b` in the value lattice (`a |> test.notEquiv b`)." (
-    other: a:
-    !(a |> std.Value.eq other)
-    |> self.okWith "expected ${std.Value.describe a} ≢ ${std.Value.describe other}"
+  notEquiv = std.document "Asserts `value ≢ other` in the value lattice (`value |> test.notEquiv other`)." (
+    other: value:
+    !(value |> std.Value.eq other)
+    |> self.okWith "expected ${std.Value.describe value} ≢ ${std.Value.describe other}"
   );
 
   forAll =
     std.document
-      "Checks predicate `pred` across every element of `xs` (short-circuiting on first failure)."
+      "Checks predicate `pred` across every element of `list` (short-circuiting on first failure)."
       (
-        label: pred: xs:
-        xs
-        |> std.List.find (x: !pred x)
+        label: pred: list:
+        list
+        |> std.List.find (value: !pred value)
         |> std.Option.mapOr self.Outcome.Pass (
-          x: self.Outcome.Fail "${label}: failed for ${std.Value.describe x}"
+          value: self.Outcome.Fail "${label}: failed for ${std.Value.describe value}"
         )
       );
 
-  forAllPairs = std.document "Checks binary predicate `pred a b` across all pairs in `xs × xs`." (
-    label: pred: xs:
-    xs |> std.List.product xs |> self.forAll label ({ fst, snd }: pred fst snd)
+  forAllPairs = std.document "Checks binary predicate `pred left right` across all pairs in `list × list`." (
+    label: pred: list:
+    list |> std.List.product list |> self.forAll label ({ fst, snd }: pred fst snd)
   );
 
   forAllTriples =
-    std.document "Checks ternary predicate `pred a b c` across all triples in `xs × xs × xs`."
+    std.document "Checks ternary predicate `pred first second third` across all triples in `list × list × list`."
       (
-        label: pred: xs:
-        xs
+        label: pred: list:
+        list
         |> std.List.flatMap (
-          a:
-          xs
-          |> std.List.product xs
+          first:
+          list
+          |> std.List.product list
           |> std.List.map (
             { fst, snd }:
             {
-              inherit a;
-              b = fst;
-              c = snd;
+              inherit first;
+              second = fst;
+              third = snd;
             }
           )
         )
         |> self.forAll label (
           {
-            a,
-            b,
-            c,
+            first,
+            second,
+            third,
           }:
-          pred a b c
+          pred first second third
         )
       );
 

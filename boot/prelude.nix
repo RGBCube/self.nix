@@ -3,16 +3,16 @@
 # readable and completely isolated from Stage-1 / user forks of `std.*`.
 let
   fix =
-    f:
+    fn:
     let
-      fixed = f fixed;
+      fixed = fn fixed;
     in
     fixed;
 in
 fix (prelude: {
   inherit fix;
-  id = x: x;
-  const = x: _: x;
+  id = value: value;
+  const = value: _: value;
 
   Option = {
     None = {
@@ -27,16 +27,16 @@ fix (prelude: {
     unwrap' = prelude.Option.expect' "boot.Option.unwrap': called on None";
     unwrapOr = default: option: if prelude.Option.isSome option then option.__value__ else default;
     map =
-      f: option:
+      fn: option:
       if prelude.Option.isSome option then
-        prelude.Option.Some (f option.__value__)
+        prelude.Option.Some (fn option.__value__)
       else
         prelude.Option.None;
     mapOr =
-      default: f: option:
-      if prelude.Option.isSome option then f option.__value__ else default;
+      default: fn: option:
+      if prelude.Option.isSome option then fn option.__value__ else default;
     flatMap =
-      f: option: if prelude.Option.isSome option then f option.__value__ else prelude.Option.None;
+      fn: option: if prelude.Option.isSome option then fn option.__value__ else prelude.Option.None;
     toList = option: if prelude.Option.isSome option then [ option.__value__ ] else [ ];
   };
 
@@ -46,7 +46,7 @@ fix (prelude: {
 
   List = {
     empty = [ ];
-    isEmpty = xs: xs == [ ];
+    isEmpty = list: list == [ ];
     length = builtins.length;
     head' = builtins.head;
     tail' = builtins.tail;
@@ -58,44 +58,46 @@ fix (prelude: {
     all = builtins.all;
     contains = builtins.elem;
     fold =
-      init: f: xs:
-      builtins.seq init (builtins.foldl' f init xs);
-    filterMap = f: prelude.List.flatMap (x: f x |> prelude.Option.toList);
+      init: fn: list:
+      builtins.seq init (builtins.foldl' fn init list);
+    filterMap = fn: prelude.List.flatMap (item: fn item |> prelude.Option.toList);
     partition =
-      pred: xs:
+      pred: list:
       let
-        split = builtins.partition pred xs;
+        split = builtins.partition pred list;
       in
       {
         matched = split.right;
         rest = split.wrong;
       };
-    unique = prelude.List.fold [ ] (acc: x: if prelude.List.contains x acc then acc else acc ++ [ x ]);
+    unique = prelude.List.fold [ ] (
+      acc: item: if prelude.List.contains item acc then acc else acc ++ [ item ]
+    );
     minBy =
-      lt: xs:
-      if prelude.List.isEmpty xs then
+      lt: list:
+      if prelude.List.isEmpty list then
         prelude.Option.None
       else
         prelude.Option.Some (
-          prelude.List.tail' xs
-          |> prelude.List.fold (prelude.List.head' xs) (best: x: if lt x best then x else best)
+          prelude.List.tail' list
+          |> prelude.List.fold (prelude.List.head' list) (best: item: if lt item best then item else best)
         );
-    min = prelude.List.minBy (a: b: a < b);
-    take = count: xs: builtins.genList (index: builtins.elemAt xs index) count;
+    min = prelude.List.minBy (left: right: left < right);
+    take = count: list: builtins.genList (index: builtins.elemAt list index) count;
     findIndex =
-      pred: xs:
+      pred: list:
       let
-        length = prelude.List.length xs;
-        go =
+        length = prelude.List.length list;
+        step =
           index:
           if index >= length then
             prelude.Option.None
-          else if pred (builtins.elemAt xs index) then
+          else if pred (builtins.elemAt list index) then
             prelude.Option.Some index
           else
-            go (index + 1);
+            step (index + 1);
       in
-      go 0;
+      step 0;
   };
 
   Attrs = {
@@ -104,15 +106,15 @@ fix (prelude: {
     keys = builtins.attrNames;
     values = builtins.attrValues;
     fromEntries = builtins.listToAttrs;
-    map = f: builtins.mapAttrs (_: f);
+    map = fn: builtins.mapAttrs (_: fn);
     containsKey = key: attrs: attrs ? ${key};
     get = key: attrs: (attrs ? ${key}) |> prelude.Bool.thenSome attrs.${key};
     fromKeys =
-      f: keys:
+      fn: keys:
       keys
       |> prelude.List.map (name: {
         inherit name;
-        value = f name;
+        value = fn name;
       })
       |> prelude.Attrs.fromEntries;
     entries =
@@ -122,26 +124,26 @@ fix (prelude: {
   String = {
     join = builtins.concatStringsSep;
     length = builtins.stringLength;
-    startsWith = prefix: s: builtins.substring 0 (prelude.String.length prefix) s == prefix;
+    startsWith = prefix: text: builtins.substring 0 (prelude.String.length prefix) text == prefix;
     endsWith =
-      suffix: s:
+      suffix: text:
       let
-        textLength = prelude.String.length s;
+        textLength = prelude.String.length text;
         suffixLength = prelude.String.length suffix;
       in
       textLength >= suffixLength
-      && builtins.substring (textLength - suffixLength) suffixLength s == suffix;
+      && builtins.substring (textLength - suffixLength) suffixLength text == suffix;
     stripEnd =
-      suffix: s:
+      suffix: text:
       let
-        textLength = prelude.String.length s;
+        textLength = prelude.String.length text;
         suffixLength = prelude.String.length suffix;
       in
       (
         textLength >= suffixLength
-        && builtins.substring (textLength - suffixLength) suffixLength s == suffix
+        && builtins.substring (textLength - suffixLength) suffixLength text == suffix
       )
-      |> prelude.Bool.thenSome (builtins.substring 0 (textLength - suffixLength) s);
-    splitDot = s: builtins.split "\\." s |> prelude.List.filter builtins.isString;
+      |> prelude.Bool.thenSome (builtins.substring 0 (textLength - suffixLength) text);
+    splitDot = text: builtins.split "\\." text |> prelude.List.filter builtins.isString;
   };
 })

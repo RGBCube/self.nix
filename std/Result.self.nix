@@ -12,14 +12,15 @@ std.document ''
     (self.Ok 3)
     (self.Err "e")
   ];
-  x = 5;
-  f = std.Integer.add 1;
-  g = std.Integer.mul 2;
-  u = self.Ok (std.Integer.add 10);
-  v = self.Ok (std.Integer.mul 2);
-  bindF =
-    x: (x |> std.Integer.gt 0) |> std.Bool.branch (self.Ok (x |> std.Integer.add 1)) (self.Err "neg");
-  bindG = x: self.Ok (x |> std.Integer.mul 2);
+  sample = 5;
+  fn1 = std.Integer.add 1;
+  fn2 = std.Integer.mul 2;
+  lifted1 = self.Ok (std.Integer.add 10);
+  lifted2 = self.Ok (std.Integer.mul 2);
+  bind1 =
+    value:
+    (value |> std.Integer.gt 0) |> std.Bool.branch (self.Ok (value |> std.Integer.add 1)) (self.Err "neg");
+  bind2 = value: self.Ok (value |> std.Integer.mul 2);
 
   cases = {
     sequenceOk =
@@ -70,7 +71,7 @@ std.document ''
             }
           ) == self.Err "E"
         &&
-          (self.Err "e" |> self.traverseCases std.Option { Err = s: std.Option.Some "${s}!"; })
+          (self.Err "e" |> self.traverseCases std.Option { Err = text: std.Option.Some "${text}!"; })
           == std.Option.Some (self.Err "e!")
       )
       |> std.test.ok;
@@ -96,19 +97,19 @@ std.document ''
     pure = self.Ok;
 
     mapBoth =
-      f: g:
+      okFn: errFn:
       self.match {
-        Ok = value: self.Ok (f value);
-        Err = error: self.Err (g error);
+        Ok = value: self.Ok (okFn value);
+        Err = err: self.Err (errFn err);
       };
 
-    map = f: self.mapBoth f std.Function.id;
-    mapErr = g: self.mapBoth std.Function.id g;
+    map = fn: self.mapBoth fn std.Function.id;
+    mapErr = fn: self.mapBoth std.Function.id fn;
 
     flatMap =
-      f:
+      fn:
       self.match {
-        Ok = f;
+        Ok = fn;
         inherit (self) Err;
       };
 
@@ -117,22 +118,22 @@ std.document ''
       Err = std.Function.const std.Option.None;
     };
 
-    fromOption = std.document "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.toResult;
+    fromOption = std.document "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `std.Result.toOption`)." std.Option.toResult;
 
     unwrap' = self.match {
       Ok = std.Function.id;
-      Err = error: throw "Result.unwrap': ${toString error}";
+      Err = err: throw "std.Result.unwrap': ${toString err}";
     };
 
     expect' =
       message:
       self.match {
         Ok = std.Function.id;
-        Err = error: throw "${message}: ${toString error}";
+        Err = err: throw "${message}: ${toString err}";
       };
 
     unwrapErr' = self.match {
-      Ok = std.Function.const (throw "Result.unwrapErr': called on Ok");
+      Ok = std.Function.const (throw "std.Result.unwrapErr': called on Ok");
       Err = std.Function.id;
     };
 
@@ -144,23 +145,23 @@ std.document ''
       };
 
     mapOr =
-      default: f:
+      default: fn:
       self.match {
-        Ok = f;
+        Ok = fn;
         Err = std.Function.const default;
       };
 
     fold =
-      init: f:
+      init: fn:
       self.match {
-        Ok = x: f init x;
+        Ok = value: fn init value;
         Err = std.Function.const init;
       };
 
     traverse =
-      applicable: f:
+      applicable: fn:
       self.match {
-        Ok = x: f x |> applicable.map self.Ok;
+        Ok = value: fn value |> applicable.map self.Ok;
         Err = err: applicable.pure (self.Err err);
       };
 
@@ -203,17 +204,17 @@ std.document ''
     };
 
     mapErrOr =
-      default: f:
+      default: fn:
       self.match {
         Ok = std.Function.const default;
-        Err = f;
+        Err = fn;
       };
 
     flatMapErr =
-      f:
+      fn:
       self.match {
         inherit (self) Ok;
-        Err = f;
+        Err = fn;
       };
 
     flattenErr = self.flatMapErr (std.Value.check' self);

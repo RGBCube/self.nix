@@ -1,7 +1,7 @@
 # self.nix
 
 ```sh
-# Run all mirror-attached tests across the entire repo (explicitly local to `l`)
+# Run all mirror-attached tests across the entire repo (explicitly local to `lobby`)
 nix eval --json -f . --apply "lobby: lobby |> lobby.std.test.run'"
 
 # Run tests on any single subtree (paths reported relative to that subtree)

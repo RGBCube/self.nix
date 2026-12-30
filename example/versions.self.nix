@@ -50,7 +50,7 @@ std.test.suite {
 <| {
   sorted = releases |> org.semver.Version.sort |> std.atom;
 
-  latest = releases |> std.List.maxBy (a: b: a |> org.semver.Version.lt b);
+  latest = releases |> std.List.maxBy (left: right: left |> org.semver.Version.lt right);
 
   patches =
     {

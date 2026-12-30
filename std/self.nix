@@ -50,6 +50,14 @@ in
         <| std.resend (prev: prev);
     };
 
+  callable =
+    std.document "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one."
+    <| std.test.suite {
+      callsUnderlying = ((self.callable (value: value + 1)) 41) |> std.test.eq 42;
+      fitsFunction = (self.callable std.Function.id) |> std.test.fits std.Function;
+    }
+    <| (fn: { __functor = _: fn; });
+
   documentOf =
     std.document
       "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
@@ -161,7 +169,7 @@ in
               keyPath: node:
               let
                 subNodes =
-                  node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
+                  node.sub |> self.Attrs.imap (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
                 items =
                   node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
                   |> self.List.unique;
@@ -169,11 +177,13 @@ in
               subNodes
               // (
                 !self.List.isEmpty items
-                |> self.Bool.thenAttrs {
-                  __functor = _: { }: combine keyPath items;
-                  _items = items;
-                  __functionArgs = { };
-                }
+                |> self.Bool.thenAttrs (
+                  self.callable ({ }: combine keyPath items)
+                  // {
+                    _items = items;
+                    __functionArgs = { };
+                  }
+                )
               );
           });
         in
@@ -193,7 +203,7 @@ in
             document = documentOfMetadata mirror.metadata;
             children =
               mirror.slots.children
-              |> self.Attrs.mapWithKey (name: child: walk (relativePath ++ [ name ]) child)
+              |> self.Attrs.imap (name: child: walk (relativePath ++ [ name ]) child)
               |> self.Attrs.filter (
                 child:
                 (child.document |> self.Value.lte self.Option.Some)

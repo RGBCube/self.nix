@@ -1,15 +1,15 @@
 { self, std, ... }:
 let
   firstMismatch =
-    pred: xs:
-    xs
-    |> self.enumerate
+    pred: list:
+    list
+    |> self.itoList
     |> self.find ({ value, ... }: pred value |> std.Bool.not)
     |> std.Option.map ({ index, ... }: index);
-  ltCmp = a: b: a |> std.cmp.lt b;
+  compareLess = left: right: left |> std.cmp.lt right;
 in
 std.document ''
-  List type (`Reducible`, `Chainable`, `Filterable`, `Traversable`, callable as `std.List T`) and pipe-last list operations.
+  List type (`Reducible`, `Chainable`, `Filterable`, `IndexedTraversable`, callable as `std.List Element`) and pipe-last list operations.
 ''
 <| std.test.suite {
   reducible- = (std.metadataOf std.Reducible).std.test.spec;
@@ -26,20 +26,20 @@ std.document ''
       3
     ]
   ];
-  x = 3;
-  f = std.Integer.add 1;
-  g = std.Integer.mul 2;
+  sample = 3;
+  fn1 = std.Integer.add 1;
+  fn2 = std.Integer.mul 2;
   pred = std.Integer.gt 1;
-  u = [
+  lifted1 = [
     (std.Integer.add 1)
     (std.Integer.mul 2)
   ];
-  v = [ (std.Integer.sub 3) ];
-  bindF = x: [
-    x
-    (x |> std.Integer.add 1)
+  lifted2 = [ (std.Integer.sub 3) ];
+  bind1 = value: [
+    value
+    (value |> std.Integer.add 1)
   ];
-  bindG = x: [ (x |> std.Integer.mul 10) ];
+  bind2 = value: [ (value |> std.Integer.mul 10) ];
 
   cases = {
     dualReducible = {
@@ -58,11 +58,11 @@ std.document ''
       (
         3
         |> self.unfold (
-          n:
-          (n > 0)
+          count:
+          (count > 0)
           |> std.Bool.thenSome {
-            value = n;
-            next = n - 1;
+            value = count;
+            next = count - 1;
           }
         )
       )
@@ -73,7 +73,7 @@ std.document ''
       ];
     parameterizedType =
       let
-        ListInt = self std.Integer;
+        ListInteger = self std.Integer;
       in
       (
         [
@@ -81,7 +81,7 @@ std.document ''
           1
           2
         ]
-        |> ListInt.sort
+        |> ListInteger.sort
       )
       |> std.test.eq [
         1
@@ -95,7 +95,7 @@ std.document ''
           2
           3
         ]
-        |> self.traverse std.Option (x: std.Option.Some (x * 2))
+        |> self.traverse std.Option (value: std.Option.Some (value * 2))
       )
       |> std.test.eq (
         std.Option.Some [
@@ -106,8 +106,12 @@ std.document ''
       );
     traverseValidation =
       let
-        checkPos =
-          x: if x > 0 then std.Validation.Valid x else std.Validation.Invalid [ "non-pos:${toString x}" ];
+        checkPositive =
+          value:
+          if value > 0 then
+            std.Validation.Valid value
+          else
+            std.Validation.Invalid [ "non-pos:${toString value}" ];
       in
       (
         [
@@ -116,7 +120,7 @@ std.document ''
           3
           0
         ]
-        |> self.traverse std.Validation checkPos
+        |> self.traverse std.Validation checkPositive
       )
       |> std.test.eq (
         std.Validation.Invalid [
@@ -148,7 +152,7 @@ std.document ''
           5
           2
         ]
-        |> self.takeWhile (x: x < 4)
+        |> self.takeWhile (value: value < 4)
       )
       |> std.test.eq [
         1
@@ -175,20 +179,20 @@ std.document ''
       (
         [
           {
-            k = 1;
-            v = "a";
+            key = 1;
+            value = "a";
           }
           {
-            k = 2;
-            v = "b";
+            key = 2;
+            value = "b";
           }
           {
-            k = 1;
-            v = "c";
+            key = 1;
+            value = "c";
           }
         ]
-        |> self.uniqueBy (std.Integer.by (x: x.k)).eq
-        |> self.map (x: x.v)
+        |> self.uniqueBy (std.Integer.by (entry: entry.key)).eq
+        |> self.map (entry: entry.value)
       )
       |> std.test.eq [
         "a"
@@ -298,28 +302,28 @@ std.document ''
     map = builtins.map;
 
     empty = [ ];
-    combine = ys: xs: xs ++ ys;
+    combine = right: left: left ++ right;
     append = self.combine;
-    pure = x: [ x ];
-    isEmpty = xs: self.length xs |> std.Integer.eq 0;
+    pure = value: [ value ];
+    isEmpty = list: self.length list |> std.Integer.eq 0;
 
     head = self.get 0;
-    head' = xs: xs |> self.head |> std.Option.expect' "List.head': empty list";
-    tail = xs: xs |> std.Option.takeIfNot self.isEmpty |> std.Option.map (self.drop 1);
-    tail' = xs: xs |> self.tail |> std.Option.expect' "List.tail': empty list";
+    head' = list: list |> self.head |> std.Option.expect' "std.List.head': empty list";
+    tail = list: list |> std.Option.takeIfNot self.isEmpty |> std.Option.map (self.drop 1);
+    tail' = list: list |> self.tail |> std.Option.expect' "std.List.tail': empty list";
 
     contains = builtins.elem;
     flatten = builtins.concatLists;
-    filterMap = f: self.flatMap (x: f x |> std.Option.toList);
+    filterMap = fn: self.flatMap (item: fn item |> std.Option.toList);
 
     fold =
-      init: f: xs:
-      builtins.seq init (builtins.foldl' f init xs);
+      init: fn: list:
+      builtins.seq init (builtins.foldl' fn init list);
 
     partition =
-      pred: xs:
+      pred: list:
       let
-        split = builtins.partition pred xs;
+        split = builtins.partition pred list;
       in
       {
         matched = split.right;
@@ -327,124 +331,126 @@ std.document ''
       };
 
     unique = self.fold self.empty (
-      acc: x: (acc |> self.contains x) |> std.Bool.branch acc (acc |> self.append [ x ])
+      acc: item: (acc |> self.contains item) |> std.Bool.branch acc (acc |> self.append [ item ])
     );
 
     minBy =
       std.document "Returns the first minimum element under strict `<` comparator `lt` as `Option`."
         (
-          lt: xs:
-          xs
+          lt: list:
+          list
           |> self.head
           |> std.Option.map (
-            first: xs |> self.tail' |> self.fold first (best: x: lt x best |> std.Bool.branch x best)
+            first: list |> self.tail' |> self.fold first (best: item: lt item best |> std.Bool.branch item best)
           )
         );
-    min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy ltCmp);
+    min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy compareLess);
 
     unfold =
       std.document
-        "Builds a list from an initial `seed` using `step : s -> Option { value; next; }` (dual of `List.fold`)."
+        "Builds a list from an initial `seed` using `step : state -> Option { value; next; }` (dual of `std.List.fold`)."
         (
           step:
           std.Function.fix (
-            go: seed:
+            recurse: seed:
             step seed
             |> std.Option.match {
-              Some = { value, next }: [ value ] |> self.append (go next);
+              Some = { value, next }: [ value ] |> self.append (recurse next);
               None = std.Function.const self.empty;
             }
           )
         );
 
-    repeat = n: x: self.generate (std.Function.const x) (n |> std.Integer.max 0);
+    repeat = count: value: self.generate (std.Function.const value) (count |> std.Integer.max 0);
 
     get =
-      index: xs:
-      ((index |> std.Integer.gte 0) |> std.Bool.and (index |> std.Integer.lt (self.length xs)))
-      |> std.Bool.thenSome (builtins.elemAt xs index);
+      index: list:
+      ((index |> std.Integer.gte 0) |> std.Bool.and (index |> std.Integer.lt (self.length list)))
+      |> std.Bool.thenSome (builtins.elemAt list index);
 
-    enumerate =
-      xs:
+    itoList =
+      list:
       self.generate (index: {
         inherit index;
-        value = xs |> self.get' index;
+        value = list |> self.get' index;
       })
-      <| self.length xs;
+      <| self.length list;
 
-    findMap = f: self.fold std.Option.None (acc: x: acc |> std.Option.or (f x));
+    enumerate = self.itoList;
+
+    findMap = fn: self.fold std.Option.None (acc: item: acc |> std.Option.or (fn item));
     find = pred: self.findMap (std.Option.takeIf pred);
 
     reverse =
-      xs:
+      list:
       let
-        length = self.length xs;
+        length = self.length list;
         lastIndex = length |> std.Integer.sub 1;
       in
-      self.generate (index: xs |> self.get' (lastIndex |> std.Integer.sub index)) length;
+      self.generate (index: list |> self.get' (lastIndex |> std.Integer.sub index)) length;
 
-    traverseWithIndex =
-      applicable: transform: elements:
-      elements
-      |> self.enumerate
+    itraverse =
+      applicable: transform: list:
+      list
+      |> self.itoList
       |> self.fold (applicable.pure self.empty) (
-        accumulator:
+        acc:
         { index, value }:
         applicable.pure (output: updated: output |> self.append [ updated ])
-        |> applicable.apply accumulator
+        |> applicable.apply acc
         |> applicable.apply (transform index value)
       );
 
-    sortBy = std.document "Sorts a list using a strict `<` comparator (`a: b: Bool`)." builtins.sort;
-    sort = std.document "Sorts a list in ascending order using `<`." (self.sortBy ltCmp);
+    sortBy = std.document "Sorts a list using a strict `<` comparator (`left: right: Bool`)." builtins.sort;
+    sort = std.document "Sorts a list in ascending order using `<`." (self.sortBy compareLess);
 
-    last = xs: xs |> self.get (self.length xs |> std.Integer.sub 1);
-    last' = xs: xs |> self.last |> std.Option.expect' "List.last': empty list";
+    last = list: list |> self.get (self.length list |> std.Integer.sub 1);
+    last' = list: list |> self.last |> std.Option.expect' "std.List.last': empty list";
 
     get' =
-      index: xs:
-      xs |> self.get index |> std.Option.expect' "List.get': index ${toString index} out of bounds";
+      index: list:
+      list |> self.get index |> std.Option.expect' "std.List.get': index ${toString index} out of bounds";
 
-    findMap' = f: xs: xs |> self.findMap f |> std.Option.expect' "List.findMap': no matching element";
-    find' = pred: xs: xs |> self.find pred |> std.Option.expect' "List.find': no matching element";
+    findMap' = fn: list: list |> self.findMap fn |> std.Option.expect' "std.List.findMap': no matching element";
+    find' = pred: list: list |> self.find pred |> std.Option.expect' "std.List.find': no matching element";
 
     zipWith =
-      f: ys: xs:
-      self.generate (index: f (xs |> self.get' index) (ys |> self.get' index)) (
-        std.Integer.min (self.length xs) (self.length ys)
+      fn: right: left:
+      self.generate (index: fn (left |> self.get' index) (right |> self.get' index)) (
+        std.Integer.min (self.length left) (self.length right)
       );
 
     zip = self.zipWith (fst: snd: { inherit fst snd; });
 
     unzip =
       std.document
-        "Splits a list of `{ fst; snd; }` pairs into `{ fst; snd; }` lists (dual of `List.zip`)."
+        "Splits a list of `{ fst; snd; }` pairs into `{ fst; snd; }` lists (dual of `std.List.zip`)."
         (pairs: {
           fst = pairs |> self.map ({ fst, ... }: fst);
           snd = pairs |> self.map ({ snd, ... }: snd);
         });
 
     slice =
-      start: end: xs:
+      start: end: list:
       let
-        lo = start |> std.Integer.clamp 0 (self.length xs);
-        hi = end |> std.Integer.clamp lo (self.length xs);
+        lo = start |> std.Integer.clamp 0 (self.length list);
+        hi = end |> std.Integer.clamp lo (self.length list);
       in
-      self.generate (index: xs |> self.get' (lo |> std.Integer.add index)) (hi |> std.Integer.sub lo);
+      self.generate (index: list |> self.get' (lo |> std.Integer.add index)) (hi |> std.Integer.sub lo);
 
-    take = n: self.slice 0 n;
-    drop = n: xs: xs |> self.slice n (self.length xs);
+    take = count: self.slice 0 count;
+    drop = count: list: list |> self.slice count (self.length list);
 
     init =
-      xs:
-      xs
+      list:
+      list
       |> std.Option.takeIfNot self.isEmpty
-      |> std.Option.map (self.slice 0 (self.length xs |> std.Integer.sub 1));
-    init' = xs: xs |> self.init |> std.Option.expect' "List.init': empty list";
+      |> std.Option.map (self.slice 0 (self.length list |> std.Integer.sub 1));
+    init' = list: list |> self.init |> std.Option.expect' "std.List.init': empty list";
 
-    takeWhile = pred: xs: xs |> firstMismatch pred |> std.Option.mapOr xs (stop: xs |> self.take stop);
+    takeWhile = pred: list: list |> firstMismatch pred |> std.Option.mapOr list (stop: list |> self.take stop);
     dropWhile =
-      pred: xs: xs |> firstMismatch pred |> std.Option.mapOr self.empty (stop: xs |> self.drop stop);
+      pred: list: list |> firstMismatch pred |> std.Option.mapOr self.empty (stop: list |> self.drop stop);
 
     range =
       start: end:
@@ -452,76 +458,76 @@ std.document ''
         (end |> std.Integer.sub start) |> std.Integer.max 0
       );
 
-    pushFront = x: xs: [ x ] |> self.append xs;
-    pushBack = x: self.append [ x ];
+    pushFront = value: list: [ value ] |> self.append list;
+    pushBack = value: self.append [ value ];
 
     update =
-      index: f: xs:
+      index: fn: list:
       self.generate (
-        currIndex: xs |> self.get' currIndex |> std.Function.applyIf (currIndex |> std.Integer.eq index) f
-      ) (self.length xs);
+        currIndex: list |> self.get' currIndex |> std.Function.applyIf (currIndex |> std.Integer.eq index) fn
+      ) (self.length list);
 
     update' =
-      index: f: xs:
-      xs
-      |> self.update index f
+      index: fn: list:
+      list
+      |> self.update index fn
       |> std.kernel.throwIf (
-        (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length xs))
-      ) "List.update': index ${toString index} out of bounds";
+        (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length list))
+      ) "std.List.update': index ${toString index} out of bounds";
 
     groupBy =
       key:
       self.fold std.Attrs.empty (
-        acc: x:
+        acc: item:
         let
-          groupKey = key x;
+          groupKey = key item;
           existing = acc |> std.Attrs.get groupKey |> std.Option.unwrapOr self.empty;
         in
-        acc |> std.Attrs.upsert groupKey (existing |> self.append [ x ])
+        acc |> std.Attrs.upsert groupKey (existing |> self.append [ item ])
       );
     isSortedBy =
       std.document
-        "Returns whether `xs` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt b a`)."
+        "Returns whether `list` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt right left`)."
         (
-          lt: xs:
-          xs
+          lt: list:
+          list
           |> self.tail
           |> std.Option.mapOr true (
-            tailList: xs |> self.zip tailList |> self.all ({ fst, snd }: lt snd fst |> std.Bool.not)
+            tailList: list |> self.zip tailList |> self.all ({ fst, snd }: lt snd fst |> std.Bool.not)
           )
         );
-    isSorted = std.document "Returns whether `xs` is sorted in ascending order." (
-      self.isSortedBy ltCmp
+    isSorted = std.document "Returns whether `list` is sorted in ascending order." (
+      self.isSortedBy compareLess
     );
 
-    minBy' = lt: xs: xs |> self.minBy lt |> std.Option.expect' "List.minBy': empty list";
-    min' = xs: xs |> self.min |> std.Option.expect' "List.min': empty list";
+    minBy' = lt: list: list |> self.minBy lt |> std.Option.expect' "std.List.minBy': empty list";
+    min' = list: list |> self.min |> std.Option.expect' "std.List.min': empty list";
 
     maxBy =
       std.document "Returns the first maximum element under strict `<` comparator `lt` as `Option`."
         (
-          lt: xs:
-          xs
+          lt: list:
+          list
           |> self.head
           |> std.Option.map (
-            first: xs |> self.tail' |> self.fold first (acc: x: lt acc x |> std.Bool.branch x acc)
+            first: list |> self.tail' |> self.fold first (acc: item: lt acc item |> std.Bool.branch item acc)
           )
         );
-    maxBy' = lt: xs: xs |> self.maxBy lt |> std.Option.expect' "List.maxBy': empty list";
-    max = std.document "Returns the maximum element using `<` as `Option`." (self.maxBy ltCmp);
-    max' = xs: xs |> self.max |> std.Option.expect' "List.max': empty list";
+    maxBy' = lt: list: list |> self.maxBy lt |> std.Option.expect' "std.List.maxBy': empty list";
+    max = std.document "Returns the maximum element using `<` as `Option`." (self.maxBy compareLess);
+    max' = list: list |> self.max |> std.Option.expect' "std.List.max': empty list";
 
     deduplicateBy =
       std.document
         "Removes consecutive duplicate elements where `eq prev curr` is true, keeping the first of each run."
         (
-          eq: xs:
-          xs
+          eq: list:
+          list
           |> self.head
           |> std.Option.mapOr self.empty (
             first:
             (
-              xs
+              list
               |> self.tail'
               |>
                 self.fold
@@ -530,11 +536,11 @@ std.document ''
                     out = [ first ];
                   }
                   (
-                    acc: x:
+                    acc: item:
                     acc
-                    |> std.Function.applyIfNot (eq acc.prev x) (a: {
-                      prev = x;
-                      out = a.out |> self.append [ x ];
+                    |> std.Function.applyIfNot (eq acc.prev item) (state: {
+                      prev = item;
+                      out = state.out |> self.append [ item ];
                     })
                   )
             ).out
@@ -546,58 +552,58 @@ std.document ''
 
     uniqueBy =
       std.document
-        "Removes duplicate elements anywhere in the list where `eq a b` is true, keeping first occurrences."
+        "Removes duplicate elements anywhere in the list where `eq left right` is true, keeping first occurrences."
         (
           eq:
           self.fold self.empty (
-            acc: x: acc |> std.Function.applyIfNot (acc |> self.any (y: eq y x)) (self.append [ x ])
+            acc: item: acc |> std.Function.applyIfNot (acc |> self.any (seen: eq seen item)) (self.append [ item ])
           )
         );
 
-    count = pred: self.fold 0 (c: x: c |> std.Function.applyIf (pred x) (std.Integer.add 1));
+    count = pred: self.fold 0 (acc: item: acc |> std.Function.applyIf (pred item) (std.Integer.add 1));
 
     intersperse =
       separator:
-      std.Function.applyIfNotBy (xs: self.length xs |> std.Integer.lte 1) (
-        xs:
-        xs
-        |> self.flatMap (x: [
+      std.Function.applyIfNotBy (list: self.length list |> std.Integer.lte 1) (
+        list:
+        list
+        |> self.flatMap (item: [
           separator
-          x
+          item
         ])
         |> self.tail'
       );
 
     chunk =
-      size: xs:
+      size: list:
       (size |> std.Integer.lte 0)
       |> std.Bool.branch self.empty (
         self.generate (
           index:
-          xs
+          list
           |> self.slice (index |> std.Integer.mul size) ((index |> std.Integer.add 1) |> std.Integer.mul size)
-        ) ((self.length xs |> std.Integer.add size |> std.Integer.sub 1) |> std.Integer.div' size)
+        ) ((self.length list |> std.Integer.add size |> std.Integer.sub 1) |> std.Integer.div' size)
       );
 
     chunk' =
-      size: xs:
-      xs
+      size: list:
+      list
       |> self.chunk size
-      |> std.kernel.throwIf (size |> std.Integer.lte 0) "List.chunk': size must be > 0";
+      |> std.kernel.throwIf (size |> std.Integer.lte 0) "std.List.chunk': size must be > 0";
 
     window =
-      size: xs:
-      ((size |> std.Integer.lte 0) |> std.Bool.or (self.length xs |> std.Integer.lt size))
+      size: list:
+      ((size |> std.Integer.lte 0) |> std.Bool.or (self.length list |> std.Integer.lt size))
       |> std.Bool.branch self.empty (
-        self.generate (index: xs |> self.slice index (index |> std.Integer.add size)) (
-          self.length xs |> std.Integer.sub size |> std.Integer.add 1
+        self.generate (index: list |> self.slice index (index |> std.Integer.add size)) (
+          self.length list |> std.Integer.sub size |> std.Integer.add 1
         )
       );
 
     window' =
-      size: xs:
-      xs
+      size: list:
+      list
       |> self.window size
-      |> std.kernel.throwIf (size |> std.Integer.lte 0) "List.window': size must be > 0";
+      |> std.kernel.throwIf (size |> std.Integer.lte 0) "std.List.window': size must be > 0";
   }
 )

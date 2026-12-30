@@ -1,6 +1,6 @@
 { self, std, ... }:
 std.document ''
-  Attribute set type (`Reducible`, `Filterable`, `Traversable`, callable as `std.Attrs V`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `*WithKey` pass keys).
+  Attribute set type (`Reducible`, `Filterable`, `IndexedTraversable`, callable as `std.Attrs Value`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `imap`/`ifilter`/`ifilterMap` and `kmap`/`kfilter`/`kfilterMap` pass keys).
 ''
 <| std.test.suite {
   reducible- = (std.metadataOf std.Reducible).std.test.spec;
@@ -15,9 +15,9 @@ std.document ''
       b = 3;
     }
   ];
-  f = x: x + 1;
-  g = x: x * 2;
-  pred = x: x > 1;
+  fn1 = value: value + 1;
+  fn2 = value: value * 2;
+  pred = value: value > 1;
 
   cases = {
     setPath =
@@ -52,7 +52,7 @@ std.document ''
       |> std.test.eq { a.c = 2; };
     selectAndOmit =
       let
-        m = {
+        sample = {
           a = 1;
           b = 2;
           c = 3;
@@ -60,7 +60,7 @@ std.document ''
       in
       (
         (
-          m
+          sample
           |> self.select [
             "a"
             "c"
@@ -70,7 +70,7 @@ std.document ''
           c = 3;
         }
         &&
-          (m |> self.omit [ "b" ]) == {
+          (sample |> self.omit [ "b" ]) == {
             a = 1;
             c = 3;
           }
@@ -82,7 +82,7 @@ std.document ''
           a = 1;
           b = 2;
         }
-        |> self.mapKeys (k: "k_${k}")
+        |> self.mapKeys (key: "k_${key}")
       )
       |> std.test.eq {
         k_a = 1;
@@ -90,8 +90,9 @@ std.document ''
       };
     traverseValidation =
       let
-        checkPos =
-          x: if x > 0 then std.Validation.Valid x else std.Validation.Invalid [ "bad:${toString x}" ];
+        checkPositive =
+          value:
+          if value > 0 then std.Validation.Valid value else std.Validation.Invalid [ "bad:${toString value}" ];
       in
       (
         {
@@ -99,7 +100,7 @@ std.document ''
           b = -2;
           c = 0;
         }
-        |> self.traverse std.Validation checkPos
+        |> self.traverse std.Validation checkPositive
       )
       |> std.test.eq (
         std.Validation.Invalid [
@@ -120,20 +121,20 @@ std.document ''
     keys = builtins.attrNames;
     values = builtins.attrValues;
     fromEntries = builtins.listToAttrs;
-    mapWithKey = builtins.mapAttrs;
-    mapWithIndex = self.mapWithKey;
-    map = f: builtins.mapAttrs (_: f);
+    imap = builtins.mapAttrs;
+    kmap = self.imap;
+    map = fn: builtins.mapAttrs (_: fn);
 
     fromKeys =
-      f: keys:
+      fn: keys:
       keys
       |> std.List.map (name: {
         inherit name;
-        value = f name;
+        value = fn name;
       })
       |> self.fromEntries;
 
-    entries = attrs: attrs |> self.mapWithKey (name: value: { inherit name value; }) |> self.values;
+    entries = attrs: attrs |> self.imap (name: value: { inherit name value; }) |> self.values;
 
     containsKey = key: attrs: attrs ? ${key};
     get = key: attrs: (attrs |> self.containsKey key) |> std.Bool.thenSome attrs.${key};
@@ -141,48 +142,50 @@ std.document ''
     length = attrs: attrs |> self.keys |> std.List.length;
     isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
     remove = key: self.omit [ key ];
-    omit = std.document "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." (
+    omit = std.document "Drops the listed `keys` from `attrs` (dual of `std.Attrs.select`)." (
       keys: attrs: builtins.removeAttrs attrs keys
     );
     containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
-    get' = key: attrs: attrs |> self.get key |> std.Option.expect' "Attrs.get': missing key '${key}'";
+    get' = key: attrs: attrs |> self.get key |> std.Option.expect' "std.Attrs.get': missing key '${key}'";
 
-    filterWithKey =
+    ifilter =
       pred: attrs:
       attrs
       |> self.omit (
         attrs |> self.keys |> std.List.filter (name: pred name attrs.${name} |> std.Bool.not)
       );
+    kfilter = self.ifilter;
 
-    filterMapWithKey =
-      f: attrs:
+    ifilterMap =
+      fn: attrs:
       attrs
       |> self.entries
       |> std.List.filterMap (
         { name, value }:
-        f name value
+        fn name value
         |> std.Option.map (mapped: {
           inherit name;
           value = mapped;
         })
       )
       |> self.fromEntries;
+    kfilterMap = self.ifilterMap;
 
-    filterMap = f: self.filterMapWithKey (_: f);
+    filterMap = fn: self.ifilterMap (_: fn);
 
     fold =
-      init: f: attrs:
-      attrs |> self.values |> std.List.fold init f;
+      init: fn: attrs:
+      attrs |> self.values |> std.List.fold init fn;
 
-    traverseWithIndex =
+    itraverse =
       applicable: transform: attrs:
       attrs
       |> self.entries
       |> std.List.fold (applicable.pure self.empty) (
-        accumulator:
+        acc:
         { name, value }:
         applicable.pure (record: item: record // { ${name} = item; })
-        |> applicable.apply accumulator
+        |> applicable.apply acc
         |> applicable.apply (transform name value)
       );
 
@@ -192,11 +195,11 @@ std.document ''
       keys: attrs:
       keys
       |> std.List.filterMap (
-        k:
+        key:
         attrs
-        |> self.get k
+        |> self.get key
         |> std.Option.map (value: {
-          name = k;
+          name = key;
           inherit value;
         })
       )
@@ -205,11 +208,11 @@ std.document ''
     intersect = mask: self.select (mask |> self.keys);
 
     zipWith =
-      f: listOfAttrs:
+      fn: listOfAttrs:
       listOfAttrs
       |> std.List.flatMap self.keys
       |> std.List.unique
-      |> self.fromKeys (k: f k (listOfAttrs |> std.List.filterMap (self.get k)));
+      |> self.fromKeys (key: fn key (listOfAttrs |> std.List.filterMap (self.get key)));
 
     upsert =
       key: value: attrs:
@@ -218,16 +221,16 @@ std.document ''
     default = key: value: std.Function.applyIfNotBy (self.containsKey key) (self.upsert key value);
 
     update =
-      key: f: attrs:
-      attrs |> self.get key |> std.Option.mapOr attrs (v: attrs |> self.upsert key (f v));
+      key: fn: attrs:
+      attrs |> self.get key |> std.Option.mapOr attrs (value: attrs |> self.upsert key (fn value));
 
     update' =
-      key: f: attrs:
-      attrs |> self.upsert key (f (attrs |> self.get' key));
+      key: fn: attrs:
+      attrs |> self.upsert key (fn (attrs |> self.get' key));
 
     rename =
       old: new: attrs:
-      attrs |> self.get old |> std.Option.mapOr attrs (v: attrs |> self.remove old |> self.upsert new v);
+      attrs |> self.get old |> std.Option.mapOr attrs (value: attrs |> self.remove old |> self.upsert new value);
 
     getPath =
       path: attrs:
@@ -237,7 +240,7 @@ std.document ''
       path: attrs:
       attrs
       |> self.getPath path
-      |> std.Option.expect' "Attrs.getPath': missing path '${path |> std.String.join "."}'";
+      |> std.Option.expect' "std.Attrs.getPath': missing path '${path |> std.String.join "."}'";
 
     containsPath =
       path: attrs: attrs |> self.getPath path |> std.Option.mapOr false (std.Function.const true);
@@ -249,27 +252,27 @@ std.document ''
           path: value: attrs:
           std.Function.fix
             (
-              go:
-              { p, curr }:
-              p
+              step:
+              { remaining, curr }:
+              remaining
               |> std.List.head
               |> std.Option.match {
                 None = std.Function.const value;
                 Some =
-                  k:
+                  key:
                   let
                     base = (curr |> std.Value.lte self) |> std.Bool.branch curr self.empty;
-                    child = base |> self.get k |> std.Option.unwrapOr self.empty;
+                    child = base |> self.get key |> std.Option.unwrapOr self.empty;
                   in
                   base
-                  |> self.upsert k (go {
-                    p = p |> std.List.tail';
+                  |> self.upsert key (step {
+                    remaining = remaining |> std.List.tail';
                     curr = child;
                   });
               }
             )
             {
-              p = path;
+              remaining = path;
               curr = attrs;
             }
         );
@@ -281,33 +284,33 @@ std.document ''
 
     removePath =
       std.document
-        "Removes the leaf attribute at nested `path` inside `attrs` if present (dual of `Attrs.setPath`)."
+        "Removes the leaf attribute at nested `path` inside `attrs` if present (dual of `std.Attrs.setPath`)."
         (
           path: attrs:
           std.Function.fix
             (
-              go:
-              { p, curr }:
+              step:
+              { remaining, curr }:
               (curr |> std.Value.lte self)
               |> std.Bool.branch (
-                p
+                remaining
                 |> std.List.head
                 |> std.Option.match {
                   None = std.Function.const curr;
                   Some =
-                    k:
+                    key:
                     let
-                      rest = p |> std.List.tail';
+                      rest = remaining |> std.List.tail';
                     in
                     curr
-                    |> self.get k
+                    |> self.get key
                     |> std.Option.mapOr curr (
                       child:
                       std.List.isEmpty rest
-                      |> std.Bool.branch (curr |> self.remove k) (
+                      |> std.Bool.branch (curr |> self.remove key) (
                         curr
-                        |> self.upsert k (go {
-                          p = rest;
+                        |> self.upsert key (step {
+                          remaining = rest;
                           curr = child;
                         })
                       )
@@ -316,18 +319,18 @@ std.document ''
               ) curr
             )
             {
-              p = path;
+              remaining = path;
               curr = attrs;
             }
         );
 
-    mapKeys = std.document "Maps a function over attrset keys (`attrs |> Attrs.mapKeys f`)." (
-      f: attrs:
+    mapKeys = std.document "Maps a function over attrset keys (`attrs |> std.Attrs.mapKeys fn`)." (
+      fn: attrs:
       attrs
       |> self.entries
       |> std.List.map (
         { name, value }: {
-          name = f name;
+          name = fn name;
           inherit value;
         }
       )
@@ -335,9 +338,9 @@ std.document ''
     );
 
     mapEntries =
-      f: attrs:
+      fn: attrs:
       attrs
-      |> self.mapWithKey f
+      |> self.imap fn
       |> self.values
       |> self.fromEntries;
   }

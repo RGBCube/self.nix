@@ -2,7 +2,7 @@
 {
   Producer =
     std.document ''
-      Covariant producer trait (`fa |> map f`), deriving `as`, `void`, `feed`.
+      Covariant producer trait (`wrapped |> map fn`), deriving `as`, `void`, `feed`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -14,8 +14,8 @@
           in
           {
             spec- = std.test.Spec;
-            f = std.Value.abstract std.Function;
-            g = std.Value.abstract std.Function;
+            fn1 = std.Value.abstract std.Function;
+            fn2 = std.Value.abstract std.Function;
 
             cases.std.Producer = {
               conforms = target |> std.test.implements std.Producer;
@@ -28,8 +28,8 @@
                 self.values
                 |> std.test.forAll "std.Producer.composition" (
                   value:
-                  (value |> target.map (std.Function.compose self.f self.g))
-                  |> std.cmp.eq (value |> target.map self.g |> target.map self.f)
+                  (value |> target.map (std.Function.compose self.fn1 self.fn2))
+                  |> std.cmp.eq (value |> target.map self.fn2 |> target.map self.fn1)
                 );
             };
           }
@@ -38,15 +38,15 @@
       <| {
         map = std.Value.abstract std.Function;
 
-        as = value: fa: fa |> self.map (std.Function.const value);
-        void = fa: fa |> self.as std.Unit;
-        feed = x: fa: fa |> self.map (f: f x);
+        as = value: wrapped: wrapped |> self.map (std.Function.const value);
+        void = wrapped: wrapped |> self.as std.Unit;
+        feed = value: wrapped: wrapped |> self.map (fn: fn value);
       }
     );
 
   Consumer =
     std.document ''
-      Contravariant consumer trait (`consumer |> mapInput f`): adapts inputs before feeding them into `consumer`.
+      Contravariant consumer trait (`consumer |> mapInput fn`): adapts inputs before feeding them into `consumer`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -55,17 +55,17 @@
           { self, std, ... }:
           let
             inherit (self) target;
-            # Consumers are often functions; `observe` evaluates `consumer` on a sample input `x`.
+            # Consumers are often functions; `observe` evaluates `consumer` on a sample input.
             sameOn =
               inputs: left: right:
-              inputs |> std.List.all (x: self.observe left x == self.observe right x);
+              inputs |> std.List.all (input: self.observe left input == self.observe right input);
           in
           {
             spec- = std.test.Spec;
             inputs = std.Value.abstract std.List;
-            observe = consumer: x: consumer x;
-            f = std.Value.abstract std.Function;
-            g = std.Value.abstract std.Function;
+            observe = consumer: input: consumer input;
+            fn1 = std.Value.abstract std.Function;
+            fn2 = std.Value.abstract std.Function;
 
             cases.std.Consumer = {
               conforms = target |> std.test.implements std.Consumer;
@@ -78,8 +78,8 @@
                 self.values
                 |> std.test.forAll "std.Consumer.composition" (
                   consumer:
-                  sameOn self.inputs (consumer |> target.mapInput (std.Function.compose self.f self.g)) (
-                    consumer |> target.mapInput self.f |> target.mapInput self.g
+                  sameOn self.inputs (consumer |> target.mapInput (std.Function.compose self.fn1 self.fn2)) (
+                    consumer |> target.mapInput self.fn1 |> target.mapInput self.fn2
                   )
                 );
             };
@@ -104,12 +104,12 @@
             inherit (self) target;
             sameOn =
               inputs: left: right:
-              inputs |> std.List.all (x: self.observe left x == self.observe right x);
+              inputs |> std.List.all (input: self.observe left input == self.observe right input);
           in
           {
             spec- = std.test.Spec;
             inputs = std.Value.abstract std.List;
-            observe = adapter: x: adapter x;
+            observe = adapter: input: adapter input;
             pre1 = std.Value.abstract std.Function;
             pre2 = std.Value.abstract std.Function;
             post1 = std.Value.abstract std.Function;
@@ -176,23 +176,27 @@
           in
           {
             spec- = std.test.Spec;
-            same = a: b: a == b;
+            same = left: right: left == right;
 
             cases.std.Composable = {
               conforms = target |> std.test.implements std.Composable;
               leftIdentity =
-                self.values |> std.test.forAll "std.Composable.leftIdentity" (f: self.same (target.id.pipe f) f);
+                self.values
+                |> std.test.forAll "std.Composable.leftIdentity" (morphism: self.same (target.id.pipe morphism) morphism);
               rightIdentity =
-                self.values |> std.test.forAll "std.Composable.rightIdentity" (f: self.same (f.pipe target.id) f);
+                self.values
+                |> std.test.forAll "std.Composable.rightIdentity" (morphism: self.same (morphism.pipe target.id) morphism);
               associativity =
                 self.values
                 |> std.test.forAllTriples "std.Composable.associativity" (
-                  f: g: h:
-                  self.same ((f.pipe g).pipe h) (f.pipe (g.pipe h))
+                  first: second: third:
+                  self.same ((first.pipe second).pipe third) (first.pipe (second.pipe third))
                 );
               composeDual =
                 self.values
-                |> std.test.forAllPairs "std.Composable.composeDual" (f: g: self.same (g.compose f) (f.pipe g));
+                |> std.test.forAllPairs "std.Composable.composeDual" (
+                  first: second: self.same (second.compose first) (first.pipe second)
+                );
             };
           }
         )
@@ -202,7 +206,7 @@
         pipe = std.Value.abstract std.Function;
 
         compose = prev: prev.pipe self;
-        chain = xs: xs |> std.List.fold self.id (acc: next: acc.pipe next);
+        chain = list: list |> std.List.fold self.id (acc: next: acc.pipe next);
       }
     );
 }

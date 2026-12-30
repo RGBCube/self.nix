@@ -308,7 +308,7 @@ std.test.suite {
       boundInBoundThrows = test.throws (Bound.lt (Bound.lt 3));
       typeNeThrows = test.throws (Bound.ne std.Integer);
       anyNeThrows = test.throws (Bound.ne std.Any);
-      fnNeThrows = test.throws (Bound.ne (x: x));
+      fnNeThrows = test.throws (Bound.ne (value: value));
       nonStringMatchThrows = test.throws (Bound.match 123);
     };
 

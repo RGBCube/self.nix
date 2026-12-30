@@ -1,7 +1,7 @@
 { self, std, ... }:
 std.document ''
-  Accumulating validation (`Valid | Invalid`), an `Applicable` (NOT a `Chainable`) that collects ALL errors using an error `Combinable` (default `std.List`).
-  Use `std.Validation.of Combinable` for a custom error combinable (e.g. `std.String` or `std.List`).
+  Accumulating validation (`Valid | Invalid`), an `Applicable` (NOT a `Chainable`) that collects ALL errors using a `Combinable` (default `std.List`).
+  Call `std.Validation combinable` for a custom error combinable (e.g. `std.Validation std.String`).
 ''
 <| std.test.suite {
   applicable- = (std.metadataOf std.Applicable).std.test.spec;
@@ -13,11 +13,11 @@ std.document ''
     (self.Valid 3)
     (self.Invalid [ "e1" ])
   ];
-  x = 5;
-  f = std.Integer.add 1;
-  g = std.Integer.mul 2;
-  u = self.Valid (std.Integer.add 10);
-  v = self.Valid (std.Integer.mul 3);
+  sample = 5;
+  fn1 = std.Integer.add 1;
+  fn2 = std.Integer.mul 2;
+  lifted1 = self.Valid (std.Integer.add 10);
+  lifted2 = self.Valid (std.Integer.mul 3);
 
   cases = {
     diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
@@ -25,7 +25,8 @@ std.document ''
       let
         checkPort =
           port: if port >= 1 && port <= 65535 then self.Valid port else self.Invalid [ "bad port" ];
-        checkHost = h: if !std.String.isEmpty h then self.Valid h else self.Invalid [ "empty host" ];
+        checkHost =
+          host: if !std.String.isEmpty host then self.Valid host else self.Invalid [ "empty host" ];
         result =
           self.pure (host: port: { inherit host port; })
           |> self.apply (checkHost "")
@@ -54,7 +55,7 @@ std.document ''
       );
     customCombinable =
       let
-        stringValidation = self.of std.String;
+        stringValidation = self std.String;
       in
       (stringValidation.Invalid "a;" |> stringValidation.apply (stringValidation.Invalid "b"))
       |> std.test.eq (stringValidation.Invalid "a;b");
@@ -70,9 +71,9 @@ std.document ''
         && (self.Valid 4 |> self.unwrap') == 4
         && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
         && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
-        && (self.Valid 4 |> self.mapOr 0 (x: x * 2)) == 8
+        && (self.Valid 4 |> self.mapOr 0 (value: value * 2)) == 8
         && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
-        && (self.Invalid [ "e" ] |> self.anyInvalid (xs: !std.List.isEmpty xs))
+        && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
         && (self.Valid 4 |> self.allInvalid (std.Function.const false))
         && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
         && (self.Valid 4 |> self.swap) == self.Invalid 4
@@ -80,17 +81,13 @@ std.document ''
       |> std.test.ok;
   };
 }
-<| {
+<| std.merge (std.callable (combinable: self |> std.fork { inherit combinable; })) {
   applicable- = std.Applicable;
   fallback- = std.Fallback;
   traversable- = std.Traversable;
   variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
-  invalidCombinable = std.List;
-
-  of =
-    std.document "Constructs a `Validation` applicable accumulating errors via `InvalidCombinable`."
-      (InvalidCombinable: self |> std.fork { invalidCombinable = InvalidCombinable; });
+  combinable = std.List;
 
   Valid = std.Value.Data "std.Validation.Valid" std.Any;
   Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
@@ -98,14 +95,14 @@ std.document ''
   pure = self.Valid;
 
   mapBoth =
-    f: g:
+    validFn: invalidFn:
     self.match {
-      Valid = v: self.Valid (f v);
-      Invalid = err: self.Invalid (g err);
+      Valid = value: self.Valid (validFn value);
+      Invalid = err: self.Invalid (invalidFn err);
     };
 
-  map = f: self.mapBoth f std.Function.id;
-  mapInvalid = g: self.mapBoth std.Function.id g;
+  map = fn: self.mapBoth fn std.Function.id;
+  mapInvalid = fn: self.mapBoth std.Function.id fn;
 
   or =
     other:
@@ -115,30 +112,30 @@ std.document ''
     };
 
   apply =
-    va: vf:
-    vf
+    wrapped: wrappedFn:
+    wrappedFn
     |> self.match {
-      Valid = f: va |> self.map f;
+      Valid = fn: wrapped |> self.map fn;
       Invalid =
-        e1:
-        va
+        err1:
+        wrapped
         |> self.match {
-          Valid = std.Function.const (self.Invalid e1);
-          Invalid = e2: self.Invalid (e1 |> self.invalidCombinable.combine e2);
+          Valid = std.Function.const (self.Invalid err1);
+          Invalid = err2: self.Invalid (err1 |> self.combinable.combine err2);
         };
     };
 
   fold =
-    init: f:
+    init: fn:
     self.match {
-      Valid = x: f init x;
+      Valid = value: fn init value;
       Invalid = std.Function.const init;
     };
 
   traverse =
-    applicable: f:
+    applicable: fn:
     self.match {
-      Valid = x: f x |> applicable.map self.Valid;
+      Valid = value: fn value |> applicable.map self.Valid;
       Invalid = err: applicable.pure (self.Invalid err);
     };
 
@@ -173,7 +170,7 @@ std.document ''
 
   unwrap' = self.match {
     Valid = std.Function.id;
-    Invalid = err: throw "Validation.unwrap': ${toString err}";
+    Invalid = err: throw "std.Validation.unwrap': ${toString err}";
   };
 
   expect' =
@@ -184,7 +181,7 @@ std.document ''
     };
 
   unwrapInvalid' = self.match {
-    Valid = std.Function.const (throw "Validation.unwrapInvalid': called on Valid");
+    Valid = std.Function.const (throw "std.Validation.unwrapInvalid': called on Valid");
     Invalid = std.Function.id;
   };
 
@@ -203,17 +200,17 @@ std.document ''
     };
 
   mapOr =
-    default: f:
+    default: fn:
     self.match {
-      Valid = f;
+      Valid = fn;
       Invalid = std.Function.const default;
     };
 
   mapInvalidOr =
-    default: f:
+    default: fn:
     self.match {
       Valid = std.Function.const default;
-      Invalid = f;
+      Invalid = fn;
     };
 
   toOptionInvalid = self.match {

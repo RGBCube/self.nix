@@ -14,13 +14,13 @@ std.document ''
   ];
 
   cases = {
-    disjointFromInt = (self |> std.Value.disjoint std.Integer) |> std.test.ok;
+    disjointFromInteger = (self |> std.Value.disjoint std.Integer) |> std.test.ok;
     divSafe = (5.0 |> self.div 2.0) |> std.test.eq (std.Option.Some 2.5);
     divZero = (5.0 |> self.div 0.0) |> std.test.eq std.Option.None;
     divZeroThrows = std.test.throws (5.0 |> self.div' 0.0);
     parseOk = ("-3.25" |> self.parse) |> std.test.eq (std.Option.Some (-3.25));
     parseSci = ("1.5e2" |> self.parse) |> std.test.eq (std.Option.Some 150.0);
-    parseRejectsInt = ("42" |> self.parse) |> std.test.eq std.Option.None;
+    parseRejectsInteger = ("42" |> self.parse) |> std.test.eq std.Option.None;
     parseThrows = std.test.throws ("abc" |> self.parse');
     floorCeil = ((2.7 |> self.floor) == 2 && (2.3 |> self.ceil) == 3) |> std.test.ok;
   };
@@ -33,26 +33,26 @@ std.document ''
   inherit (std.cmp) eq lt;
   zero = 0.0;
   one = 1.0;
-  add = y: x: x + y;
-  mul = y: x: x * y;
-  neg = x: -x;
+  add = right: left: left + right;
+  mul = right: left: left * right;
+  neg = value: -value;
 
-  div = y: x: y |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (divisor: x / divisor);
-  div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
-  floor = std.document "Rounds a `Float` down to the nearest `Int`." builtins.floor;
-  ceil = std.document "Rounds a `Float` up to the nearest `Int`." builtins.ceil;
+  div = right: left: right |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (divisor: left / divisor);
+  div' = right: left: left |> self.div right |> std.Option.expect' "std.Float.div': division by zero";
+  floor = std.document "Rounds a `std.Float` down to the nearest `std.Integer`." builtins.floor;
+  ceil = std.document "Rounds a `std.Float` up to the nearest `std.Integer`." builtins.ceil;
   toString = builtins.toString;
   parse =
     std.document
       "Parses a base-10 floating-point string (requiring decimal or exponent) into `Option<Float>`."
       (
-        s:
-        (s |> std.Value.lte std.String)
-        |> std.Bool.thenSome s
+        text:
+        (text |> std.Value.lte std.String)
+        |> std.Bool.thenSome text
         |> std.Option.flatMap (
           std.String.match "-?(0|[1-9][0-9]*)(\\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)"
         )
-        |> std.Option.map (std.Function.const (std.Json.decode' s))
+        |> std.Option.map (std.Function.const (std.Json.decode' text))
       );
-  parse' = s: s |> self.parse |> std.Option.expect' "Float.parse': invalid float '${toString s}'";
+  parse' = text: text |> self.parse |> std.Option.expect' "std.Float.parse': invalid float '${toString text}'";
 }

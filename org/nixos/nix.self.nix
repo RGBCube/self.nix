@@ -4,7 +4,7 @@ std.document ''
 ''
 <| std.test.suite {
   nullFits = null |> std.test.fits self.Null;
-  nullNotInt = null |> std.test.notFits std.Integer;
+  nullNotInteger = null |> std.test.notFits std.Integer;
   nullToOptionNull = (null |> self.Null.toOption) |> std.test.eq std.Option.None;
   nullToOptionValue = (42 |> self.Null.toOption) |> std.test.eq (std.Option.Some 42);
   nullFromOptionNone = (std.Option.None |> self.Null.fromOption) |> std.test.eq null;
@@ -214,7 +214,7 @@ std.document ''
       {
         value- = std.Value.Atom "std.String";
 
-        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (s: !builtins.hasContext s);
+        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !builtins.hasContext text);
 
         Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" builtins.hasContext;
 
@@ -230,9 +230,9 @@ std.document ''
 
         hasContext = builtins.hasContext;
         getContext = builtins.getContext;
-        copyContextFrom = src: s: builtins.substring 0 0 src + s;
+        copyContextFrom = source: text: builtins.substring 0 0 source + text;
         discardContext = builtins.unsafeDiscardStringContext;
-        appendContext = ctx: s: builtins.appendContext s ctx;
+        appendContext = context: text: builtins.appendContext text context;
       }
     );
 }
