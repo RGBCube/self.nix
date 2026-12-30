@@ -2,7 +2,7 @@
 {
   std.Equatable =
     std.doc ''
-      Equivalence relation trait (`eq`, deriving `ne` and `mapInput`).
+      Equivalence relation trait (`eq`, deriving `ne` and `by`).
     ''
     <| std.object (
       { self, std, ... }:
@@ -39,7 +39,7 @@
       <| {
         eq = std.Value.abstract std.Callable;
         ne = other: x: !(x |> self.eq other);
-        mapInput =
+        by =
           key:
           std.Equatable
           |> std.fork {

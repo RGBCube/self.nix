@@ -7,7 +7,8 @@
     keys = builtins.attrNames;
     values = builtins.attrValues;
     fromEntries = builtins.listToAttrs;
-    map = builtins.mapAttrs;
+    mapWithKey = builtins.mapAttrs;
+    map = f: builtins.mapAttrs (_: f);
 
     fromKeys =
       f: keys:
@@ -18,7 +19,7 @@
       })
       |> std.Attrs.fromEntries;
 
-    entries = attrs: attrs |> std.Attrs.map (name: value: { inherit name value; }) |> std.Attrs.values;
+    entries = attrs: attrs |> std.Attrs.mapWithKey (name: value: { inherit name value; }) |> std.Attrs.values;
 
     containsKey = key: attrs: attrs ? ${key};
     get = key: attrs: (attrs |> std.Attrs.containsKey key) |> std.Bool.thenSome attrs.${key};

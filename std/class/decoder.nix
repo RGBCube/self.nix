@@ -2,7 +2,7 @@
 {
   std.Decoder =
     std.doc ''
-      Serialization decoder trait (`decode'`, deriving `map`).
+      Serialization decoder trait (`decode'`, deriving `postMap`).
     ''
     <| std.object (
       { self, std, ... }:
@@ -20,7 +20,7 @@
       )
       <| {
         decode' = std.Value.abstract std.Callable;
-        map =
+        postMap =
           f:
           std.Decoder
           |> std.fork {

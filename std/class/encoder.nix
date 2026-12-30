@@ -2,7 +2,7 @@
 {
   std.Encoder =
     std.doc ''
-      Serialization encoder trait (`encode`, deriving `mapInput`).
+      Serialization encoder trait (`encode`, deriving `preMap`).
     ''
     <| std.object (
       { self, std, ... }:
@@ -20,7 +20,7 @@
       )
       <| {
         encode = std.Value.abstract std.Callable;
-        mapInput =
+        preMap =
           f:
           std.Encoder
           |> std.fork {

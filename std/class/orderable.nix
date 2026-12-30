@@ -89,7 +89,7 @@
 
   std.Orderable =
     std.doc ''
-      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `mapInput`, and `thenBy`.
+      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, and `thenBy`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -144,7 +144,7 @@
         sort = xs: xs |> std.List.sortBy (a: b: a |> self.lt b);
         isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
 
-        mapInput =
+        by =
           key:
           std.Orderable
           |> std.fork {

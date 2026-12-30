@@ -1025,7 +1025,7 @@
                   fields =
                     (std.reflect iface).slots.meta
                     |> std.Attrs.filterMap (
-                      _: meta: (meta ? org.self.requires) |> std.Bool.thenSome meta.org.self.requires
+                      meta: (meta ? org.self.requires) |> std.Bool.thenSome meta.org.self.requires
                     );
                 in
                 self.Attrs {

@@ -95,11 +95,11 @@
           );
 
         file = std.doc "Constructs a lazy `std.Vfs.File` object from `{ read; ... }`." (
-          spec: self.File |> std.fork (spec |> std.Attrs.map (_: std.atom))
+          spec: self.File |> std.fork (spec |> std.Attrs.map std.atom)
         );
 
         dir = std.doc "Constructs a lazy, anchored `std.Vfs.Dir` object from `{ <name> = <File | Dir>; }`." (
-          entries: self.Dir |> std.fork (entries |> std.Attrs.map (_: std.atom))
+          entries: self.Dir |> std.fork (entries |> std.Attrs.map std.atom)
         );
 
         isFile = std.doc "Returns whether `node` is a `std.Vfs.File`." (

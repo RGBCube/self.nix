@@ -60,10 +60,10 @@
               2
               3
             ];
-          orderableMapInputAndThenBy =
+          orderableByAndThenBy =
             let
               byAgeThenName =
-                (self.mapInput (u: u.age)).thenBy (std.String.mapInput (u: u.name));
+                (self.by (u: u.age)).thenBy (std.String.by (u: u.name));
               users = [
                 { age = 30; name = "b"; }
                 { age = 20; name = "a"; }

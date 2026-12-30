@@ -17,7 +17,7 @@
           if std.isObject value then
             std.keysOf value |> std.Attrs.fromKeys (k: stripMirrors value.${k})
           else if value |> std.Value.lte std.Attrs then
-            value |> std.Attrs.map (_: stripMirrors)
+            value |> std.Attrs.map stripMirrors
           else if value |> std.Value.lte std.List then
             value |> std.List.map stripMirrors
           else
@@ -48,9 +48,9 @@
         cases = {
           rejectsFunction = std.test.throws ((x: x) |> self.encode);
           rejectsPath = std.test.throws (./json.nix |> self.encode);
-          encoderMapInput =
+          encoderPreMap =
             let
-              encOpt = self.mapInput org.nixos.nix.Null.fromOption;
+              encOpt = self.preMap org.nixos.nix.Null.fromOption;
             in
             (std.Option.None |> encOpt.encode) |> std.test.eq "null";
         };

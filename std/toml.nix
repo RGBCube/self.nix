@@ -21,9 +21,9 @@
             |> std.test.eq {
               pkg.name = "self";
             };
-          decoderMap =
+          decoderPostMap =
             let
-              pkgName = self.map (doc: doc.pkg.name);
+              pkgName = self.postMap (doc: doc.pkg.name);
             in
             ("[pkg]\nname = \"self\"\n" |> pkgName.decode') |> std.test.eq "self";
         };

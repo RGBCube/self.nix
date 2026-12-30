@@ -431,7 +431,7 @@
         parentViews =
           collected.resolvedParents
           |> std.Attrs.map (
-            _: resolved:
+            resolved:
             std.kernel.runtime.instantiate {
               inherit
                 baseStd

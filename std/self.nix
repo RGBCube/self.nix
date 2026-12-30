@@ -109,7 +109,7 @@
                       sub =
                         self.keysOf tagNode
                         |> self.Attrs.fromKeys (key: t.fromTagTrie item tagNode.${key})
-                        |> self.Attrs.filter (_: child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
+                        |> self.Attrs.filter (child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
                     }
                   else
                     t.empty;
@@ -163,7 +163,7 @@
                 materialize =
                   keyPath: node:
                   let
-                    subNodes = node.sub |> self.Attrs.map (key: subTree: subTree |> t.materialize (keyPath ++ [ key ]));
+                    subNodes = node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> t.materialize (keyPath ++ [ key ]));
                     items =
                       node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
                       |> self.List.unique;
@@ -197,14 +197,14 @@
                 doc = docOfMeta m.meta;
                 children =
                   m.slots.children
-                  |> self.Attrs.map (_: walk)
+                  |> self.Attrs.map walk
                   |> self.Attrs.filter (
-                    _: child:
+                    child:
                     (child.doc |> self.Value.lte self.Option.Some)
                     || !self.Attrs.isEmpty child.slots
                     || !self.Attrs.isEmpty child.children
                   );
-                slots = m.slots.meta |> self.Attrs.filterMap (_: docOfMeta);
+                slots = m.slots.meta |> self.Attrs.filterMap docOfMeta;
               in
               {
                 path = self.pathOf node;

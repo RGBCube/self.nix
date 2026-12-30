@@ -2,12 +2,14 @@
 {
   std.Attrs =
     std.doc ''
-      Attribute set type (`Reducible`, callable as `std.Attrs V`, plus `Values` `Traversable`) and pipe-last attrs operations.
+      Attribute set type (`Reducible`, `Filterable`, `Traversable`, callable as `std.Attrs V`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `*WithKey` pass keys).
     ''
     <| std.object (
       { self, std, ... }:
       std.test.suite {
         reducible- = std.test.specOf std.Reducible;
+        filterable- = std.test.specOf std.Filterable;
+        traversable- = std.test.specOf std.Traversable;
         target = self;
         values = [
           { }
@@ -17,6 +19,9 @@
             b = 3;
           }
         ];
+        f = x: x + 1;
+        g = x: x * 2;
+        pred = x: x > 1;
 
         cases = {
           setPath =
@@ -76,7 +81,7 @@
                 b = -2;
                 c = 0;
               }
-              |> self.Values.traverse V checkPos
+              |> self.traverse V checkPos
             )
             |> std.test.eq (
               V.Invalid [
@@ -90,6 +95,8 @@
         std.Value.Parameterized (A: A std.Any) (type: std.Value.Attrs { rest = type; })
         // {
           reducible- = std.Reducible;
+          filterable- = std.Filterable;
+          traversable- = std.Traversable;
 
         length = attrs: attrs |> self.keys |> std.List.length;
         remove = key: attrs: builtins.removeAttrs attrs [ key ];
@@ -99,11 +106,11 @@
         containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
         get' = key: attrs: attrs |> self.get key |> std.Option.expect' "Attrs.get': missing key '${key}'";
 
-        filter =
+        filterWithKey =
           pred: attrs:
           attrs |> self.omit (attrs |> self.keys |> std.List.filter (name: !pred name attrs.${name}));
 
-        filterMap =
+        filterMapWithKey =
           f: attrs:
           attrs
           |> self.entries
@@ -116,6 +123,22 @@
             })
           )
           |> self.fromEntries;
+
+        filterMap = f: self.filterMapWithKey (_: f);
+
+        fold =
+          init: f: attrs:
+          attrs |> self.values |> std.List.fold init f;
+
+        traverse =
+          A: f: attrs:
+          attrs
+          |> self.entries
+          |> std.List.fold (A.pure self.empty) (
+            acc:
+            { name, value }:
+            A.pure (m: v: m // { ${name} = v; }) |> A.apply acc |> A.apply (f value)
+          );
 
         append = overrides: base: base // overrides;
         intersect = mask: attrs: builtins.intersectAttrs mask attrs;
@@ -235,56 +258,12 @@
           |> self.fromEntries
         );
 
-        mapValues = std.doc "Maps a function over attrset values (`attrs |> Attrs.mapValues f`)." (
-          f: self.map (_: f)
-        );
-
         mapEntries =
           f: attrs:
           attrs
-          |> self.map f
+          |> self.mapWithKey f
           |> self.values
           |> self.fromEntries;
-
-        Values =
-          std.doc "Value-focused `Producer`, `Filterable`, `Foldable`, and `Traversable` dictionary for attrsets (like Haskell's `Map k`)."
-          <| std.object (
-            { self, std, ... }:
-            std.test.suite {
-              filterable- = std.test.specOf std.Filterable;
-              traversable- = std.test.specOf std.Traversable;
-              target = self;
-              values = [
-                { }
-                {
-                  a = 1;
-                  b = 2;
-                }
-              ];
-              f = x: x + 1;
-              g = x: x * 2;
-              pred = x: x > 1;
-            }
-            <| {
-              filterable- = std.Filterable;
-              traversable- = std.Traversable;
-
-              map = std.Attrs.mapValues;
-              filterMap = f: std.Attrs.filterMap (_: f);
-              fold =
-                init: f: attrs:
-                attrs |> std.Attrs.values |> std.List.fold init f;
-              traverse =
-                A: f: attrs:
-                attrs
-                |> std.Attrs.entries
-                |> std.List.fold (A.pure std.Attrs.empty) (
-                  acc:
-                  { name, value }:
-                  A.pure (m: v: m // { ${name} = v; }) |> A.apply acc |> A.apply (f value)
-                );
-            }
-          );
       }
       )
     );
