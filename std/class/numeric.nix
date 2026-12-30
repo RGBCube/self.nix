@@ -64,15 +64,19 @@
         neg = std.Value.abstract std.Callable;
 
         sub = y: x: x |> self.add (self.neg y);
-        abs = x: if x |> self.lt self.zero then self.neg x else x;
+        abs = x: (x |> self.lt self.zero) |> std.Bool.branch (self.neg x) x;
         signum =
           x:
-          if x |> self.lt self.zero then
-            self.neg self.one
-          else if x |> self.gt self.zero then
-            self.one
-          else
-            self.zero;
+          (x |> self.lt self.zero)
+          |> std.Bool.match {
+            true = self.neg self.one;
+            false =
+              (x |> self.gt self.zero)
+              |> std.Bool.match {
+                true = self.one;
+                false = self.zero;
+              };
+          };
 
         sum = xs: xs |> self.Sum.concat;
         product = xs: xs |> self.Product.concat;

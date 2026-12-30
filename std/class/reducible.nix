@@ -39,7 +39,7 @@
 
         empty = std.Value.abstract std.Any;
         concat = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.append x);
-        when = cond: x: if cond then x else self.empty;
+        when = cond: x: cond |> std.Bool.branch x self.empty;
         times = n: x: std.List.repeat n x |> self.concat;
 
         Dual =

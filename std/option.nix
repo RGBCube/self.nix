@@ -122,7 +122,13 @@
           other: opt:
           opt
           |> self.match {
-            Some = std.Function.const (if other |> std.Value.lte self.Some then self.None else opt);
+            Some = std.Function.const (
+              other
+              |> self.match {
+                Some = std.Function.const self.None;
+                None = std.Function.const opt;
+              }
+            );
             None = std.Function.const other;
           };
 

@@ -46,7 +46,14 @@
         Greater = std.Value.Unit "std.Ordering.Greater";
 
         empty = self.Equal;
-        append = b: a: if a == self.Equal then b else a;
+        append =
+          b: a:
+          a
+          |> self.match {
+            Less = std.Function.const self.Less;
+            Equal = std.Function.const b;
+            Greater = std.Function.const self.Greater;
+          };
 
         minBound = self.Less;
         maxBound = self.Greater;
@@ -131,13 +138,29 @@
         equatable- = std.Equatable;
 
         compare = std.Value.abstract std.Callable;
-        eq = other: x: (x |> self.compare other) == std.Ordering.Equal;
-        lt = other: x: (x |> self.compare other) == std.Ordering.Less;
-        lte = other: x: (x |> self.compare other) != std.Ordering.Greater;
-        gt = other: x: (x |> self.compare other) == std.Ordering.Greater;
-        gte = other: x: (x |> self.compare other) != std.Ordering.Less;
-        min = other: x: if x |> self.lte other then x else other;
-        max = other: x: if x |> self.gte other then x else other;
+        eq =
+          other: x:
+          x
+          |> self.compare other
+          |> std.Ordering.match {
+            Less = std.Function.const false;
+            Equal = std.Function.const true;
+            Greater = std.Function.const false;
+          };
+        lt =
+          other: x:
+          x
+          |> self.compare other
+          |> std.Ordering.match {
+            Less = std.Function.const true;
+            Equal = std.Function.const false;
+            Greater = std.Function.const false;
+          };
+        gt = other: x: other |> self.lt x;
+        lte = other: x: x |> self.gt other |> std.Bool.not;
+        gte = other: x: x |> self.lt other |> std.Bool.not;
+        min = other: x: (x |> self.lte other) |> std.Bool.branch x other;
+        max = other: x: (x |> self.gte other) |> std.Bool.branch x other;
         clamp =
           lo: hi: x:
           x |> self.max lo |> self.min hi;

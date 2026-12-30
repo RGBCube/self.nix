@@ -38,7 +38,7 @@
       )
       <| {
         eq = std.Value.abstract std.Callable;
-        ne = other: x: !(x |> self.eq other);
+        ne = other: x: x |> self.eq other |> std.Bool.not;
         by =
           key: eqDict:
           std.Equatable

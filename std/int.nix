@@ -89,8 +89,8 @@
         steppable- = std.Steppable;
 
         compare = std.Ordering.fromCmp;
-        next = x: std.Option.Some (x + 1);
-        prev = x: std.Option.Some (x - 1);
+        next = x: std.Option.Some (x |> self.add 1);
+        prev = x: std.Option.Some (x |> self.sub 1);
         zero = 0;
         one = 1;
         add = std.doc "Adds `y` to `x` (`x |> Int.add y`)." (y: x: x + y);
@@ -98,15 +98,15 @@
         neg = x: -x;
 
         div = std.doc "Safe integer division (`Option.None` on divide by zero)." (
-          y: x: (y != 0) |> std.Bool.thenSome (builtins.div x y)
+          y: x: (y |> self.ne 0) |> std.Bool.thenSome (builtins.div x y)
         );
         div' = y: x: x |> self.div y |> std.Option.expect' "Int.div': division by zero";
         mod = std.doc "Safe integer remainder (`Option.None` on divide by zero)." (
-          y: x: (y != 0) |> std.Bool.thenSome (x - (builtins.div x y) * y)
+          y: x: (y |> self.ne 0) |> std.Bool.thenSome (x - (builtins.div x y) * y)
         );
         mod' = y: x: x |> self.mod y |> std.Option.expect' "Int.mod': division by zero";
-        isEven = x: (x |> self.mod' 2) == 0;
-        isOdd = x: (x |> self.mod' 2) != 0;
+        isEven = x: x |> self.mod' 2 |> self.eq 0;
+        isOdd = x: x |> self.mod' 2 |> self.ne 0;
         toString = builtins.toString;
         toFloat = std.doc "Converts an `Int` to a `Float` explicitly (`42 |> Int.toFloat == 42.0`)." (x: x + 0.0);
         parse = std.doc "Parses a base-10 integer string into `Option<Int>`." (
