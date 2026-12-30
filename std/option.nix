@@ -65,6 +65,14 @@
               (self.Some 9)
             ])
             |> std.test.eq (self.Some 7);
+          takeIfAndNot =
+            (
+              (5 |> self.takeIf (x: x > 0)) == self.Some 5
+              && ((-1) |> self.takeIf (x: x > 0)) == self.None
+              && (5 |> self.takeIfNot (x: x < 0)) == self.Some 5
+              && ((-1) |> self.takeIfNot (x: x < 0)) == self.None
+            )
+            |> std.test.ok;
         };
       }
       <| (
@@ -88,6 +96,14 @@
         pure = self.Some;
         empty = self.None;
         filterMap = self.flatMap;
+
+        takeIf = std.doc "Returns `Some x` if `pred x` is true, else `None`." (
+          pred: x: pred x |> std.Bool.thenSome x
+        );
+
+        takeIfNot = std.doc "Returns `Some x` if `pred x` is false, else `None`." (
+          pred: x: pred x |> std.Bool.not |> std.Bool.thenSome x
+        );
 
         or =
           other:

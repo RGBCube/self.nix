@@ -288,26 +288,26 @@
             );
 
         append = ys: xs: xs ++ ys;
+        isEmpty = xs: self.length xs |> std.Int.eq 0;
 
         unfold = std.doc "Builds a list from an initial `seed` using `step : s -> Option { value; next; }` (dual of `List.fold`)." (
           step:
-          let
-            go =
-              seed:
-              step seed
-              |> std.Option.match {
-                Some = { value, next }: [ value ] ++ go next;
-                None = std.Function.const self.empty;
-              };
-          in
-          go
+          std.Function.fix (
+            go: seed:
+            step seed
+            |> std.Option.match {
+              Some = { value, next }: [ value ] |> self.append (go next);
+              None = std.Function.const self.empty;
+            }
+          )
         );
 
-        repeat = n: x: self.generate (std.Function.const x) (if n > 0 then n else 0);
+        repeat = n: x: self.generate (std.Function.const x) (n |> std.Int.max 0);
 
         get =
           index: xs:
-          (index >= 0 && index < self.length xs) |> std.Bool.thenSome (builtins.elemAt xs index);
+          ((index |> std.Int.gte 0) |> std.Bool.and (index |> std.Int.lt (self.length xs)))
+          |> std.Bool.thenSome (builtins.elemAt xs index);
 
         enumerate =
           xs:
@@ -317,8 +317,7 @@
           })
           <| self.length xs;
 
-        findMap =
-          f: self.fold std.Option.None (acc: x: if acc |> std.Value.lte std.Option.Some then acc else f x);
+        findMap = f: self.fold std.Option.None (acc: x: acc |> std.Option.or (f x));
         find = pred: self.findMap (x: pred x |> std.Bool.thenSome x);
 
         reverse =
@@ -377,7 +376,10 @@
           self.generate (i: xs |> self.get' (k + i)) (len - k);
 
         init =
-          xs: !self.isEmpty xs |> std.Bool.thenSome (self.generate (i: xs |> self.get' i) (self.length xs - 1));
+          xs:
+          self.isEmpty xs
+          |> std.Bool.not
+          |> std.Bool.thenSome (self.generate (i: xs |> self.get' i) (self.length xs |> std.Int.sub 1));
         init' = xs: xs |> self.init |> std.Option.expect' "List.init': empty list";
 
         takeWhile =
@@ -385,16 +387,18 @@
           let
             stop = xs |> firstMismatch pred;
           in
-          if stop < 0 then xs else xs |> self.take stop;
+          (stop |> std.Int.lt 0) |> std.Bool.branch xs (xs |> self.take stop);
 
         dropWhile =
           pred: xs:
           let
             stop = xs |> firstMismatch pred;
           in
-          if stop < 0 then self.empty else xs |> self.drop stop;
+          (stop |> std.Int.lt 0) |> std.Bool.branch self.empty (xs |> self.drop stop);
 
-        range = start: end: self.generate (i: start + i) (if end > start then end - start else 0);
+        range =
+          start: end:
+          self.generate (i: start |> std.Int.add i) ((end |> std.Int.sub start) |> std.Int.max 0);
 
         pushFront = x: xs: [ x ] ++ xs;
         pushBack = x: xs: xs ++ [ x ];
@@ -464,13 +468,11 @@
 
         maxBy = std.doc "Returns the first maximum element under strict `<` comparator `lt` as `Option`." (
           lt: xs:
-          if self.isEmpty xs then
-            std.Option.None
-          else
-            xs
-            |> self.tail'
-            |> self.fold (self.head' xs) (acc: x: if lt acc x then x else acc)
-            |> std.Option.Some
+          xs
+          |> self.head
+          |> std.Option.map (
+            first: xs |> self.tail' |> self.fold first (acc: x: lt acc x |> std.Bool.branch x acc)
+          )
         );
         maxBy' = lt: xs: xs |> self.maxBy lt |> std.Option.expect' "List.maxBy': empty list";
         max = std.doc "Returns the maximum element using `<` as `Option`." (self.maxBy (a: b: a < b));
@@ -569,38 +571,38 @@
               ).out
             );
 
-        count = pred: self.fold 0 (c: x: if pred x then c + 1 else c);
+        count = pred: self.fold 0 (c: x: c |> std.Function.applyIf (pred x) (std.Int.add 1));
 
         intersperse =
-          sep: xs:
-          if self.length xs <= 1 then
-            xs
-          else
+          sep:
+          std.Function.applyIfNotBy (xs: self.length xs |> std.Int.lte 1) (
+            xs:
             xs
             |> self.flatMap (x: [
               sep
               x
             ])
-            |> self.tail';
+            |> self.tail'
+          );
 
         chunk =
           size: xs:
-          if size <= 0 then
-            self.empty
-          else
+          (size |> std.Int.lte 0)
+          |> std.Bool.branch self.empty (
             self.generate (i: xs |> self.slice (i * size) ((i + 1) * size)) (
               (self.length xs + size - 1) |> std.Int.div' size
-            );
+            )
+          );
 
         chunk' =
           size: xs: xs |> self.chunk size |> std.kernel.throwIf (size <= 0) "List.chunk': size must be > 0";
 
         window =
           size: xs:
-          if size <= 0 || self.length xs < size then
-            self.empty
-          else
-            self.generate (i: xs |> self.slice i (i + size)) (self.length xs - size + 1);
+          ((size |> std.Int.lte 0) |> std.Bool.or (self.length xs |> std.Int.lt size))
+          |> std.Bool.branch self.empty (
+            self.generate (i: xs |> self.slice i (i + size)) (self.length xs - size + 1)
+          );
 
         window' =
           size: xs: xs |> self.window size |> std.kernel.throwIf (size <= 0) "List.window': size must be > 0";

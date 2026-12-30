@@ -76,8 +76,8 @@
           cond |> self.branch cases."true" cases."false"
         );
 
-        meet = b: a: a && b;
-        join = b: a: a || b;
+        meet = b: a: a |> self.branch b false;
+        join = b: a: a |> self.branch true b;
         and = std.doc "Boolean conjunction (`a |> Bool.and b`, alias of `meet`)." (b: a: a |> self.meet b);
         or = std.doc "Boolean disjunction (`a |> Bool.or b`, alias of `join`)." (b: a: a |> self.join b);
         lte = b: a: a |> self.not |> self.or b;

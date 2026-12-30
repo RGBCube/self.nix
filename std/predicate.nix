@@ -73,9 +73,9 @@
         always = std.Function.const true;
         never = std.Function.const false;
 
-        not = p: x: !(p x);
-        and = p2: p1: x: p1 x && p2 x;
-        or = p2: p1: x: p1 x || p2 x;
+        not = p: x: p x |> std.Bool.not;
+        and = p2: p1: x: p1 x |> std.Bool.and (p2 x);
+        or = p2: p1: x: p1 x |> std.Bool.or (p2 x);
 
         mapInput = f: p: x: p (f x);
 

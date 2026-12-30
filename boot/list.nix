@@ -44,11 +44,10 @@
 
       minBy = std.doc "Returns the first minimum element under strict `<` comparator `lt` as `Option`." (
         lt: xs:
-        self.isEmpty xs
-        |> std.Bool.branch std.Option.None (
-          std.Option.Some (
-            xs |> self.fold (builtins.head xs) (best: x: lt x best |> std.Bool.branch x best)
-          )
+        xs
+        |> self.head
+        |> std.Option.map (
+          first: xs |> self.tail' |> self.fold first (best: x: lt x best |> std.Bool.branch x best)
         )
       );
       min = std.doc "Returns the minimum element using `<` as `Option`." (self.minBy (a: b: a < b));

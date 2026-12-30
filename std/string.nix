@@ -87,15 +87,17 @@
             (pattern: s: builtins.match pattern s |> org.nixos.nix.Null.toOption);
 
         append = b: a: a + b;
+        isEmpty = s: s |> self.length |> std.Int.eq 0;
         compare = std.Ordering.fromCmp;
+        inherit (std.cmp) eq lt;
 
         slice =
           start: end: s:
           let
             lo = start |> std.Int.max 0;
-            len = end - lo;
+            len = (end |> std.Int.sub lo) |> std.Int.max 0;
           in
-          builtins.substring lo (if len > 0 then len else 0) s;
+          builtins.substring lo len s;
 
         stripStart =
           prefix: s:
@@ -115,7 +117,9 @@
 
         chars = s: std.List.generate (i: builtins.substring i 1 s) (self.length s);
 
-        contains = sub: s: self.isEmpty sub || (s |> self.replace sub "") != s;
+        contains =
+          sub: s:
+          self.isEmpty sub |> std.Bool.or ((s |> self.replace sub "") |> self.ne s);
 
         split =
           let
@@ -135,9 +139,8 @@
             "Splits `s` into lines on `\\n` or `\\r\\n` (matching Rust's `str::lines`: ignores a single trailing newline, preserves bare `\\r`)."
             (
               s:
-              if self.isEmpty s then
-                std.List.empty
-              else
+              self.isEmpty s
+              |> std.Bool.branch std.List.empty (
                 let
                   trimmed =
                     s
@@ -148,6 +151,7 @@
                 builtins.split "\r?\n" trimmed
                 |> std.List.filter (std.Value.lte self)
                 |> std.List.map (org.nixos.nix.String.copyContextFrom s)
+              )
             );
 
         words =
@@ -161,32 +165,17 @@
         trim = trimMatch "[ \t\r\n]*(.*[^ \t\r\n])[ \t\r\n]*";
 
         trimStartMatches = std.doc "Repeatedly strips literal substring `pat` from the start of `s`." (
-          pat: s:
-          let
-            lenS = self.length s;
-            lenP = self.length pat;
-            go =
-              start:
-              if start + lenP <= lenS && builtins.substring start lenP s == pat then
-                go (start + lenP)
-              else
-                builtins.substring start (-1) s;
-          in
-          if lenP == 0 then s else go 0
+          pat:
+          std.Function.applyIfNot (self.isEmpty pat) (
+            std.Function.fix (go: s: s |> self.stripStart pat |> std.Option.mapOr s go)
+          )
         );
 
         trimEndMatches = std.doc "Repeatedly strips literal substring `pat` from the end of `s`." (
-          pat: s:
-          let
-            lenP = self.length pat;
-            go =
-              end:
-              if end >= lenP && builtins.substring (end - lenP) lenP s == pat then
-                go (end - lenP)
-              else
-                builtins.substring 0 end s;
-          in
-          if lenP == 0 then s else go (self.length s)
+          pat:
+          std.Function.applyIfNot (self.isEmpty pat) (
+            std.Function.fix (go: s: s |> self.stripEnd pat |> std.Option.mapOr s go)
+          )
         );
 
         trimMatches = std.doc "Repeatedly strips literal substring `pat` from both ends of `s`." (
@@ -194,50 +183,31 @@
         );
 
         trimStartAny = std.doc "Repeatedly strips any substring in list `pats` from the start of `s`." (
-          pats: s:
+          pats:
           let
             nonEmpty =
-              pats
-              |> std.Value.check' (std.List self)
-              |> std.List.filter (p: !self.isEmpty p)
-              |> std.List.map (p: {
-                inherit p;
-                len = self.length p;
-              });
-            lenS = self.length s;
-            go =
-              start:
-              nonEmpty
-              |> std.List.find ({ p, len }: start + len <= lenS && builtins.substring start len s == p)
-              |> std.Option.match {
-                Some = { len, ... }: go (start + len);
-                None = std.Function.const (builtins.substring start (-1) s);
-              };
+              pats |> std.Value.check' (std.List self) |> std.List.filter (p: self.isEmpty p |> std.Bool.not);
           in
-          if std.List.isEmpty nonEmpty then s else go 0
+          std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
+            std.Function.fix (
+              go: s:
+              nonEmpty |> std.List.findMap (p: s |> self.stripStart p) |> std.Option.mapOr s go
+            )
+          )
         );
 
         trimEndAny = std.doc "Repeatedly strips any substring in list `pats` from the end of `s`." (
-          pats: s:
+          pats:
           let
             nonEmpty =
-              pats
-              |> std.Value.check' (std.List self)
-              |> std.List.filter (p: !self.isEmpty p)
-              |> std.List.map (p: {
-                inherit p;
-                len = self.length p;
-              });
-            go =
-              end:
-              nonEmpty
-              |> std.List.find ({ p, len }: end >= len && builtins.substring (end - len) len s == p)
-              |> std.Option.match {
-                Some = { len, ... }: go (end - len);
-                None = std.Function.const (builtins.substring 0 end s);
-              };
+              pats |> std.Value.check' (std.List self) |> std.List.filter (p: self.isEmpty p |> std.Bool.not);
           in
-          if std.List.isEmpty nonEmpty then s else go (self.length s)
+          std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
+            std.Function.fix (
+              go: s:
+              nonEmpty |> std.List.findMap (p: s |> self.stripEnd p) |> std.Option.mapOr s go
+            )
+          )
         );
 
         trimAny = std.doc "Repeatedly strips any substring in list `pats` from both ends of `s`." (
@@ -245,30 +215,24 @@
         );
 
         trimStartBy = std.doc "Repeatedly strips leading 1-char strings matching `pred` from `s`." (
-          pred: s:
-          let
-            lenS = self.length s;
-            go =
-              start:
-              if start < lenS && pred (builtins.substring start 1 s) then
-                go (start + 1)
-              else
-                builtins.substring start (-1) s;
-          in
-          go 0
+          pred:
+          std.Function.fix (
+            go: s:
+            (self.isEmpty s |> std.Bool.not |> std.Bool.and (pred (s |> self.slice 0 1)))
+            |> std.Bool.branch (go (s |> self.slice 1 (self.length s))) s
+          )
         );
 
         trimEndBy = std.doc "Repeatedly strips trailing 1-char strings matching `pred` from `s`." (
-          pred: s:
-          let
-            go =
-              end:
-              if end > 0 && pred (builtins.substring (end - 1) 1 s) then
-                go (end - 1)
-              else
-                builtins.substring 0 end s;
-          in
-          go (self.length s)
+          pred:
+          std.Function.fix (
+            go: s:
+            let
+              n = self.length s;
+            in
+            ((n |> std.Int.gt 0) |> std.Bool.and (pred (s |> self.slice (n |> std.Int.sub 1) n)))
+            |> std.Bool.branch (go (s |> self.slice 0 (n |> std.Int.sub 1))) s
+          )
         );
 
         trimBy = std.doc "Repeatedly strips 1-char strings matching `pred` from both ends of `s`." (

@@ -46,18 +46,16 @@
           );
 
         foldReducible = M: ta: ta |> self.foldMap M std.Function.id;
-        toList = ta: ta |> self.fold std.List.empty (acc: x: acc ++ [ x ]);
-        length = ta: ta |> self.fold 0 (n: _: n + 1);
+        toList = ta: ta |> self.fold std.List.empty (acc: x: acc |> std.List.append [ x ]);
+        length = ta: ta |> self.fold 0 (n: _: n |> std.Int.add 1);
         isEmpty = ta: ta |> self.fold true (_: _: false);
-        any = pred: ta: ta |> self.fold false (acc: x: acc || pred x);
-        all = pred: ta: ta |> self.fold true (acc: x: acc && pred x);
+        any = pred: ta: ta |> self.fold false (acc: x: acc |> std.Bool.or (pred x));
+        all = pred: ta: ta |> self.fold true (acc: x: acc |> std.Bool.and (pred x));
         contains = target: ta: ta |> self.any (std.cmp.eq target);
         find =
           pred: ta:
           ta
-          |> self.fold std.Option.None (
-            acc: x: if acc |> std.Value.lte std.Option.Some then acc else pred x |> std.Bool.thenSome x
-          );
+          |> self.fold std.Option.None (acc: x: acc |> std.Option.or (pred x |> std.Bool.thenSome x));
       }
     );
 }

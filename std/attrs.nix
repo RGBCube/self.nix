@@ -99,6 +99,7 @@
           traversable- = std.Traversable;
 
         length = attrs: attrs |> self.keys |> std.List.length;
+        isEmpty = attrs: self.length attrs |> std.Int.eq 0;
         remove = key: attrs: builtins.removeAttrs attrs [ key ];
         omit = std.doc "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." (
           keys: attrs: builtins.removeAttrs attrs keys
@@ -108,7 +109,7 @@
 
         filterWithKey =
           pred: attrs:
-          attrs |> self.omit (attrs |> self.keys |> std.List.filter (name: !pred name attrs.${name}));
+          attrs |> self.omit (attrs |> self.keys |> std.List.filter (name: pred name attrs.${name} |> std.Bool.not));
 
         filterMapWithKey =
           f: attrs:
@@ -167,26 +168,20 @@
           attrs // { ${key} = value; };
 
         default =
-          key: value: attrs:
-          if attrs |> self.containsKey key then attrs else attrs // { ${key} = value; };
+          key: value:
+          std.Function.applyIfNotBy (self.containsKey key) (self.upsert key value);
 
         update =
           key: f: attrs:
-          if attrs |> self.containsKey key then attrs // { ${key} = f attrs.${key}; } else attrs;
+          attrs |> self.get key |> std.Option.mapOr attrs (v: attrs |> self.upsert key (f v));
 
         update' =
           key: f: attrs:
-          if attrs |> self.containsKey key then
-            attrs // { ${key} = f attrs.${key}; }
-          else
-            throw "Attrs.update': missing key '${key}'";
+          attrs |> self.upsert key (f (attrs |> self.get' key));
 
         rename =
           old: new: attrs:
-          if attrs |> self.containsKey old then
-            (attrs |> self.remove old) // { ${new} = attrs.${old}; }
-          else
-            attrs;
+          attrs |> self.get old |> std.Option.mapOr attrs (v: attrs |> self.remove old |> self.upsert new v);
 
         getPath =
           path: attrs:
@@ -198,27 +193,28 @@
           |> self.getPath path
           |> std.Option.expect' "Attrs.getPath': missing path '${path |> std.String.join "."}'";
 
-        containsPath = path: attrs: attrs |> self.getPath path |> std.Value.lte std.Option.Some;
+        containsPath = path: attrs: attrs |> self.getPath path |> std.Option.mapOr false (std.Function.const true);
 
         setPath =
           std.doc "Sets `value` at nested `path` inside `attrs`, creating intermediate attrsets as needed."
             (
               path: value: attrs:
-              let
-                len = std.List.length path;
-                go =
-                  i: cur:
-                  if i == len then
-                    value
-                  else
+              std.Function.fix (
+                go:
+                { p, cur }:
+                p
+                |> std.List.head
+                |> std.Option.match {
+                  None = std.Function.const value;
+                  Some =
+                    k:
                     let
-                      k = path |> std.List.get' i;
-                      base = if cur |> std.Value.lte self then cur else self.empty;
+                      base = (cur |> std.Value.lte self) |> std.Bool.branch cur self.empty;
                       child = base |> self.get k |> std.Option.unwrapOr self.empty;
                     in
-                    base // { ${k} = go (i + 1) child; };
-              in
-              go 0 attrs
+                    base |> self.upsert k (go { p = p |> std.List.tail'; cur = child; });
+                }
+              ) { p = path; cur = attrs; }
             );
 
         fromPath =
@@ -230,24 +226,30 @@
           std.doc "Removes the leaf attribute at nested `path` inside `attrs` if present (dual of `Attrs.setPath`)."
             (
               path: attrs:
-              let
-                len = std.List.length path;
-                go =
-                  i: cur:
-                  if i >= len || !(cur |> std.Value.lte self) then
-                    cur
-                  else
-                    let
-                      k = path |> std.List.get' i;
-                    in
-                    if !(cur |> self.containsKey k) then
+              std.Function.fix (
+                go:
+                { p, cur }:
+                (cur |> std.Value.lte self)
+                |> std.Bool.branch (
+                  p
+                  |> std.List.head
+                  |> std.Option.match {
+                    None = std.Function.const cur;
+                    Some =
+                      k:
+                      let
+                        rest = p |> std.List.tail';
+                      in
                       cur
-                    else if i == len - 1 then
-                      cur |> self.remove k
-                    else
-                      cur // { ${k} = go (i + 1) cur.${k}; };
-              in
-              go 0 attrs
+                      |> self.get k
+                      |> std.Option.mapOr cur (
+                        child:
+                        std.List.isEmpty rest
+                        |> std.Bool.branch (cur |> self.remove k) (cur |> self.upsert k (go { p = rest; cur = child; }))
+                      );
+                  }
+                ) cur
+              ) { p = path; cur = attrs; }
             );
 
         mapKeys = std.doc "Maps a function over attrset keys (`attrs |> Attrs.mapKeys f`)." (

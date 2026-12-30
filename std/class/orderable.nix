@@ -85,12 +85,16 @@
 
         fromCmp =
           other: x:
-          if x < other then
-            self.Less
-          else if x > other then
-            self.Greater
-          else
-            self.Equal;
+          (x |> std.cmp.lt other)
+          |> std.Bool.match {
+            true = self.Less;
+            false =
+              (x |> std.cmp.gt other)
+              |> std.Bool.match {
+                true = self.Greater;
+                false = self.Equal;
+              };
+          };
       }
     );
 

@@ -64,7 +64,7 @@
         neg = std.Value.abstract std.Callable;
 
         sub = y: x: x |> self.add (self.neg y);
-        abs = x: (x |> self.lt self.zero) |> std.Bool.branch (self.neg x) x;
+        abs = std.Function.applyIfBy (self.lt self.zero) self.neg;
         signum =
           x:
           (x |> self.lt self.zero)

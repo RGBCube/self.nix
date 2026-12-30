@@ -114,10 +114,9 @@
         mapErr = self.mapSecond;
 
         or =
-          other: val:
-          val
-          |> self.match {
-            Valid = std.Function.const val;
+          other:
+          self.match {
+            Valid = self.Valid;
             Invalid = std.Function.const other;
           };
 

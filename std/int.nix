@@ -89,6 +89,7 @@
         steppable- = std.Steppable;
 
         compare = std.Ordering.fromCmp;
+        inherit (std.cmp) eq lt;
         next = x: std.Option.Some (x |> self.add 1);
         prev = x: std.Option.Some (x |> self.sub 1);
         zero = 0;
@@ -98,11 +99,11 @@
         neg = x: -x;
 
         div = std.doc "Safe integer division (`Option.None` on divide by zero)." (
-          y: x: (y |> self.ne 0) |> std.Bool.thenSome (builtins.div x y)
+          y: x: y |> std.Option.takeIf (self.ne 0) |> std.Option.map (builtins.div x)
         );
         div' = y: x: x |> self.div y |> std.Option.expect' "Int.div': division by zero";
         mod = std.doc "Safe integer remainder (`Option.None` on divide by zero)." (
-          y: x: (y |> self.ne 0) |> std.Bool.thenSome (x - (builtins.div x y) * y)
+          y: x: y |> std.Option.takeIf (self.ne 0) |> std.Option.map (d: x - (builtins.div x d) * d)
         );
         mod' = y: x: x |> self.mod y |> std.Option.expect' "Int.mod': division by zero";
         isEven = x: x |> self.mod' 2 |> self.eq 0;

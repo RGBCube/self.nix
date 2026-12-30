@@ -34,13 +34,14 @@
         numeric- = std.Numeric;
 
         compare = std.Ordering.fromCmp;
+        inherit (std.cmp) eq lt;
         zero = 0.0;
         one = 1.0;
         add = y: x: x + y;
         mul = y: x: x * y;
         neg = x: -x;
 
-        div = y: x: (y != 0.0) |> std.Bool.thenSome (x / y);
+        div = y: x: y |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (d: x / d);
         div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
         floor = std.doc "Rounds a `Float` down to the nearest `Int`." builtins.floor;
         ceil = std.doc "Rounds a `Float` up to the nearest `Int`." builtins.ceil;

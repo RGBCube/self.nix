@@ -7,7 +7,7 @@
         consequence: alternative: cond:
         if cond then consequence else alternative
       );
-      not = cond: !cond;
+      not = self.branch false true;
       toString = std.doc "Converts a boolean to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
         self.branch "true" "false"
       );

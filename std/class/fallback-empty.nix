@@ -38,7 +38,7 @@
 
         empty = std.Value.abstract std.Any;
 
-        guard = cond: if cond then self.pure std.Unit else self.empty;
+        guard = cond: cond |> std.Bool.branch (self.pure std.Unit) self.empty;
         anyOf = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.or x);
       }
     );

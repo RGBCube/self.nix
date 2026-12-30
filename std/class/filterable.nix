@@ -61,7 +61,7 @@
           pred: xs:
           {
             matched = xs |> self.filter pred;
-            rest = xs |> self.filter (x: !pred x);
+            rest = xs |> self.filter (x: pred x |> std.Bool.not);
           };
 
         partitionMap =
