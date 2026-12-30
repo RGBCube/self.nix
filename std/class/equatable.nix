@@ -40,10 +40,10 @@
         eq = std.Value.abstract std.Callable;
         ne = other: x: !(x |> self.eq other);
         by =
-          key:
+          key: eqDict:
           std.Equatable
           |> std.fork {
-            eq = other: x: key x |> self.eq (key other);
+            eq = other: x: key x |> eqDict.eq (key other);
           };
       }
     );

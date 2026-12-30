@@ -23,7 +23,10 @@
             };
           decoderPostMap =
             let
-              pkgName = self.postMap (doc: doc.pkg.name);
+              pkgName =
+                self
+                |> std.Decoder.postMap (doc: doc.pkg)
+                |> std.Decoder.postMap (pkg: pkg.name);
             in
             ("[pkg]\nname = \"self\"\n" |> pkgName.decode') |> std.test.eq "self";
         };

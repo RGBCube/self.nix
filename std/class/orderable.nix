@@ -145,17 +145,17 @@
         isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
 
         by =
-          key:
+          key: ord:
           std.Orderable
           |> std.fork {
-            compare = other: x: key x |> self.compare (key other);
+            compare = other: x: key x |> ord.compare (key other);
           };
 
         thenBy =
-          otherOrd:
+          second: first:
           std.Orderable
           |> std.fork {
-            compare = other: x: (x |> self.compare other) |> std.Ordering.append (x |> otherOrd.compare other);
+            compare = other: x: (x |> first.compare other) |> std.Ordering.append (x |> second.compare other);
           };
       }
     );

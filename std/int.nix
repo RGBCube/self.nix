@@ -62,19 +62,24 @@
             ];
           orderableByAndThenBy =
             let
-              byAgeThenName =
-                (self.by (u: u.age)).thenBy (std.String.by (u: u.name));
+              byAgeThenNameThenId =
+                self
+                |> std.Orderable.by (u: u.age)
+                |> std.Orderable.thenBy (std.String |> std.Orderable.by (u: u.name))
+                |> std.Orderable.thenBy (self |> std.Orderable.by (u: u.id));
               users = [
-                { age = 30; name = "b"; }
-                { age = 20; name = "a"; }
-                { age = 30; name = "a"; }
+                { age = 30; name = "b"; id = 1; }
+                { age = 20; name = "a"; id = 2; }
+                { age = 30; name = "a"; id = 3; }
+                { age = 30; name = "a"; id = 1; }
               ];
             in
-            (users |> byAgeThenName.sort |> std.List.map (u: "${toString u.age}:${u.name}"))
+            (users |> byAgeThenNameThenId.sort |> std.List.map (u: "${toString u.age}:${u.name}:${toString u.id}"))
             |> std.test.eq [
-              "20:a"
-              "30:a"
-              "30:b"
+              "20:a:2"
+              "30:a:1"
+              "30:a:3"
+              "30:b:1"
             ];
         };
       }

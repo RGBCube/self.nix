@@ -21,10 +21,10 @@
       <| {
         decode' = std.Value.abstract std.Callable;
         postMap =
-          f:
+          f: dec:
           std.Decoder
           |> std.fork {
-            decode' = s: f (self.decode' s);
+            decode' = s: f (dec.decode' s);
           };
       }
     );
