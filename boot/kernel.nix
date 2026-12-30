@@ -1,50 +1,64 @@
-{ std, ... }:
-{
-  std.kernel = {
-    expr = kind: fields: fields // { __self__ = kind; };
-    isExpr = std.Attrs.containsKey "__self__";
+# Pure Self 3.0 evaluator kernel, parameterized by `prelude` (`boot/prelude.nix`
+# or Stage-1 `std`) and `primitives` (`boot/primitives.nix`).
+prelude: primitives:
+prelude.fix (kernel: {
+  expression = kind: fields: fields // { __self__ = kind; };
+  isExpression = prelude.Attrs.containsKey "__self__";
 
-    throwIf =
-      cond: msg: value:
-      if cond then throw msg else value;
+  throwIf =
+    cond: message: value:
+    if cond then throw message else value;
 
-    isAtom = value: std.atom.implicit |> std.Attrs.values |> std.List.any (pred: pred value);
+  isAtom =
+    value:
+    (
+      if kernel.isExpression primitives.atom.implicit then
+        primitives.atom.implicit.value
+      else
+        primitives.atom.implicit
+    )
+    |> prelude.Attrs.values
+    |> prelude.List.any (pred: pred value);
 
-    renderPath = path: "." + (path |> std.String.join ".");
+  renderPath = path: "." + (path |> prelude.String.join ".");
 
-    slot.isParent = std.String.endsWith "-";
-    slot.isDunder = std.String.startsWith "__";
-    slot.isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isDunder name;
-    slot.isDefined = name: !std.kernel.slot.isParent name && name != "__mirror__";
+  slot = {
+    isParent = prelude.String.endsWith "-";
+    isDunder = prelude.String.startsWith "__";
+    isRegular = name: !kernel.slot.isParent name && !kernel.slot.isDunder name;
+    isDefined = name: !kernel.slot.isParent name && name != "__mirror__";
 
-    slot.names =
+    names =
       layers:
       layers
-      |> std.List.filterMap (
-        { body, ... }: (body.kind == "attrs") |> std.Bool.thenSome (body.value |> std.Attrs.keys)
+      |> prelude.List.filterMap (
+        { body, ... }:
+        (body.kind == "attrs") |> prelude.Boolean.thenSome (body.value |> prelude.Attrs.keys)
       )
-      |> std.List.flatten
-      |> std.List.unique;
+      |> prelude.List.flatten
+      |> prelude.List.unique;
 
-    slot.defs =
+    definitions =
       slotName: layers:
       layers
-      |> std.List.filterMap (
+      |> prelude.List.filterMap (
         entry:
         if entry.body.kind == "attrs" then
           entry.body.value
-          |> std.Attrs.get slotName
-          |> std.Option.map (
-            std.kernel.def.flatten {
+          |> prelude.Attrs.get slotName
+          |> prelude.Option.map (
+            kernel.definition.flatten {
               inherit (entry) parentDepth forkDepth;
             }
           )
         else
-          std.Option.None
+          prelude.Option.None
       )
-      |> std.List.flatten;
+      |> prelude.List.flatten;
+  };
 
-    def.body = {
+  definition = {
+    body = {
       attrs = value: {
         kind = "attrs";
         inherit value;
@@ -63,65 +77,68 @@
       };
     };
 
-    def.isObject = { body, ... }: body.kind == "attrs" || body.kind == "object";
-    def.isResend = { body, ... }: body.kind == "resend";
+    isObject = { body, ... }: body.kind == "attrs" || body.kind == "object";
+    isResend = { body, ... }: body.kind == "resend";
 
-    # Classifies a slot's defs: if all non-resend definitions at the shallowest depth are objects,
-    # returns `Some { objDefs; resends; }` (shadowing any deeper non-object definitions).
-    def.classifyObject =
+    # Classifies a slot's definitions: if all non-resend definitions at the shallowest depth are objects,
+    # returns `Some { objectDefinitions; resends; }` (shadowing any deeper non-object definitions).
+    classifyObject =
       xs:
       let
-        split = xs |> std.List.partition std.kernel.def.isResend;
+        split = xs |> prelude.List.partition kernel.definition.isResend;
         resends = split.matched;
         nonResends = split.rest;
       in
-      if std.List.isEmpty nonResends then
-        std.Option.None
+      if prelude.List.isEmpty nonResends then
+        prelude.Option.None
       else
         let
-          minDepth = nonResends |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
-          shallowest = nonResends |> std.List.filter (std.kernel.def.sameDepth minDepth);
+          minDepth = nonResends |> prelude.List.minBy kernel.definition.lessDepth |> prelude.Option.unwrap';
+          shallowest = nonResends |> prelude.List.filter (kernel.definition.sameDepth minDepth);
         in
-        if shallowest |> std.List.all std.kernel.def.isObject then
+        if shallowest |> prelude.List.all kernel.definition.isObject then
           let
-            nonObjects = nonResends |> std.List.filter (d: !std.kernel.def.isObject d);
-            objDefs =
-              if std.List.isEmpty nonObjects then
+            nonObjects = nonResends |> prelude.List.filter (entry: !kernel.definition.isObject entry);
+            objectDefinitions =
+              if prelude.List.isEmpty nonObjects then
                 nonResends
               else
                 let
-                  barrier = nonObjects |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+                  barrier = nonObjects |> prelude.List.minBy kernel.definition.lessDepth |> prelude.Option.unwrap';
                 in
-                nonResends |> std.List.filter (d: std.kernel.def.isObject d && std.kernel.def.lessDepth d barrier);
+                nonResends
+                |> prelude.List.filter (
+                  entry: kernel.definition.isObject entry && kernel.definition.lessDepth entry barrier
+                );
           in
-          std.Option.Some { inherit objDefs resends; }
+          prelude.Option.Some { inherit objectDefinitions resends; }
         else
-          std.Option.None;
+          prelude.Option.None;
 
-    def.collectMeta = defs: defs |> std.List.flatMap ({ meta, ... }: meta);
+    collectMetadata = definitions: definitions |> prelude.List.flatMap ({ metadata, ... }: metadata);
 
-    def.lessDepth =
+    lessDepth =
       a: b:
       a.parentDepth < b.parentDepth || (a.parentDepth == b.parentDepth && a.forkDepth < b.forkDepth);
 
-    def.sameDepth = a: b: a.parentDepth == b.parentDepth && a.forkDepth == b.forkDepth;
+    sameDepth = a: b: a.parentDepth == b.parentDepth && a.forkDepth == b.forkDepth;
 
-    def.attachMeta =
-      extraMeta: entries:
-      if std.List.isEmpty extraMeta || std.List.isEmpty entries then
+    attachMetadata =
+      extraMetadata: entries:
+      if prelude.List.isEmpty extraMetadata || prelude.List.isEmpty entries then
         entries
       else
         let
-          first = std.List.head' entries;
-          rest = std.List.tail' entries;
+          first = prelude.List.head' entries;
+          rest = prelude.List.tail' entries;
         in
-        [ (first // { meta = extraMeta ++ first.meta; }) ] ++ rest;
+        [ (first // { metadata = extraMetadata ++ first.metadata; }) ] ++ rest;
 
-    def.flatten =
+    flatten =
       {
         parentDepth ? 0,
         forkDepth ? 0,
-        meta ? std.List.empty,
+        metadata ? prelude.List.empty,
       }:
       value:
       let
@@ -129,137 +146,129 @@
           inherit
             parentDepth
             forkDepth
-            meta
+            metadata
             body
             ;
         };
       in
-      if !std.kernel.isExpr value then
+      if !kernel.isExpression value then
         [
           (entry (
-            if builtins.isAttrs value && !std.kernel.isAtom value then
-              std.kernel.def.body.attrs value
+            if builtins.isAttrs value && !kernel.isAtom value then
+              kernel.definition.body.attrs value
             else
-              std.kernel.def.body.atom value
+              kernel.definition.body.atom value
           ))
         ]
       else
-        std.Attrs.get value.__self__ {
-          empty = std.List.empty;
-          object = [ (entry (std.kernel.def.body.object value.fn)) ];
-          resend = [ (entry (std.kernel.def.body.resend value.fn)) ];
+        prelude.Attrs.get value.__self__ {
+          empty = prelude.List.empty;
+          object = [ (entry (kernel.definition.body.object value.fn)) ];
+          resend = [ (entry (kernel.definition.body.resend value.fn)) ];
           atom =
             let
               unwrap = v: if (v ? __self__) && v.__self__ == "atom" then unwrap v.value else v;
             in
-            [ (entry (std.kernel.def.body.atom (unwrap value.value))) ];
+            [ (entry (kernel.definition.body.atom (unwrap value.value))) ];
           merge =
             let
               next = {
                 inherit parentDepth forkDepth;
               };
             in
-            ((value.fst |> std.kernel.def.flatten next) ++ (value.snd |> std.kernel.def.flatten next))
-            |> std.kernel.def.attachMeta meta;
-          meta =
+            ((value.fst |> kernel.definition.flatten next) ++ (value.snd |> kernel.definition.flatten next))
+            |> kernel.definition.attachMetadata metadata;
+          metadata =
             let
-              addedMeta = value.meta |> std.kernel.def.flatten { inherit parentDepth forkDepth; };
+              addedMetadata = value.metadata |> kernel.definition.flatten { inherit parentDepth forkDepth; };
             in
             value.value
-            |> std.kernel.def.flatten {
+            |> kernel.definition.flatten {
               inherit parentDepth forkDepth;
-              meta = meta ++ addedMeta;
+              metadata = metadata ++ addedMetadata;
             };
         }
-        |> std.Option.expect' "def.flatten: unknown __self__ kind '${toString value.__self__}'";
+        |> prelude.Option.expect' "definition.flatten: unknown __self__ kind '${toString value.__self__}'";
 
-    def.ofParent =
+    ofParent =
       resolved:
-      if std.isObject resolved.target then
-        (std.reflect resolved.target).defs
+      if primitives.isObject resolved.target then
+        resolved.target.__mirror__.definitions
       else
-        resolved.target |> std.kernel.def.flatten { };
+        resolved.target |> kernel.definition.flatten { };
 
-    def.resolveWith =
-      path: defs:
+    resolveWith =
+      path: definitions:
       let
         step =
           remaining:
-          if std.List.isEmpty remaining then
-            std.Option.None
+          if prelude.List.isEmpty remaining then
+            prelude.Option.None
           else
             let
-              minLayer = remaining |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
-              top = remaining |> std.List.filter (std.kernel.def.sameDepth minLayer);
-              rest = remaining |> std.List.filter (d: !std.kernel.def.sameDepth minLayer d);
+              minLayer = remaining |> prelude.List.minBy kernel.definition.lessDepth |> prelude.Option.unwrap';
+              top = remaining |> prelude.List.filter (kernel.definition.sameDepth minLayer);
+              rest = remaining |> prelude.List.filter (entry: !kernel.definition.sameDepth minLayer entry);
             in
-            if std.List.length top > 1 then
+            if prelude.List.length top > 1 then
               throw (
-                "Ambiguous slot ${std.kernel.renderPath path}: ${toString (std.List.length top)} definitions "
+                "Ambiguous slot ${kernel.renderPath path}: ${toString (prelude.List.length top)} definitions "
                 + "at depth (${toString minLayer.parentDepth}, ${toString minLayer.forkDepth}); "
                 + "disambiguate with std.fork or override on the child"
               )
             else
               let
-                winner = builtins.head top;
+                winner = prelude.List.head' top;
               in
               if winner.body.kind == "resend" then
                 step rest
-                |> std.Option.expect' "resend used on ${std.kernel.renderPath path} with no earlier definition"
+                |> prelude.Option.expect' "resend used on ${kernel.renderPath path} with no earlier definition"
                 |> (
                   { value, ... }:
-                  std.Option.Some {
+                  prelude.Option.Some {
                     value = winner.body.fn value;
                     inherit (winner) parentDepth forkDepth;
                   }
                 )
               else
-                std.Option.Some {
-                  value = if winner.body.kind == "object" then std.object winner.body.fn else winner.body.value;
+                prelude.Option.Some {
+                  value =
+                    if winner.body.kind == "object" then primitives.object winner.body.fn else winner.body.value;
                   inherit (winner) parentDepth forkDepth;
                 };
       in
-      step defs;
+      step definitions;
 
-    def.resolve =
-      path: defs:
-      std.kernel.def.resolveWith path defs |> std.Option.mapOr std.merge.empty ({ value, ... }: value);
+    resolve =
+      path: definitions:
+      kernel.definition.resolveWith path definitions
+      |> prelude.Option.mapOr primitives.merge.empty ({ value, ... }: value);
+  };
 
-    runtime.collectLayers =
+  runtime = {
+    collectLayers =
       {
-        baseStd,
         self,
         root,
         path,
       }:
-      defs:
+      definitions:
       let
         scope =
-          # HACK(root-scope-bootstrap, start): Nix's `//` forces `root` to WHNF, which would
-          # infinite-recurse while computing `root`'s own spine (`path == [ ]`) or `baseStd`
-          # (`root == None`), so we expose `{ std = baseStd; inherit self; }` instead of `root // { inherit self; }`.
-          if std.List.isEmpty path then
-            {
-              std = baseStd;
-              inherit self;
-            }
+          if prelude.List.isEmpty path then
+            { inherit self; }
           else
-            root
-            |> std.Option.mapOr {
-              std = baseStd;
-              inherit self;
-            } (r: r // { inherit self; });
-        # HACK(root-scope-bootstrap, end)
+            root |> prelude.Option.mapOr { inherit self; } (rootObject: rootObject // { inherit self; });
 
-        expand = std.List.flatMap (
+        expand = prelude.List.flatMap (
           entry:
           if entry.body.kind == "object" then
             entry.body.fn scope
-            |> std.kernel.def.flatten {
+            |> kernel.definition.flatten {
               inherit (entry) parentDepth forkDepth;
             }
             |> expand
-            |> std.kernel.def.attachMeta entry.meta
+            |> kernel.definition.attachMetadata entry.metadata
           else
             [ entry ]
         );
@@ -268,19 +277,19 @@
         # ancestor object, keeping its deepest (longest-path) topological depth so descendants
         # always override their ancestors.
         collectTree =
-          baseParentDepth: baseForkDepth: curDefs:
+          baseParentDepth: baseForkDepth: currDefinitions:
           let
-            expanded = curDefs |> expand;
+            expanded = currDefinitions |> expand;
             resolvedParents =
               expanded
-              |> std.kernel.slot.names
-              |> std.List.filter std.kernel.slot.isParent
-              |> std.List.filterMap (
+              |> kernel.slot.names
+              |> prelude.List.filter kernel.slot.isParent
+              |> prelude.List.filterMap (
                 slotName:
                 expanded
-                |> std.kernel.slot.defs slotName
-                |> std.kernel.def.resolveWith (path ++ [ slotName ])
-                |> std.Option.map (resolved: {
+                |> kernel.slot.definitions slotName
+                |> kernel.definition.resolveWith (path ++ [ slotName ])
+                |> prelude.Option.map (resolved: {
                   name = slotName;
                   value = {
                     inherit (resolved) parentDepth forkDepth;
@@ -288,57 +297,63 @@
                   };
                 })
               )
-              |> std.Attrs.fromEntries;
+              |> prelude.Attrs.fromEntries;
 
             parentNodes =
               resolvedParents
-              |> std.Attrs.values
-              |> std.List.flatMap (
+              |> prelude.Attrs.values
+              |> prelude.List.flatMap (
                 resolved:
                 let
                   childParentDepth = baseParentDepth + resolved.parentDepth + 1;
                   childForkDepth = baseForkDepth + resolved.forkDepth;
                   childOrigin =
-                    if std.isObject resolved.target then (std.reflect resolved.target).origin else std.Option.None;
-                  sub = collectTree childParentDepth childForkDepth (std.kernel.def.ofParent resolved);
+                    if primitives.isObject resolved.target then
+                      resolved.target.__mirror__.origin
+                    else
+                      prelude.Option.None;
+                  subtree = collectTree childParentDepth childForkDepth (kernel.definition.ofParent resolved);
                 in
                 [
                   {
                     origin = childOrigin;
                     parentDepth = childParentDepth;
                     forkDepth = childForkDepth;
-                    entries = sub.expanded;
+                    entries = subtree.expanded;
                   }
                 ]
-                ++ sub.parentNodes
+                ++ subtree.parentNodes
               );
           in
           {
             inherit expanded resolvedParents parentNodes;
           };
 
-        dedupParents = std.List.fold std.List.empty (
+        deduplicateParents = prelude.List.fold prelude.List.empty (
           acc: node:
-          if node.origin == std.Option.None then
+          if node.origin == prelude.Option.None then
             acc ++ [ node ]
-          else if acc |> std.List.any (existing: existing.origin == node.origin) then
+          else if acc |> prelude.List.any (existing: existing.origin == node.origin) then
             acc
-            |> std.List.map (
+            |> prelude.List.map (
               existing:
-              if existing.origin == node.origin && std.kernel.def.lessDepth existing node then node else existing
+              if existing.origin == node.origin && kernel.definition.lessDepth existing node then
+                node
+              else
+                existing
             )
           else
             acc ++ [ node ]
         );
 
-        tree = collectTree 0 0 defs;
+        tree = collectTree 0 0 definitions;
         parentLayers =
           tree.parentNodes
-          |> dedupParents
-          |> std.List.flatMap (
+          |> deduplicateParents
+          |> prelude.List.flatMap (
             node:
             node.entries
-            |> std.List.map (
+            |> prelude.List.map (
               entry:
               entry
               // {
@@ -353,190 +368,182 @@
         layers = tree.expanded ++ parentLayers;
       };
 
-    runtime.instantiate =
+    instantiate =
       {
-        baseStd,
         self,
         root,
         parent,
         path,
         origin,
-        defs,
+        definitions,
       }:
       let
-        collected =
-          defs
-          |> std.kernel.runtime.collectLayers {
-            inherit
-              baseStd
-              path
-              root
-              self
-              ;
-          };
+        collected = definitions |> kernel.runtime.collectLayers { inherit path root self; };
         inherit (collected) layers;
 
         definedSlotNames =
           layers
-          |> std.kernel.slot.names
-          |> std.List.filter std.kernel.slot.isDefined
-          |> std.kernel.throwIf (
-            std.List.isEmpty path && (layers |> std.kernel.slot.names |> std.List.contains "self")
+          |> kernel.slot.names
+          |> prelude.List.filter kernel.slot.isDefined
+          |> kernel.throwIf (
+            prelude.List.isEmpty path && (layers |> kernel.slot.names |> prelude.List.contains "self")
           ) "root cannot define a slot named 'self' (reserved for object receiver)";
 
-        allSlotNames = definedSlotNames |> std.List.filter std.kernel.slot.isRegular;
+        allSlotNames = definedSlotNames |> prelude.List.filter kernel.slot.isRegular;
 
-        defsBySlot = definedSlotNames |> std.Attrs.fromKeys (name: layers |> std.kernel.slot.defs name);
+        definitionsBySlot =
+          definedSlotNames |> prelude.Attrs.fromKeys (name: layers |> kernel.slot.definitions name);
 
         classifiedBySlot =
-          allSlotNames |> std.Attrs.fromKeys (name: std.kernel.def.classifyObject defsBySlot.${name});
+          allSlotNames
+          |> prelude.Attrs.fromKeys (name: kernel.definition.classifyObject definitionsBySlot.${name});
 
         slots =
           definedSlotNames
-          |> std.Attrs.fromKeys (
+          |> prelude.Attrs.fromKeys (
             slotName:
             let
               slotPath = path ++ [ slotName ];
-              slotDefs = defsBySlot.${slotName};
+              slotDefinitions = definitionsBySlot.${slotName};
             in
-            if !std.kernel.slot.isDunder slotName then
+            if !kernel.slot.isDunder slotName then
               classifiedBySlot.${slotName}
-              |> std.Option.mapOr (std.kernel.def.resolve slotPath slotDefs) (
-                { objDefs, resends }:
+              |> prelude.Option.mapOr (kernel.definition.resolve slotPath slotDefinitions) (
+                { objectDefinitions, resends }:
                 let
-                  obj = std.kernel.runtime.evalObject {
-                    inherit baseStd root;
-                    parent = std.Option.Some self;
+                  childObject = kernel.runtime.evaluateObject {
+                    inherit root;
+                    parent = prelude.Option.Some self;
                     path = slotPath;
-                    defs = objDefs;
+                    definitions = objectDefinitions;
                   };
                 in
-                if std.List.isEmpty resends then
-                  obj
+                if prelude.List.isEmpty resends then
+                  childObject
                 else
                   let
-                    minObj = objDefs |> std.List.minBy std.kernel.def.lessDepth |> std.Option.unwrap';
+                    minObject =
+                      objectDefinitions |> prelude.List.minBy kernel.definition.lessDepth |> prelude.Option.unwrap';
                     baseNode = {
-                      inherit (minObj) parentDepth forkDepth;
-                      meta = std.List.empty;
-                      body = std.kernel.def.body.atom obj;
+                      inherit (minObject) parentDepth forkDepth;
+                      metadata = prelude.List.empty;
+                      body = kernel.definition.body.atom childObject;
                     };
                   in
-                  std.kernel.def.resolve slotPath ([ baseNode ] ++ resends)
+                  kernel.definition.resolve slotPath ([ baseNode ] ++ resends)
               )
             else
-              std.kernel.def.resolve slotPath slotDefs
+              kernel.definition.resolve slotPath slotDefinitions
           );
 
         isChildSlot =
           name:
           classifiedBySlot.${name}
-          |> std.Option.mapOr false (
-            { resends, ... }: std.List.isEmpty resends || std.isObject slots.${name}
+          |> prelude.Option.mapOr false (
+            { resends, ... }: prelude.List.isEmpty resends || primitives.isObject slots.${name}
           );
 
         parentViews =
           collected.resolvedParents
-          |> std.Attrs.map (
+          |> prelude.Attrs.map (
             resolved:
-            std.kernel.runtime.instantiate {
+            kernel.runtime.instantiate {
               inherit
-                baseStd
                 origin
                 parent
                 path
                 root
                 self
                 ;
-              defs = std.kernel.def.ofParent resolved;
+              definitions = kernel.definition.ofParent resolved;
             }
           );
 
         ownForkDepth =
           collected.expanded
-          |> std.List.map ({ forkDepth, ... }: forkDepth)
-          |> std.List.min
-          |> std.Option.unwrapOr 0;
+          |> prelude.List.map ({ forkDepth, ... }: forkDepth)
+          |> prelude.List.min
+          |> prelude.Option.unwrapOr 0;
 
-        evalMeta =
-          metaPath: metaDefs:
-          std.kernel.runtime.evalObject {
-            inherit baseStd root;
-            parent = std.Option.Some self;
-            path = metaPath;
-            defs = metaDefs;
+        evaluateMetadata =
+          metadataPath: metadataDefinitions:
+          kernel.runtime.evaluateObject {
+            inherit root;
+            parent = prelude.Option.Some self;
+            path = metadataPath;
+            definitions = metadataDefinitions;
           };
 
         mirror = {
           inherit
-            baseStd
-            defs
+            definitions
             origin
             parent
             path
             root
             ;
-          meta = evalMeta (path ++ [ "__meta__" ]) (std.kernel.def.collectMeta collected.expanded);
+          metadata = evaluateMetadata (path ++ [ "__metadata__" ]) (
+            kernel.definition.collectMetadata collected.expanded
+          );
           slots = {
             all = allSlotNames;
             own =
               collected.expanded
-              |> std.List.filter ({ forkDepth, ... }: forkDepth == ownForkDepth)
-              |> std.kernel.slot.names
-              |> std.List.filter std.kernel.slot.isRegular;
-            dunder = definedSlotNames |> std.List.filter std.kernel.slot.isDunder;
-            # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror__.meta`.
-            meta =
+              |> prelude.List.filter ({ forkDepth, ... }: forkDepth == ownForkDepth)
+              |> kernel.slot.names
+              |> prelude.List.filter kernel.slot.isRegular;
+            dunder = definedSlotNames |> prelude.List.filter kernel.slot.isDunder;
+            # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror__.metadata`.
+            metadata =
               allSlotNames
-              |> std.List.filter (name: !isChildSlot name)
-              |> std.List.filterMap (
+              |> prelude.List.filter (name: !isChildSlot name)
+              |> prelude.List.filterMap (
                 slotName:
                 let
-                  metaDefs = defsBySlot.${slotName} |> std.kernel.def.collectMeta;
+                  metadataDefinitions = definitionsBySlot.${slotName} |> kernel.definition.collectMetadata;
                 in
-                (!std.List.isEmpty metaDefs)
-                |> std.Bool.thenSome {
+                (!prelude.List.isEmpty metadataDefinitions)
+                |> prelude.Boolean.thenSome {
                   name = slotName;
-                  value = evalMeta (
+                  value = evaluateMetadata (
                     path
                     ++ [
                       slotName
-                      "__meta__"
+                      "__metadata__"
                     ]
-                  ) metaDefs;
+                  ) metadataDefinitions;
                 }
               )
-              |> std.Attrs.fromEntries;
-            children = allSlotNames |> std.List.filter isChildSlot |> std.Attrs.fromKeys (name: slots.${name});
+              |> prelude.Attrs.fromEntries;
+            children =
+              allSlotNames
+              |> prelude.List.filter isChildSlot
+              |> prelude.Attrs.fromKeys (name: slots.${name});
           };
         };
       in
       slots // parentViews // { __mirror__ = mirror; };
 
-    runtime.evalObject =
+    evaluateObject =
       {
-        baseStd,
-        defs,
-        origin ? std.Option.Some path,
-        parent ? std.Option.None,
-        path ? std.List.empty,
-        root ? std.Option.None,
+        definitions,
+        origin ? prelude.Option.Some path,
+        parent ? prelude.Option.None,
+        path ? prelude.List.empty,
+        root ? prelude.Option.None,
       }:
-      std.Function.fix (
+      prelude.fix (
         self:
-        std.kernel.runtime.instantiate {
+        kernel.runtime.instantiate {
           inherit
-            baseStd
-            defs
+            definitions
             origin
             parent
             path
             self
             ;
-          root = if std.List.isEmpty path then std.Option.Some self else root;
+          root = if prelude.List.isEmpty path then prelude.Option.Some self else root;
         }
       );
   };
-
-  std.atom.implicit.evaluated = std.isObject;
-}
+})

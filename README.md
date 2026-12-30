@@ -1,22 +1,23 @@
 # self.nix
 
 ```sh
-# Run all assertions
-nix eval --json --file tests.nix
+# Run all mirror-attached tests across the entire repo (explicitly local to `l`)
+nix eval --json -f . --apply "lobby: lobby |> lobby.std.test.run'"
+
+# Run tests on any single subtree (paths reported relative to that subtree)
+nix eval --json -f . --apply "lobby: lobby.std.Value |> lobby.std.test.run'"
 
 # Inspect Self delegation, std.resend (undirected resend), self.<p>- (directed resend), & ambiguity error
-nix eval --file demo.nix example.alice.greeting
-nix eval --file demo.nix example.alice.loud-.greeter-.greeting
-nix eval --file demo.nix example.bob.greeting
-nix eval --file demo.nix example.charlie.greeting
-nix eval --file demo.nix example.ambiguous.greeting   # errors with ambiguity message!
+nix eval -f . example.alice.greeting
+nix eval -f . example.alice.loud-.greeter-.greeting
+nix eval -f . example.bob.greeting
+nix eval -f . example.charlie.greeting
+nix eval -f . example.ambiguous.greeting   # errors with ambiguity message!
 
-# Inspect records == labels + partial override
-nix eval --file demo.nix org.kotlinlang.ktfmt.package
-
-# Inspect mounted `computer.helium`, its underlying `mount-` view, & its Mirror's `slots.own`
-nix eval --file demo.nix computer.helium.package
-nix eval --file demo.nix --apply 'd: (d.std.reflect d.computer.helium).slots.own'
+# Inspect mini-ncc workspace (records == labels, partial overrides, CoW MOUNT, local buildsOf)
+nix eval -f . example.ncc.workspace.org.kotlinlang.ktfmt.package
+nix eval -f . example.ncc.workspace.computer.helium.package
+nix eval -f . --apply 'lobby: (lobby.std.mirrorOf lobby.example.ncc.workspace.computer.helium).slots.own'
 ```
 
 # Credits

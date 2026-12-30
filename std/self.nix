@@ -1,219 +1,217 @@
-{ std, ... }:
+{ self, std, ... }:
+let
+  documentOfMetadata =
+    metadata:
+    (metadata ? org.markdown.documentation)
+    |> self.Boolean.thenSome metadata.org.markdown.documentation;
+  renderRelativePath = path: "." + (path |> self.String.join ".");
+in
 {
-  std = std.object (
-    { self, ... }:
-    let
-      docOfMeta =
-        meta: (meta ? org.markdown.documentation) |> self.Bool.thenSome meta.org.markdown.documentation;
-    in
-    {
-      merge =
-        std.doc ''
-          Binary pipe-last merge monoid (`a |> std.merge b`, `std.merge.empty`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
+  merge =
+    std.document ''
+      Binary pipe-last merge monoid (`a |> std.merge b`, `std.merge.empty`, `std.merge.combine`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        conformsReducible = self |> std.test.implements std.Reducible;
+        emptyIdentity =
+          let
+            sandbox = std.evaluate {
+              t = (self.empty |> self 42) |> self self.empty;
+            };
+          in
+          sandbox.t |> std.test.eq 42;
+        concatCombinesLayers =
+          let
+            sandbox = std.evaluate {
+              t = self.concat [
+                { a = 1; }
+                { b = 2; }
+              ];
+            };
+          in
+          (sandbox.t.a + sandbox.t.b) |> std.test.eq 3;
+        whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
+      }
+      <| {
+        reducible- = std.Reducible;
+      }
+    );
+
+  atom =
+    std.document ''
+      Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object).
+    ''
+    <| {
+      implicit =
+        std.document ''
+          Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
         ''
-        <| std.object (
-          { self, std, ... }:
-          std.test.suite {
-            conformsReducible = self |> std.test.implements std.Reducible;
-            emptyIdentity =
-              let
-                forked =
-                  std.lobby
-                  |> std.fork {
-                    t = (self.empty |> self 42) |> self self.empty;
-                  };
-              in
-              forked.t |> std.test.eq 42;
-            concatCombinesLayers =
-              let
-                forked =
-                  std.lobby
-                  |> std.fork {
-                    t = self.concat [
-                      { a = 1; }
-                      { b = 2; }
-                    ];
-                  };
-              in
-              (forked.t.a + forked.t.b) |> std.test.eq 3;
-            whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
-          }
-          <| {
-            reducible- = std.Reducible;
-          }
-        );
+        <| std.resend (prev: prev);
+    };
 
-      atom =
-        std.doc ''
-          Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object).
-        ''
-        <| std.object (
-          { std, ... }:
-          {
-            implicit =
-              std.doc ''
-                Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
-                Malleable during Stage-0 bootstrap (`boot/`); frozen at Stage 1 — user code uses `std.atom` explicitly.
-              ''
-              <| std.resend (prev: std.keysOf prev |> std.Attrs.fromKeys (k: prev.${k}));
-          }
-        );
+  documentOf =
+    std.document
+      "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
+      (object: self.metadataOf object |> documentOfMetadata);
 
-      docOf =
-        std.doc
-          "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
-          (obj: (self.reflect obj).meta |> docOfMeta);
+  aggregate =
+    std.document
+      "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), local to its `node` argument."
+      (
+        {
+          select,
+          combine,
+        }:
+        let
+          tree = self.Function.fix (trie: {
+            empty = {
+              direct = self.List.empty;
+              sub = self.Attrs.empty;
+            };
 
-      aggregate =
-        std.doc
-          "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), built on `std.reflect`."
-          (
-            {
-              select,
-              combine,
-            }:
-            let
-              tree = self.Function.fix (t: {
-                empty = {
-                  direct = self.List.empty;
+            atPath =
+              path: item:
+              if self.List.isEmpty path then
+                {
+                  direct = [ item ];
                   sub = self.Attrs.empty;
+                }
+              else
+                {
+                  direct = self.List.empty;
+                  sub = {
+                    ${self.List.head' path} = trie.atPath (self.List.tail' path) item;
+                  };
                 };
 
-                atPath =
-                  path: item:
-                  if self.List.isEmpty path then
-                    {
-                      direct = [ item ];
-                      sub = self.Attrs.empty;
-                    }
-                  else
-                    {
-                      direct = self.List.empty;
-                      sub = {
-                        ${self.List.head' path} = t.atPath (self.List.tail' path) item;
-                      };
-                    };
+            fromTagTrie =
+              item: tagNode:
+              if item == self.merge.empty then
+                trie.empty
+              else if tagNode == true then
+                {
+                  direct = [ item ];
+                  sub = self.Attrs.empty;
+                }
+              else if tagNode == false then
+                trie.empty
+              else if tagNode |> self.Value.lte self.Attrs then
+                {
+                  direct = self.List.empty;
+                  sub =
+                    self.keysOf tagNode
+                    |> self.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
+                    |> self.Attrs.filter (
+                      child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub
+                    );
+                }
+              else
+                trie.empty;
 
-                fromTagTrie =
-                  item: tagNode:
-                  if item == self.merge.empty then
-                    t.empty
-                  else if tagNode == true then
-                    {
-                      direct = [ item ];
-                      sub = self.Attrs.empty;
-                    }
-                  else if tagNode == false then
-                    t.empty
-                  else if tagNode |> self.Value.lte self.Attrs then
-                    {
-                      direct = self.List.empty;
-                      sub =
-                        self.keysOf tagNode
-                        |> self.Attrs.fromKeys (key: t.fromTagTrie item tagNode.${key})
-                        |> self.Attrs.filter (child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
-                    }
-                  else
-                    t.empty;
-
-                merge =
-                  trees:
-                  let
-                    subKeys = trees |> self.List.flatMap ({ sub, ... }: sub |> self.Attrs.keys) |> self.List.unique;
-                  in
-                  {
-                    direct = trees |> self.List.flatMap ({ direct, ... }: direct);
-                    sub =
-                      subKeys
-                      |> self.Attrs.fromKeys (
-                        key: trees |> self.List.filterMap ({ sub, ... }: sub |> self.Attrs.get key) |> t.merge
-                      );
-                  };
-
-                extract =
-                  node:
-                  let
-                    m = self.reflect node;
-                  in
-                  m.slots.meta
-                  |> self.Attrs.entries
-                  |> self.List.filterMap (
-                    { name, value }:
-                    select value
-                    |> self.Option.filter (self.cmp.ne false)
-                    |> self.Option.map (
-                      tagNode:
-                      let
-                        item = node.${name};
-                      in
-                      if item == self.merge.empty then
-                        t.empty
-                      else if tagNode == true then
-                        t.atPath (m.path ++ [ name ]) item
-                      else
-                        t.fromTagTrie item tagNode
-                    )
-                  )
-                  |> t.merge;
-
-                walk =
-                  node:
-                  [ (t.extract node) ]
-                  ++ ((self.reflect node).slots.children |> self.Attrs.values |> self.List.map t.walk)
-                  |> t.merge;
-
-                materialize =
-                  keyPath: node:
-                  let
-                    subNodes =
-                      node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> t.materialize (keyPath ++ [ key ]));
-                    items =
-                      node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
-                      |> self.List.unique;
-                  in
-                  subNodes
-                  // (
-                    !self.List.isEmpty items
-                    |> self.Bool.thenAttrs {
-                      __functor = _: { }: combine keyPath items;
-                      _items = items;
-                      __functionArgs = { };
-                    }
-                  );
-              });
-            in
-            node: node |> tree.walk |> tree.materialize self.List.empty
-          );
-
-      docsOf =
-        std.doc ''
-          Extracts a JSON-safe documentation tree (`{ path; doc; slots; children; }`) rooted at `node` from mirror metadata (`org.markdown.documentation`).
-        ''
-        <| (
-          let
-            walk =
-              node:
+            merge =
+              trees:
               let
-                m = self.reflect node;
-                doc = docOfMeta m.meta;
-                children =
-                  m.slots.children
-                  |> self.Attrs.map walk
-                  |> self.Attrs.filter (
-                    child:
-                    (child.doc |> self.Value.lte self.Option.Some)
-                    || !self.Attrs.isEmpty child.slots
-                    || !self.Attrs.isEmpty child.children
-                  );
-                slots = m.slots.meta |> self.Attrs.filterMap docOfMeta;
+                subKeys =
+                  trees |> self.List.flatMap ({ sub, ... }: sub |> self.Attrs.keys) |> self.List.unique;
               in
               {
-                path = self.pathOf node;
-                inherit doc slots children;
+                direct = trees |> self.List.flatMap ({ direct, ... }: direct);
+                sub =
+                  subKeys
+                  |> self.Attrs.fromKeys (
+                    key: trees |> self.List.filterMap ({ sub, ... }: sub |> self.Attrs.get key) |> trie.merge
+                  );
               };
+
+            extract =
+              relativePath: node:
+              let
+                mirror = self.mirrorOf node;
+              in
+              mirror.slots.metadata
+              |> self.Attrs.entries
+              |> self.List.filterMap (
+                { name, value }:
+                select value
+                |> self.Option.filter (self.cmp.ne false)
+                |> self.Option.map (
+                  tagNode:
+                  let
+                    item = node.${name};
+                  in
+                  if item == self.merge.empty then
+                    trie.empty
+                  else if tagNode == true then
+                    trie.atPath (relativePath ++ [ name ]) item
+                  else
+                    trie.fromTagTrie item tagNode
+                )
+              )
+              |> trie.merge;
+
+            walk =
+              relativePath: node:
+              [ (trie.extract relativePath node) ]
+              ++ (
+                (self.mirrorOf node).slots.children
+                |> self.Attrs.entries
+                |> self.List.map ({ name, value }: trie.walk (relativePath ++ [ name ]) value)
+              )
+              |> trie.merge;
+
+            materialize =
+              keyPath: node:
+              let
+                subNodes =
+                  node.sub
+                  |> self.Attrs.mapWithKey (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
+                items =
+                  node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
+                  |> self.List.unique;
+              in
+              subNodes
+              // (
+                !self.List.isEmpty items
+                |> self.Boolean.thenAttrs {
+                  __functor = _: { }: combine keyPath items;
+                  _items = items;
+                  __functionArgs = { };
+                }
+              );
+          });
+        in
+        node: node |> tree.walk self.List.empty |> tree.materialize self.List.empty
+      );
+
+  documentsOf =
+    std.document ''
+      Extracts a JSON-safe documentation tree (`{ path; document; slots; children; }`) with paths relative to `node`.
+    ''
+    <| (
+      let
+        walk =
+          relativePath: node:
+          let
+            mirror = self.mirrorOf node;
+            document = documentOfMetadata mirror.metadata;
+            children =
+              mirror.slots.children
+              |> self.Attrs.mapWithKey (name: child: walk (relativePath ++ [ name ]) child)
+              |> self.Attrs.filter (
+                child:
+                (child.document |> self.Value.lte self.Option.Some)
+                || !self.Attrs.isEmpty child.slots
+                || !self.Attrs.isEmpty child.children
+              );
+            slots = mirror.slots.metadata |> self.Attrs.filterMap documentOfMetadata;
           in
-          walk
-        );
-    }
-  );
+          {
+            path = renderRelativePath relativePath;
+            inherit document slots children;
+          };
+      in
+      walk self.List.empty
+    );
 }
