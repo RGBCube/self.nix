@@ -9,7 +9,7 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    consumer- = (std.metadataOf std.Consumer).std.test.spec;
+    consumer- = (std.metadataOf' std.Consumer).std.test.spec;
     target = self;
     values = [
       isPositive

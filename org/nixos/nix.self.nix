@@ -17,7 +17,7 @@ std.document ''
       ((42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull))
       |> std.test.ok;
     nullSomePrism = {
-      prism- = (std.metadataOf std.Optic.Prism).std.test.spec;
+      prism- = (std.metadataOf' std.Optic.Prism).std.test.spec;
       target = self.Null.some;
       values = [
         null
@@ -30,7 +30,7 @@ std.document ''
       ];
     };
     nullOptionIso = {
-      iso- = (std.metadataOf std.Optic.Iso).std.test.spec;
+      iso- = (std.metadataOf' std.Optic.Iso).std.test.spec;
       target = self.Null.option;
       values = [
         null
@@ -44,7 +44,7 @@ std.document ''
       ];
     };
     nullOrDefaultIso = {
-      iso- = (std.metadataOf std.Optic.Iso).std.test.spec;
+      iso- = (std.metadataOf' std.Optic.Iso).std.test.spec;
       target = self.Null.orDefault 0;
       values = [
         null
@@ -111,16 +111,20 @@ std.document ''
     evalTryThrows = (throw "boom" |> self.eval.try) |> std.test.eq std.Option.None;
     evalAddErrorContextPreservesValue =
       (42 |> self.eval.addErrorContext "while testing") |> std.test.eq 42;
-    evalAddErrorContextPropagatesThrow =
-      std.test.throws (throw "boom" |> self.eval.addErrorContext "while testing");
+    evalAddErrorContextPropagatesThrow = std.test.throws (
+      throw "boom" |> self.eval.addErrorContext "while testing"
+    );
     evalAttrPosPresent =
       (
-        { present = 1; }
+        {
+          present = 1;
+        }
         |> self.eval.attrPos "present"
         |> std.Option.map ({ file, line, ... }: builtins.isString file && builtins.isInt line)
       )
       |> std.test.eq (std.Option.Some true);
-    evalAttrPosMissing = ({ present = 1; } |> self.eval.attrPos "missing") |> std.test.eq std.Option.None;
+    evalAttrPosMissing =
+      ({ present = 1; } |> self.eval.attrPos "missing") |> std.test.eq std.Option.None;
     evalInPureModeFitsBool = self.eval.inPureMode |> std.test.fits std.Bool;
   }
   <| {
@@ -250,10 +254,7 @@ std.document ''
         Host Nix evaluator reflection and error-context hooks (`addErrorContext`, `try`, `attrPos`, `inPureMode`).
       ''
       <| {
-        addErrorContext =
-          std.document
-            "Prepends `message` to Nix evaluation error traces while evaluating `value` (`value |> org.nixos.nix.eval.addErrorContext message`)."
-            builtins.addErrorContext;
+        addErrorContext = std.document "Prepends `message` to Nix evaluation error traces while evaluating `value` (`value |> org.nixos.nix.eval.addErrorContext message`)." builtins.addErrorContext;
 
         try =
           std.document
@@ -271,10 +272,9 @@ std.document ''
             "Returns source location `{ file; line; column; }` of attribute `key` in `attrs` as `Option` (`builtins.unsafeGetAttrPos`)."
             (key: attrs: builtins.unsafeGetAttrPos key attrs |> self.Null.toOption);
 
-        inPureMode =
-          std.document "Whether the host Nix evaluator is running in pure evaluation mode." (
-            !builtins ? currentSystem
-          );
+        inPureMode = std.document "Whether the host Nix evaluator is running in pure evaluation mode." (
+          !builtins ? currentSystem
+        );
       };
   }
 )

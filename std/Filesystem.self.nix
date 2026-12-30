@@ -1,4 +1,4 @@
-{ std }:
+{ std, org }:
 std.document ''
   Anchored, capability-confined virtual filesystem (`File`, `Dir`, `file`, `dir`, `isFile`, `isDir`, `discover`).
 
@@ -103,7 +103,7 @@ std.document ''
           ]
       )
       |> std.test.ok;
-    keysExcludeDunder = (std.keysOf memTree.nested) |> std.test.eq [ "a.b.self.nix" ];
+    keysExcludeInternal = (memTree.nested |> std.Attrs.keys) |> std.test.eq [ "a.b.self.nix" ];
     discoverInMemory =
       let
         mounted = std.evaluate { mem = self.discover memTree; };
@@ -126,16 +126,21 @@ std.document ''
     File =
       std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
       <| std.object (self: {
-        __filesystem__ = "file";
+        __filesystem = "file";
         read = std.Value.abstract std.String;
-        readTrimmed = std.atom (self.read |> std.String.stripEnd "\n" |> std.Option.unwrapOr self.read);
-        readLines = std.atom (self.read |> std.String.lines);
+        readTrimmed = std.atom (
+          let
+            content = self.read |> std.Value.check' std.String;
+          in
+          content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
+        );
+        readLines = std.atom (self.read |> std.Value.check' std.String |> std.String.lines);
       });
 
     Dir =
       std.document "Prototype for an anchored `std.Filesystem` directory whose regular slots are its child entries."
       <| {
-        __filesystem__ = "dir";
+        __filesystem = "dir";
       };
 
     file =
@@ -160,11 +165,11 @@ std.document ''
         );
 
     isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
-      node: (node ? __filesystem__) && node.__filesystem__ == "file"
+      node: (node ? __filesystem) && node.__filesystem == "file"
     );
 
     isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
-      node: (node ? __filesystem__) && node.__filesystem__ == "dir"
+      node: (node ? __filesystem) && node.__filesystem == "dir"
     );
 
     discover =
@@ -179,27 +184,36 @@ std.document ''
             let
               raw = file.load;
             in
-            if builtins.isFunction raw then std.kernel.module raw else raw;
+            if builtins.isFunction raw then std.module raw else raw;
 
           walk =
-            dir:
+            prefix: dir:
             let
               definitions =
-                std.keysOf dir
+                dir
+                |> std.Attrs.keys
                 |> std.List.filterMap (
                   name:
                   let
                     entry = dir.${name};
+                    entryPath = if prefix == "" then name else "${prefix}/${name}";
                   in
                   if std.String.startsWith "." name then
                     std.Option.None
                   else if self.isDir entry then
-                    walk entry
+                    walk entryPath entry
+                    |> org.nixos.nix.eval.addErrorContext "while discovering '${entryPath}'"
                     |> std.Option.map (sub: {
                       ${name} = sub;
                     })
                   else if self.isFile entry then
-                    parseSelfFile name |> std.Option.map (relativePath: nestPath relativePath (loadFile entry))
+                    parseSelfFile name
+                    |> std.Option.map (
+                      relativePath:
+                      nestPath relativePath (
+                        loadFile entry |> org.nixos.nix.eval.addErrorContext "while discovering '${entryPath}'"
+                      )
+                    )
                   else
                     std.Option.None
                 );
@@ -209,7 +223,7 @@ std.document ''
             else
               std.Option.Some (std.merge.concat definitions);
         in
-        dir: walk dir |> std.Option.unwrapOr std.merge.empty
+        dir: walk "" dir |> std.Option.unwrapOr std.merge.empty
       );
   }
 )

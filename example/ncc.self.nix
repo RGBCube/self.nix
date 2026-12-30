@@ -149,7 +149,7 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    ((std.mirrorOf workspace.be.rgbcu.secret.wifi).slots.metadata.recipients.org.markdown.documentation)
+    ((std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation)
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
   ownDocAbsent = (std.documentOf workspace.be.rgbcu.secret.wifi) |> std.test.eq std.Option.None;
   verifyAggregated =

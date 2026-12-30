@@ -1,23 +1,11 @@
 { std, org }:
-let
-  stripMirrors =
-    value:
-    if std.isObject value then
-      std.keysOf value |> std.Attrs.fromKeys (key: stripMirrors value.${key})
-    else if value |> std.Value.lte std.Attrs then
-      value |> std.Attrs.map stripMirrors
-    else if value |> std.Value.lte std.List then
-      value |> std.List.map stripMirrors
-    else
-      value;
-in
 std.document ''
   JSON value type (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
 ''
 <| std.object (
   self:
   std.test.suite {
-    codec- = (std.metadataOf std.Codec).std.test.spec;
+    codec- = (std.metadataOf' std.Codec).std.test.spec;
     target = self;
     values = [
       null
@@ -46,6 +34,32 @@ std.document ''
           encodeOption = self.preMap org.nixos.nix.Null.fromOption;
         in
         (std.Option.None |> encodeOption.encode) |> std.test.eq "null";
+      encodesSelfObject =
+        let
+          sample = std.evaluate {
+            base- = {
+              inherited = 1;
+            };
+            __hidden = 99;
+            nested = {
+              ok = true;
+            };
+          };
+        in
+        (sample |> self.encode |> self.decode')
+        |> std.test.eq {
+          inherited = 1;
+          nested.ok = true;
+        };
+      encodesPlainDataWithDunderKeys =
+        let
+          raw = {
+            __mirror = "not-a-mirror";
+            __hidden = 1;
+            "base-" = 2;
+          };
+        in
+        (raw |> self.encode |> self.decode') |> std.test.eq raw;
     };
   }
   <| {
@@ -62,16 +76,23 @@ std.document ''
       }
     );
 
-    encode =
-      std.document
-        "Validates `value` against `std.Json`, strips Self mirrors, and encodes to a JSON string."
-        (
+    encode = std.document "Validates `value` against `std.Json` and encodes it to a JSON string." (
+      value:
+      let
+        toPlain =
           value:
-          value
-          |> std.Value.check' self
-          |> stripMirrors
-          |> builtins.toJSON
-        );
+          if value |> std.Value.lte std.Attrs then
+            value |> std.Attrs.map toPlain
+          else if value |> std.Value.lte std.List then
+            value |> std.List.map toPlain
+          else
+            value;
+      in
+      value
+      |> std.Value.check' self
+      |> toPlain
+      |> builtins.toJSON
+    );
 
     decode' = std.document "Parses a JSON string into a Nix value (throws on invalid JSON)." builtins.fromJSON;
   }

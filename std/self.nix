@@ -1,24 +1,25 @@
-{ std }:
+{ std, org }:
 let
   documentOfMetadata =
     metadata:
     (metadata ? org.markdown.documentation) |> std.Bool.thenSome metadata.org.markdown.documentation;
   renderRelativePath = path: "." + (path |> std.String.join ".");
   documentBoot = text: {
-    __self__ = "metadata";
+    __self = "metadata";
     metadata.org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
     value = {
-      __self__ = "resend";
+      __self = "resend";
       fn = prev: prev;
     };
   };
 in
 {
   object = documentBoot "Marks a lambda (`self: ...`) as a Self object definition.";
+  module = documentBoot "Marks a root-scoped lambda (`{ std, ... }: ...`) as a Self module definition.";
   resend = documentBoot "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition.";
   metadata = documentBoot "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object.";
   document = documentBoot "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.";
-  isObject = documentBoot "Returns whether `value` is an evaluated Self object (carries `__mirror__`).";
+  isObject = documentBoot "Returns whether `value` is an evaluated Self object (carries a valid sealed `__mirror`).";
   isAtom =
     std.test.suite {
       taggedIsAtom = (std.Option.None |> std.isAtom) |> std.test.ok;
@@ -26,9 +27,10 @@ in
       plainAttrsNotAtom = !({ a = 1; } |> std.isAtom) |> std.test.ok;
     }
     <| documentBoot "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`).";
-  mirrorOf = documentBoot "Returns the local Self mirror (`{ metadata; slots; }`) of an object.";
-  metadataOf = documentBoot "Returns the metadata Self object (`(std.mirrorOf object).metadata`) of an object.";
-  keysOf = documentBoot "Returns the regular slot names of a Self object, or the attribute keys of a plain Nix attrset.";
+  mirrorOf = documentBoot "Returns the local Self mirror (`Option { metadata; slots; }`) of `value` (`None` for non-objects).";
+  mirrorOf' = documentBoot "Returns the local Self mirror (`{ metadata; slots; }`) of an object, throwing on non-objects.";
+  metadataOf = documentBoot "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects).";
+  metadataOf' = documentBoot "Returns the metadata Self object of an object, throwing on non-objects.";
   evaluate = documentBoot "Evaluates a standalone local Self root object from `definition` (zero implicit globals).";
   when = documentBoot "Conditional definition (`std.merge.empty` when false, the monoid identity).";
   throwIf =
@@ -37,6 +39,35 @@ in
       trueThrows = std.test.throws (42 |> std.throwIf true "boom");
     }
     <| documentBoot "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`).";
+
+  throwIfNot =
+    std.document "Returns `value` unchanged when `cond` is true, or throws `message` when false (`value |> std.throwIfNot cond message`)."
+    <| std.test.suite {
+      trueReturnsValue = (42 |> std.throwIfNot true "boom") |> std.test.eq 42;
+      falseThrows = std.test.throws (42 |> std.throwIfNot false "boom");
+    }
+    <| (
+      cond: message: value:
+      value |> std.throwIf (!cond) message
+    );
+
+  seq =
+    std.document ''
+      Forces `forced` to weak head normal form before returning `value` (`value |> std.seq forced`); call `std.seq.deep` to force deeply.
+    ''
+    <| std.test.suite {
+      forcesFirst = std.test.throws (42 |> std.seq (throw "forced"));
+      returnsSecond = (42 |> std.seq 1) |> std.test.eq 42;
+      fitsFunction = std.seq |> std.test.fits std.Function;
+      deepForcesNested = std.test.throws (42 |> std.seq.deep { inner = throw "deep"; });
+      deepReturnsSecond = (42 |> std.seq.deep { inner = 1; }) |> std.test.eq 42;
+    }
+    <| (
+      std.callable builtins.seq
+      // {
+        deep = std.document "Forces `forced` deeply (`builtins.deepSeq`) before returning `value` (`value |> std.seq.deep forced`)." builtins.deepSeq;
+      }
+    );
 
   callable =
     std.test.suite {
@@ -75,8 +106,8 @@ in
       <| {
         reducible- = std.Reducible;
         __functor = self: self.combine;
-        empty = std.atom std.kernel.empty;
-        combine = std.kernel.merge;
+        empty = std.atom std.kernel.expr.empty;
+        combine = std.kernel.expr.merge;
       }
     );
 
@@ -92,8 +123,8 @@ in
 
   documentOf =
     std.document
-      "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
-      (object: std.metadataOf object |> documentOfMetadata);
+      "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>` (`None` for non-objects)."
+      (object: object |> std.metadataOf |> std.Option.flatMap documentOfMetadata);
 
   aggregate =
     std.document
@@ -140,7 +171,8 @@ in
                 {
                   direct = std.List.empty;
                   sub =
-                    std.keysOf tagNode
+                    tagNode
+                    |> std.Attrs.keys
                     |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
                     |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
                 }
@@ -163,27 +195,32 @@ in
 
             extract =
               relativePath: node:
-              let
-                mirror = std.mirrorOf node;
-              in
-              mirror.slots.metadata
+              (std.mirrorOf' node).slots
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
-                select value
-                |> std.Option.filter (std.cmp.ne false)
-                |> std.Option.map (
-                  tagNode:
-                  let
-                    item = node.${name};
-                  in
-                  if item == std.merge.empty then
-                    trie.empty
-                  else if tagNode == true then
-                    trie.atPath (relativePath ++ [ name ]) item
-                  else
-                    trie.fromTagTrie item tagNode
+                let
+                  slotPath = relativePath ++ [ name ];
+                in
+                (
+                  (value ? metadata)
+                  |> std.Bool.thenSome value.metadata
+                  |> std.Option.flatMap select
+                  |> std.Option.filter (std.cmp.ne false)
+                  |> std.Option.map (
+                    tagNode:
+                    let
+                      item = node.${name};
+                    in
+                    if item == std.merge.empty then
+                      trie.empty
+                    else if tagNode == true then
+                      trie.atPath slotPath item
+                    else
+                      trie.fromTagTrie item tagNode
+                  )
                 )
+                |> org.nixos.nix.eval.addErrorContext "while aggregating '${renderRelativePath slotPath}'"
               )
               |> trie.merge;
 
@@ -191,9 +228,12 @@ in
               relativePath: node:
               [ (trie.extract relativePath node) ]
               ++ (
-                (std.mirrorOf node).slots.children
+                (std.mirrorOf' node).slots
                 |> std.Attrs.entries
-                |> std.List.map ({ name, value }: trie.walk (relativePath ++ [ name ]) value)
+                |> std.List.filterMap (
+                  { name, value }:
+                  (value.child or false) |> std.Bool.thenSome (trie.walk (relativePath ++ [ name ]) node.${name})
+                )
               )
               |> trie.merge;
 
@@ -210,7 +250,11 @@ in
               // (
                 !std.List.isEmpty items
                 |> std.Bool.thenAttrs (
-                  std.callable ({ }: combine keyPath items)
+                  std.callable (
+                    { }:
+                    combine keyPath items
+                    |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${renderRelativePath keyPath}'"
+                  )
                   // {
                     _items = items;
                     __functionArgs = { };
@@ -231,18 +275,23 @@ in
         walk =
           relativePath: node:
           let
-            mirror = std.mirrorOf node;
+            mirror = std.mirrorOf' node;
             document = documentOfMetadata mirror.metadata;
             children =
-              mirror.slots.children
-              |> std.Attrs.imap (name: child: walk (relativePath ++ [ name ]) child)
+              mirror.slots
+              |> std.Attrs.filter (slot: slot.child or false)
+              |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
               |> std.Attrs.filter (
                 child:
                 (child.document |> std.Value.lte std.Option.Some)
                 || !std.Attrs.isEmpty child.slots
                 || !std.Attrs.isEmpty child.children
               );
-            slots = mirror.slots.metadata |> std.Attrs.filterMap documentOfMetadata;
+            slots =
+              mirror.slots
+              |> std.Attrs.filterMap (
+                slot: (slot ? metadata) |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
+              );
           in
           {
             path = renderRelativePath relativePath;

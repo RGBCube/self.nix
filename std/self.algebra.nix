@@ -62,7 +62,7 @@
             inherit (self) target;
           in
           {
-            combinable- = (std.metadataOf std.Combinable).std.test.spec;
+            combinable- = (std.metadataOf' std.Combinable).std.test.spec;
 
             cases.std.Reducible = {
               conforms = target |> std.test.implements std.Reducible;
@@ -239,17 +239,17 @@
             inherit (self) target;
           in
           {
-            orderable- = (std.metadataOf std.Orderable).std.test.spec;
+            orderable- = (std.metadataOf' std.Orderable).std.test.spec;
 
             cases.std.Numeric = {
               conforms = target |> std.test.implements std.Numeric;
               sumReducible = {
-                reducible- = (std.metadataOf std.Reducible).std.test.spec;
+                reducible- = (std.metadataOf' std.Reducible).std.test.spec;
                 target = target.Sum;
                 inherit (self) values;
               };
               productReducible = {
-                reducible- = (std.metadataOf std.Reducible).std.test.spec;
+                reducible- = (std.metadataOf' std.Reducible).std.test.spec;
                 target = target.Product;
                 inherit (self) values;
               };

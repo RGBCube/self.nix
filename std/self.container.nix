@@ -15,7 +15,7 @@
             filterFn2 = value: self.pred value |> std.Bool.thenSome (self.fn2 value);
           in
           {
-            producer- = (std.metadataOf std.Producer).std.test.spec;
+            producer- = (std.metadataOf' std.Producer).std.test.spec;
             pred = std.Value.abstract std.Function;
 
             cases.std.Filterable = {
@@ -157,8 +157,8 @@
             inherit (self) target;
           in
           {
-            producer- = (std.metadataOf std.Producer).std.test.spec;
-            foldable- = (std.metadataOf std.Foldable).std.test.spec;
+            producer- = (std.metadataOf' std.Producer).std.test.spec;
+            foldable- = (std.metadataOf' std.Foldable).std.test.spec;
 
             cases.std.Traversable = {
               conforms = target |> std.test.implements std.Traversable;
@@ -196,7 +196,7 @@
             inherit (self) target;
           in
           {
-            traversable- = (std.metadataOf std.Traversable).std.test.spec;
+            traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
             cases.std.IndexedTraversable = {
               conforms = target |> std.test.implements std.IndexedTraversable;

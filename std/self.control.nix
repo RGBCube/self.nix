@@ -13,7 +13,7 @@
             inherit (self) target;
           in
           {
-            producer- = (std.metadataOf std.Producer).std.test.spec;
+            producer- = (std.metadataOf' std.Producer).std.test.spec;
             sample = std.Value.abstract std.Any;
             lifted1 = std.Value.abstract std.Any;
             lifted2 = std.Value.abstract std.Any;
@@ -89,7 +89,7 @@
             inherit (self) target;
           in
           {
-            applicable- = (std.metadataOf std.Applicable).std.test.spec;
+            applicable- = (std.metadataOf' std.Applicable).std.test.spec;
 
             cases.std.Fallback = {
               conforms = target |> std.test.implements std.Fallback;
@@ -144,7 +144,7 @@
             inherit (self) target;
           in
           {
-            fallback- = (std.metadataOf std.Fallback).std.test.spec;
+            fallback- = (std.metadataOf' std.Fallback).std.test.spec;
 
             cases.std.FallbackEmpty = {
               conforms = target |> std.test.implements std.FallbackEmpty;
@@ -199,7 +199,7 @@
             inherit (self) target;
           in
           {
-            applicable- = (std.metadataOf std.Applicable).std.test.spec;
+            applicable- = (std.metadataOf' std.Applicable).std.test.spec;
             bind1 = std.Value.abstract std.Function;
             bind2 = std.Value.abstract std.Function;
 
@@ -252,8 +252,8 @@
     <| std.object (
       self:
       std.test.suite {
-        chainable- = (std.metadataOf std.Chainable).std.test.spec;
-        traversable- = (std.metadataOf std.Traversable).std.test.spec;
+        chainable- = (std.metadataOf' std.Chainable).std.test.spec;
+        traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
         target = self;
         values = [
@@ -292,8 +292,8 @@
     <| std.object (
       self:
       std.test.suite {
-        applicable- = (std.metadataOf std.Applicable).std.test.spec;
-        traversable- = (std.metadataOf std.Traversable).std.test.spec;
+        applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+        traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
         target = self;
         values = [

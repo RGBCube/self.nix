@@ -17,7 +17,7 @@ nix eval -f . example.ambiguous.greeting   # errors with ambiguity message!
 # Inspect mini-ncc workspace (records == labels, partial overrides, CoW MOUNT, local buildsOf)
 nix eval -f . example.ncc.workspace.org.kotlinlang.ktfmt.package
 nix eval -f . example.ncc.workspace.computer.helium.package
-nix eval -f . --apply 'lobby: (lobby.std.mirrorOf lobby.example.ncc.workspace.computer.helium).slots.own'
+nix eval -f . --apply "lobby: lobby.example.ncc.workspace.computer.helium |> lobby.std.debug.inspect" --json
 ```
 
 # Credits

@@ -14,10 +14,10 @@ std.document ''
     compareLess = left: right: left |> std.cmp.lt right;
   in
   std.test.suite {
-    reducible- = (std.metadataOf std.Reducible).std.test.spec;
-    chainable- = (std.metadataOf std.Chainable).std.test.spec;
-    filterable- = (std.metadataOf std.Filterable).std.test.spec;
-    traversable- = (std.metadataOf std.IndexedTraversable).std.test.spec;
+    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+    chainable- = (std.metadataOf' std.Chainable).std.test.spec;
+    filterable- = (std.metadataOf' std.Filterable).std.test.spec;
+    traversable- = (std.metadataOf' std.IndexedTraversable).std.test.spec;
 
     target = self;
     values = [
@@ -45,7 +45,7 @@ std.document ''
 
     cases = {
       dualReducible = {
-        reducible- = (std.metadataOf std.Reducible).std.test.spec;
+        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
         target = self.Dual;
         values = [
           [ ]
@@ -275,6 +275,81 @@ std.document ''
             "b"
           ];
         };
+      groupByKeys =
+        (
+          [
+            {
+              kind = "a";
+              value = 1;
+            }
+            {
+              kind = "b";
+              value = 2;
+            }
+            {
+              kind = "a";
+              value = 3;
+            }
+          ]
+          |> self.groupBy ({ kind, ... }: kind)
+          |> std.Attrs.map (self.map ({ value, ... }: value))
+        )
+        |> std.test.eq {
+          a = [
+            1
+            3
+          ];
+          b = [ 2 ];
+        };
+      closureCyclicGraph =
+        let
+          graph = {
+            a = [
+              "b"
+              "c"
+            ];
+            b = [
+              "c"
+              "d"
+            ];
+            c = [ "a" ];
+            d = [ ];
+          };
+        in
+        (
+          [ "a" ]
+          |> self.closure (node: graph |> std.Attrs.get node |> std.Option.unwrapOr self.empty)
+          |> self.sort
+        )
+        |> std.test.eq [
+          "a"
+          "b"
+          "c"
+          "d"
+        ];
+      closureByCustomKey =
+        (
+          [
+            {
+              id = 1;
+              deps = [ 2 ];
+            }
+          ]
+          |> self.closureBy ({ id, ... }: id) (
+            { deps, ... }:
+            deps
+            |> self.map (dep: {
+              id = dep;
+              deps = if dep < 3 then [ (dep + 1) ] else [ 1 ];
+            })
+          )
+          |> self.map ({ id, ... }: id)
+        )
+        |> std.test.eq [
+          1
+          2
+          3
+        ];
     };
   }
   <| (
@@ -320,7 +395,7 @@ std.document ''
 
       fold =
         init: fn: list:
-        builtins.seq init (builtins.foldl' fn init list);
+        builtins.foldl' fn init list |> std.seq init;
 
       partition =
         pred: list:
@@ -362,6 +437,28 @@ std.document ''
               }
             )
           );
+
+      closureBy =
+        std.document
+          "Computes the transitive closure from `starts` via `next : item -> List item`, deduplicating by comparable key `keyOf : item -> Key` (backed by `builtins.genericClosure`)."
+          (
+            keyOf: next: starts:
+            let
+              wrap = value: {
+                key = keyOf value;
+                inherit value;
+              };
+            in
+            builtins.genericClosure {
+              startSet = starts |> self.map wrap;
+              operator = { value, ... }: next value |> self.map wrap;
+            }
+            |> self.map ({ value, ... }: value)
+          );
+
+      closure = std.document "Computes the transitive closure from `starts` via `next : item -> List item`, deduplicating comparable items directly." (
+        self.closureBy std.Function.id
+      );
 
       repeat = count: value: self.generate (std.Function.const value) (count |> std.Integer.max 0);
 
@@ -482,16 +579,7 @@ std.document ''
           (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length list))
         ) "std.List.update': index ${toString index} out of bounds";
 
-      groupBy =
-        key:
-        self.fold std.Attrs.empty (
-          acc: item:
-          let
-            groupKey = key item;
-            existing = acc |> std.Attrs.get groupKey |> std.Option.unwrapOr self.empty;
-          in
-          acc |> std.Attrs.upsert groupKey (existing |> self.append [ item ])
-        );
+      groupBy = std.document "Groups elements into an attrset of lists keyed by `key : item -> String`." builtins.groupBy;
       isSortedBy =
         std.document
           "Returns whether `list` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt right left`)."

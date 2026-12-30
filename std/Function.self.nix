@@ -4,16 +4,8 @@ std.document ''
 ''
 <| std.object (
   self:
-  let
-    identityTyped = std.evaluate {
-      typed- = self.Typed;
-      input = std.Any;
-      output = std.Any;
-      raw = self.id;
-    };
-  in
   std.test.suite {
-    adapter- = (std.metadataOf std.Adapter).std.test.spec;
+    adapter- = (std.metadataOf' std.Adapter).std.test.spec;
     target = self;
     values = [
       (value: value + 1)
@@ -75,47 +67,54 @@ std.document ''
           ];
           adapted = addOne.adapt (text: text |> std.String.length) (num: num * 10);
         in
-        (
-          (pipeline 4 == "10")
-          && (pipeline |> std.Value.lte (self std.Integer std.String))
-          && (pipeline |> std.Value.lte self)
-          && ((toString.compose addOne) 5 == "6")
-          && (adapted "abc" == 40)
-          && ((self.wrap (value: value + 1)).pipe (value: value * 3) 2 == 9)
-          && ((self.wrap addOne) |> std.Value.lte (self std.Integer std.Integer))
-          && !(builtins.tryEval (pipeline "bad")).success
-          && !(builtins.tryEval (addOne.pipe (self.of std.String std.String std.String.toUpper))).success
-          && !(builtins.tryEval (addOne.pipe (self.of (std.Value.Bound.gte 0) std.Integer self.id))).success
-          && !(builtins.tryEval (
+        {
+          composition =
+            (
+              (pipeline 4 == "10")
+              && (pipeline |> std.Value.lte (self std.Integer std.String))
+              && (pipeline |> std.Value.lte self)
+              && ((toString.compose addOne) 5 == "6")
+              && (adapted "abc" == 40)
+              && ((self.wrap (value: value + 1)).pipe (value: value * 3) 2 == 9)
+              && ((self.wrap addOne) |> std.Value.lte (self std.Integer std.Integer))
+              && (
+                (self.Typed.chain [
+                  addOne
+                  (self.cast (std.Value.Bound.gte 0))
+                  (self.of (std.Value.Bound.gte 0) std.Integer (value: value * 2))
+                ])
+                  4 == 10
+              )
+              && (
+                ((self.of std.String std.Never builtins.throw).pipe addOne)
+                |> std.Value.lte (self std.String std.Integer)
+              )
+              && (
+                ((self.of std.Integer std.Any std.Integer.toString).pipe (
+                  self.of std.String std.String std.String.toUpper
+                ))
+                  7 == "7"
+              )
+            )
+            |> std.test.ok;
+          badInputThrows = std.test.throws (pipeline "bad");
+          incompatiblePipeThrows = std.test.throws (
+            addOne.pipe (self.of std.String std.String std.String.toUpper)
+          );
+          narrowerInputPipeThrows = std.test.throws (
+            addOne.pipe (self.of (std.Value.Bound.gte 0) std.Integer self.id)
+          );
+          unionOutputPipeThrows = std.test.throws (
             (self.of std.Integer (std.Integer |> std.Value.join std.String) self.id).pipe addOne
-          )).success
-          && (
-            (self.Typed.chain [
-              addOne
-              (self.cast (std.Value.Bound.gte 0))
-              (self.of (std.Value.Bound.gte 0) std.Integer (value: value * 2))
-            ])
-              4 == 10
-          )
-          && !(builtins.tryEval (
+          );
+          failedCastThrows = std.test.throws (
             (self.Typed.chain [
               addOne
               (self.cast (std.Value.Bound.gte 0))
             ])
               (-5)
-          )).success
-          && (
-            ((self.of std.String std.Never builtins.throw).pipe addOne)
-            |> std.Value.lte (self std.String std.Integer)
-          )
-          && (
-            ((self.of std.Integer std.Any std.Integer.toString).pipe (
-              self.of std.String std.String std.String.toUpper
-            ))
-              7 == "7"
-          )
-        )
-        |> std.test.ok;
+          );
+        };
       fix =
         let
           factorial = self.fix (recurse: num: if num <= 1 then 1 else num * recurse (num - 1));
@@ -246,27 +245,13 @@ std.document ''
         ''
         <| std.object (
           self:
-          let
-            addOne = std.evaluate {
-              typed- = self;
-              input = std.Integer;
-              output = std.Integer;
-              raw = value: value + 1;
-            };
-            double = std.evaluate {
-              typed- = self;
-              input = std.Integer;
-              output = std.Integer;
-              raw = value: value * 2;
-            };
-          in
           std.test.suite {
-            composable- = (std.metadataOf std.Composable).std.test.spec;
+            composable- = (std.metadataOf' std.Composable).std.test.spec;
             target = self;
             values = [
               self.id
-              addOne
-              double
+              (std.Function.of std.Integer std.Integer (value: value + 1))
+              (std.Function.of std.Integer std.Integer (value: value * 2))
             ];
             same =
               left: right:
@@ -296,12 +281,12 @@ std.document ''
                 _: self.run
               else
                 _: value: self.run (value |> std.Value.check' self.input);
-            __lattice__ = {
+            __lattice = std.atom {
               kind = "function";
               inherit (self) input output;
             };
 
-            id = std.atom identityTyped;
+            id = std.atom std.Function.Typed;
 
             pipe =
               next:

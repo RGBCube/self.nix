@@ -6,9 +6,9 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    applicable- = (std.metadataOf std.Applicable).std.test.spec;
-    fallback- = (std.metadataOf std.Fallback).std.test.spec;
-    traversable- = (std.metadataOf std.Traversable).std.test.spec;
+    applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+    fallback- = (std.metadataOf' std.Fallback).std.test.spec;
+    traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
     target = self;
     values = [

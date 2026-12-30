@@ -60,8 +60,8 @@
       self:
       std.test.spec (
         std.object (self: {
-          encoder- = (std.metadataOf std.Encoder).std.test.spec;
-          decoder- = (std.metadataOf std.Decoder).std.test.spec;
+          encoder- = (std.metadataOf' std.Encoder).std.test.spec;
+          decoder- = (std.metadataOf' std.Decoder).std.test.spec;
 
           cases.std.Codec = {
             conforms = self.target |> std.test.implements std.Codec;

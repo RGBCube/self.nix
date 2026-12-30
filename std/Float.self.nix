@@ -5,7 +5,7 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    numeric- = (std.metadataOf std.Numeric).std.test.spec;
+    numeric- = (std.metadataOf' std.Numeric).std.test.spec;
     target = self;
     values = [
       (-1.5)

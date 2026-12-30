@@ -1,22 +1,26 @@
-{ std }:
+{ std, org }:
 let
   hasAnd =
     name: pred: attrs:
-    (attrs |> std.Attrs.containsKey name) && pred attrs.${name};
+    (attrs ? ${name}) && pred attrs.${name};
 
   isLeafAtom = value: !std.isObject value && std.isAtom value;
 
   isLattice =
-    value: value |> hasAnd "__lattice__" (lattice: lattice |> hasAnd "kind" builtins.isString);
+    value: value |> hasAnd "__lattice" (lattice: lattice |> hasAnd "kind" builtins.isString);
 
   isCallable = value: builtins.isFunction value || (value |> hasAnd "__functor" builtins.isFunction);
 
-  mkLattice = __lattice__: { inherit __lattice__; };
+  mkLattice = node: {
+    __lattice = node // {
+      __tag = "std.Value.Lattice";
+    };
+  };
 
   neverNode = mkLattice { kind = "never"; };
   anyNode = mkLattice { kind = "any"; };
   abstractUnit = {
-    __tag__ = "std.Value.Abstract";
+    __tag = "std.Value.Abstract";
   };
 
   # Strict value equality preserving Nix `Integer` vs `Float` distinction (`1 != 1.0`).
@@ -62,9 +66,9 @@ let
   boundMatches =
     op: right: left:
     if op == "match" then
-      builtins.isString left && builtins.match right left != null
+      builtins.isString left && (left |> std.String.match right) != std.Option.None
     else if op == "notMatch" then
-      builtins.isString left && builtins.match right left == null
+      builtins.isString left && (left |> std.String.match right) == std.Option.None
     else if valueKindOf left != valueKindOf right then
       false
     else
@@ -81,35 +85,31 @@ let
     value:
     if isLattice value then
       false
-    else if
-      (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
-    then
-      isConcrete value.__value__
+    else if (value ? __tag) && (value ? __value) then
+      isConcrete value.__value
     else if isLeafAtom value then
       true
     else if builtins.isList value then
       value |> std.List.all isConcrete
     else if builtins.isAttrs value then
-      std.keysOf value |> std.List.all (name: isConcrete value.${name})
+      value |> std.Attrs.keys |> std.List.all (name: isConcrete value.${name})
     else
       true;
 
   nodeOf =
     value:
     if isLattice value then
-      value.__lattice__
-    else if
-      (value |> std.Attrs.containsKey "__tag__") && (value |> std.Attrs.containsKey "__value__")
-    then
+      value.__lattice
+    else if (value ? __tag) && (value ? __value) then
       {
         kind = "data";
-        name = value.__tag__;
-        inner = value.__value__;
+        name = value.__tag;
+        inner = value.__value;
       }
     else if builtins.isAttrs value && !isLeafAtom value then
       {
         kind = "attrs";
-        fields = std.keysOf value |> std.Attrs.fromKeys (name: value.${name});
+        fields = value |> std.Attrs.keys |> std.Attrs.fromKeys (name: value.${name});
         optional = { };
         rest = neverNode;
       }
@@ -154,8 +154,8 @@ let
           |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
           |> std.String.join ", "
         } }>"
-    else if value |> hasAnd "__tag__" builtins.isString then
-      value.__tag__
+    else if value |> hasAnd "__tag" builtins.isString then
+      value.__tag
     else if std.isObject value then
       "<object>"
     else if isLeafAtom value then
@@ -697,7 +697,7 @@ let
   unwrapNode =
     node: value:
     if node.kind == "data" then
-      value.__value__
+      value.__value
     else if node.kind == "named" then
       unwrapNode (nodeOf node.inner) value
     else
@@ -720,7 +720,7 @@ in
     std.document ''
       CUE-style structural value lattice (`std.Never` `⊥` ⊑ ... ⊑ `std.Any` `⊤`, conforms to `std.Lattice`) with no value/type split.
 
-      Abstract nodes carry `{ __lattice__; }` (inherited via Self `value-` parents, tracked in `slots.dunder`), while concrete values sit directly in the lattice.
+      Abstract nodes carry `{ __lattice; }` (inherited via Self `value-` parents as internal `__`-prefixed slots), while concrete values sit directly in the lattice.
       Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isNever`, `isAny`, `isConcrete`, `isLattice`.
       Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
       Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
@@ -728,7 +728,7 @@ in
     <| std.object (
       self:
       std.test.suite {
-        lattice- = (std.metadataOf std.Lattice).std.test.spec;
+        lattice- = (std.metadataOf' std.Lattice).std.test.spec;
         target = self;
         values = [
           std.Never
@@ -803,17 +803,20 @@ in
               addOne = std.Function.of std.Integer std.Integer (value: value + 1);
               badOutput = std.Function.of std.Integer std.Integer (value: toString value);
             in
-            (
-              (addOne 41) == 42
-              && (addOne |> self.lte (std.Function std.Integer std.Integer))
-              && (addOne |> self.lte (std.Function std.Integer std.Any))
-              && (addOne |> self.lte std.Function)
-              && (std.Function std.Any std.Integer |> self.lte (std.Function std.Integer std.Any))
-              && !(std.Function std.Integer std.Any |> self.lte (std.Function std.Any std.Integer))
-              && !(builtins.tryEval (addOne "nope")).success
-              && !(builtins.tryEval (badOutput 1)).success
-            )
-            |> std.test.ok;
+            {
+              subtyping =
+                (
+                  (addOne 41) == 42
+                  && (addOne |> self.lte (std.Function std.Integer std.Integer))
+                  && (addOne |> self.lte (std.Function std.Integer std.Any))
+                  && (addOne |> self.lte std.Function)
+                  && (std.Function std.Any std.Integer |> self.lte (std.Function std.Integer std.Any))
+                  && !(std.Function std.Integer std.Any |> self.lte (std.Function std.Any std.Integer))
+                )
+                |> std.test.ok;
+              badInputThrows = std.test.throws (addOne "nope");
+              badOutputThrows = std.test.throws (badOutput 1);
+            };
 
           predicatesAndHelpers = {
             isNeverTrue = (self.isNever std.Never) |> std.test.ok;
@@ -891,19 +894,24 @@ in
                   }
                 );
               in
-              (
-                (Color.Gray 10 |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Gray 20
-                && (Color.Rgb "abc" |> Color.mapCases { Rgb = std.String.toUpper; }) == Color.Rgb "ABC"
-                && (Color.Transparent |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Transparent
-                &&
-                  (Color.Gray 10 |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
-                  == std.Option.Some (Color.Gray 11)
-                &&
-                  (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
-                  == std.Option.Some Color.Transparent
-                && !(builtins.tryEval (Color.Transparent |> Color.mapCases { Unknown = std.Function.id; })).success
-              )
-              |> std.test.ok;
+              {
+                mapsAndTraverses =
+                  (
+                    (Color.Gray 10 |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Gray 20
+                    && (Color.Rgb "abc" |> Color.mapCases { Rgb = std.String.toUpper; }) == Color.Rgb "ABC"
+                    && (Color.Transparent |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Transparent
+                    &&
+                      (Color.Gray 10 |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
+                      == std.Option.Some (Color.Gray 11)
+                    &&
+                      (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
+                      == std.Option.Some Color.Transparent
+                  )
+                  |> std.test.ok;
+                unknownCaseThrows = std.test.throws (
+                  Color.Transparent |> Color.mapCases { Unknown = std.Function.id; }
+                );
+              };
           };
         };
       }
@@ -989,13 +997,13 @@ in
             inherit name inner;
           };
 
-        Unit = name: { __tag__ = name; };
+        Unit = name: { __tag = name; };
 
         Data =
           name: defaultValue:
           std.callable (value: {
-            __tag__ = name;
-            __value__ = value;
+            __tag = name;
+            __value = value;
           })
           // mkLattice {
             kind = "data";
@@ -1022,8 +1030,8 @@ in
           }:
           mkLattice {
             kind = "attrs";
-            fields = std.keysOf fields |> std.Attrs.fromKeys (name: fields.${name});
-            optional = std.keysOf optional |> std.Attrs.fromKeys (name: optional.${name});
+            fields = fields |> std.Attrs.keys |> std.Attrs.fromKeys (name: fields.${name});
+            optional = optional |> std.Attrs.keys |> std.Attrs.fromKeys (name: optional.${name});
             inherit rest;
           };
 
@@ -1144,30 +1152,30 @@ in
 
         interfaceOf =
           interface:
-          if std.isObject interface then
+          interface
+          |> std.mirrorOf
+          |> std.Option.mapOr interface (
+            { slots, ... }:
             let
               fields =
-                (std.mirrorOf interface).slots.metadata
+                slots
                 |> std.Attrs.filterMap (
-                  metadata: (metadata ? std.Value.requires) |> std.Bool.thenSome metadata.std.Value.requires
+                  slot:
+                  ((slot ? metadata) && (slot.metadata ? std.Value.requires))
+                  |> std.Bool.thenSome slot.metadata.std.Value.requires
                 );
             in
             self.Attrs {
               inherit fields;
               rest = anyNode;
             }
-          else
-            interface;
+          );
 
         implements =
           interface: object:
           let
             schema = self.interfaceOf interface;
-            target =
-              if std.isObject object then
-                std.keysOf object |> std.Attrs.fromKeys (key: object.${key})
-              else
-                object;
+            target = if std.isObject object then object |> std.Attrs.map std.Function.id else object;
             node = nodeOf schema;
             noAbstract =
               if node.kind == "attrs" then
@@ -1189,6 +1197,7 @@ in
             validateAt =
               path: super: value:
               let
+                pathLabel = if std.List.isEmpty path then "." else ".${path |> std.String.join "."}";
                 expectedNode = nodeOf super;
                 actualNode = nodeOf value;
                 fail =
@@ -1199,109 +1208,112 @@ in
                     got = describeNode actualNode;
                   };
               in
-              if sub std.List.empty value super then
-                std.Result.Ok value
-              else if expectedNode.kind == "named" then
-                validateAt path expectedNode.inner value
-              else if expectedNode.kind == "and" then
-                expectedNode.items
-                |> std.List.fold (std.Result.Ok value) (
-                  acc: item: acc |> std.Result.flatMap (_: validateAt path item value)
-                )
-              else if
-                expectedNode.kind == "data" && actualNode.kind == "data" && actualNode.name == expectedNode.name
-              then
-                validateAt (path ++ [ expectedNode.name ]) expectedNode.inner actualNode.inner
-                |> std.Result.map (std.Function.const value)
-              else if expectedNode.kind == "list" && actualNode.kind == "list" then
-                let
-                  actualLength = std.List.length actualNode.elements;
-                  expectedLength = std.List.length expectedNode.elements;
-                in
-                if expectedLength > actualLength then
-                  fail "expected at least ${toString expectedLength} elements, got ${toString actualLength}"
-                else if isNeverNode expectedNode.tail && actualLength > expectedLength then
-                  fail "expected exactly ${toString expectedLength} elements, got ${toString actualLength}"
-                else
-                  std.List.generate (
-                    index:
-                    let
-                      expectedElem =
-                        if index < expectedLength then builtins.elemAt expectedNode.elements index else expectedNode.tail;
-                    in
-                    validateAt (path ++ [ "[${toString index}]" ]) expectedElem (
-                      builtins.elemAt actualNode.elements index
-                    )
-                  ) actualLength
+              (
+                if sub std.List.empty value super then
+                  std.Result.Ok value
+                else if expectedNode.kind == "named" then
+                  validateAt path expectedNode.inner value
+                else if expectedNode.kind == "and" then
+                  expectedNode.items
                   |> std.List.fold (std.Result.Ok value) (
-                    acc: result: acc |> std.Result.flatMap (_: result |> std.Result.map (std.Function.const value))
+                    acc: item: acc |> std.Result.flatMap (_: validateAt path item value)
                   )
-              else if expectedNode.kind == "attrs" && actualNode.kind == "attrs" then
-                let
-                  checkReq =
-                    expectedNode.fields
-                    |> std.Attrs.keys
+                else if
+                  expectedNode.kind == "data" && actualNode.kind == "data" && actualNode.name == expectedNode.name
+                then
+                  validateAt (path ++ [ expectedNode.name ]) expectedNode.inner actualNode.inner
+                  |> std.Result.map (std.Function.const value)
+                else if expectedNode.kind == "list" && actualNode.kind == "list" then
+                  let
+                    actualLength = std.List.length actualNode.elements;
+                    expectedLength = std.List.length expectedNode.elements;
+                  in
+                  if expectedLength > actualLength then
+                    fail "expected at least ${toString expectedLength} elements, got ${toString actualLength}"
+                  else if isNeverNode expectedNode.tail && actualLength > expectedLength then
+                    fail "expected exactly ${toString expectedLength} elements, got ${toString actualLength}"
+                  else
+                    std.List.generate (
+                      index:
+                      let
+                        expectedElem =
+                          if index < expectedLength then builtins.elemAt expectedNode.elements index else expectedNode.tail;
+                      in
+                      validateAt (path ++ [ "[${toString index}]" ]) expectedElem (
+                        builtins.elemAt actualNode.elements index
+                      )
+                    ) actualLength
                     |> std.List.fold (std.Result.Ok value) (
-                      acc: key:
-                      acc
-                      |> std.Result.flatMap (
-                        _:
-                        if !(actualNode.fields |> std.Attrs.containsKey key) then
-                          std.Result.Err {
-                            path = path ++ [ key ];
-                            expected = expectedNode.fields.${key} |> nodeOf |> describeNode;
-                            got = "<missing>";
-                            reason = "missing required field '${key}'";
-                          }
-                        else
-                          validateAt (path ++ [ key ]) expectedNode.fields.${key} actualNode.fields.${key}
-                          |> std.Result.map (std.Function.const value)
-                      )
-                    );
-                  checkOpt =
-                    expectedNode.optional
-                    |> std.Attrs.keys
-                    |> std.List.fold checkReq (
-                      acc: key:
-                      acc
-                      |> std.Result.flatMap (
-                        _:
-                        if actualNode.fields |> std.Attrs.containsKey key then
-                          validateAt (path ++ [ key ]) expectedNode.optional.${key} actualNode.fields.${key}
-                          |> std.Result.map (std.Function.const value)
-                        else
-                          std.Result.Ok value
-                      )
-                    );
-                  checkExtra =
-                    actualNode.fields
-                    |> std.Attrs.keys
-                    |> std.List.filter (
-                      key:
-                      !(expectedNode.fields |> std.Attrs.containsKey key)
-                      && !(expectedNode.optional |> std.Attrs.containsKey key)
+                      acc: result: acc |> std.Result.flatMap (_: result |> std.Result.map (std.Function.const value))
                     )
-                    |> std.List.fold checkOpt (
-                      acc: key:
-                      acc
-                      |> std.Result.flatMap (
-                        _:
-                        if isNeverNode expectedNode.rest then
-                          std.Result.Err {
-                            path = path ++ [ key ];
-                            expected = "<disallowed>";
-                            got = actualNode.fields.${key} |> nodeOf |> describeNode;
-                            reason = "unexpected field '${key}' in closed attrs";
-                          }
-                        else
-                          validateAt (path ++ [ key ]) expectedNode.rest actualNode.fields.${key}
-                          |> std.Result.map (std.Function.const value)
+                else if expectedNode.kind == "attrs" && actualNode.kind == "attrs" then
+                  let
+                    checkReq =
+                      expectedNode.fields
+                      |> std.Attrs.keys
+                      |> std.List.fold (std.Result.Ok value) (
+                        acc: key:
+                        acc
+                        |> std.Result.flatMap (
+                          _:
+                          if !(actualNode.fields |> std.Attrs.containsKey key) then
+                            std.Result.Err {
+                              path = path ++ [ key ];
+                              expected = expectedNode.fields.${key} |> nodeOf |> describeNode;
+                              got = "<missing>";
+                              reason = "missing required field '${key}'";
+                            }
+                          else
+                            validateAt (path ++ [ key ]) expectedNode.fields.${key} actualNode.fields.${key}
+                            |> std.Result.map (std.Function.const value)
+                        )
+                      );
+                    checkOpt =
+                      expectedNode.optional
+                      |> std.Attrs.keys
+                      |> std.List.fold checkReq (
+                        acc: key:
+                        acc
+                        |> std.Result.flatMap (
+                          _:
+                          if actualNode.fields |> std.Attrs.containsKey key then
+                            validateAt (path ++ [ key ]) expectedNode.optional.${key} actualNode.fields.${key}
+                            |> std.Result.map (std.Function.const value)
+                          else
+                            std.Result.Ok value
+                        )
+                      );
+                    checkExtra =
+                      actualNode.fields
+                      |> std.Attrs.keys
+                      |> std.List.filter (
+                        key:
+                        !(expectedNode.fields |> std.Attrs.containsKey key)
+                        && !(expectedNode.optional |> std.Attrs.containsKey key)
                       )
-                    );
-                in
-                checkExtra
-              else
-                fail "value mismatch";
+                      |> std.List.fold checkOpt (
+                        acc: key:
+                        acc
+                        |> std.Result.flatMap (
+                          _:
+                          if isNeverNode expectedNode.rest then
+                            std.Result.Err {
+                              path = path ++ [ key ];
+                              expected = "<disallowed>";
+                              got = actualNode.fields.${key} |> nodeOf |> describeNode;
+                              reason = "unexpected field '${key}' in closed attrs";
+                            }
+                          else
+                            validateAt (path ++ [ key ]) expectedNode.rest actualNode.fields.${key}
+                            |> std.Result.map (std.Function.const value)
+                        )
+                      );
+                  in
+                  checkExtra
+                else
+                  fail "value mismatch"
+              )
+              |> org.nixos.nix.eval.addErrorContext "while validating ${pathLabel}";
           in
           super: value: validateAt std.List.empty super value;
 
@@ -1311,15 +1323,20 @@ in
 
         check' =
           schema: value:
-          if sub std.List.empty value schema then
-            value
-          else
-            value
-            |> self.validate schema
-            |> std.Result.match {
-              Ok = std.Function.id;
-              Err = err: throw (formatError err);
-            };
+          (
+            if sub std.List.empty value schema then
+              value
+            else
+              value
+              |> self.validate schema
+              |> std.Result.match {
+                Ok = std.Function.id;
+                Err = err: throw (formatError err);
+              }
+          )
+          |> org.nixos.nix.eval.addErrorContext "while checking value against ${
+            self.describe schema |> org.nixos.nix.String.discardContext
+          }";
 
         unwrap =
           schema: value:
@@ -1327,10 +1344,15 @@ in
 
         unwrap' =
           schema: value:
-          unwrapNode (nodeOf schema) value
-          |> std.throwIf (
-            !(sub std.List.empty value schema)
-          ) "std.Value.unwrap': expected ${self.describe schema}";
+          (
+            unwrapNode (nodeOf schema) value
+            |> std.throwIf (
+              !(sub std.List.empty value schema)
+            ) "std.Value.unwrap': expected ${self.describe schema}"
+          )
+          |> org.nixos.nix.eval.addErrorContext "while unwrapping value as ${
+            self.describe schema |> org.nixos.nix.String.discardContext
+          }";
 
         describe = value: value |> nodeOf |> describeNode;
       }
@@ -1353,6 +1375,6 @@ in
       Single-inhabitant unit value (used by `Producer.void` and `FallbackEmpty.guard` instead of `null`).
     ''
     <| {
-      __tag__ = "std.Unit";
+      __tag = "std.Unit";
     };
 }

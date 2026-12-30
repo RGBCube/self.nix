@@ -5,9 +5,9 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    reducible- = (std.metadataOf std.Reducible).std.test.spec;
-    filterable- = (std.metadataOf std.Filterable).std.test.spec;
-    traversable- = (std.metadataOf std.IndexedTraversable).std.test.spec;
+    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+    filterable- = (std.metadataOf' std.Filterable).std.test.spec;
+    traversable- = (std.metadataOf' std.IndexedTraversable).std.test.spec;
     target = self;
     values = [
       { }
@@ -113,9 +113,115 @@ std.document ''
             "bad:0"
           ]
         );
+      concatRightBiased =
+        (
+          [
+            {
+              a = 1;
+              b = 2;
+            }
+            {
+              b = 20;
+              c = 3;
+            }
+            { c = 30; }
+          ]
+          |> self.concat
+        )
+        |> std.test.eq {
+          a = 1;
+          b = 20;
+          c = 30;
+        };
+      zipWithMergesByKey =
+        (
+          [
+            {
+              a = 1;
+              b = 2;
+            }
+            {
+              b = 3;
+              c = 4;
+            }
+          ]
+          |> self.zipWith (_: std.Integer.sum)
+        )
+        |> std.test.eq {
+          a = 1;
+          b = 5;
+          c = 4;
+        };
+      selfObjectProjectsRegularSlots =
+        let
+          sample = std.evaluate {
+            base- = {
+              a = 1;
+            };
+            b = 2;
+            __hidden = 99;
+          };
+          updated = sample |> self.upsert "c" 3;
+          removed = sample |> self.remove "a";
+        in
+        (
+          (sample |> self.keys) == [
+            "a"
+            "b"
+          ]
+          &&
+            (sample |> self.values) == [
+              1
+              2
+            ]
+          && (sample |> self.containsKey "a")
+          && !(sample |> self.containsKey "__mirror")
+          && !(sample |> self.containsKey "__hidden")
+          && !(sample |> self.containsKey "base-")
+          &&
+            (sample |> self.map (value: value * 10)) == {
+              a = 10;
+              b = 20;
+            }
+          && !std.isObject updated
+          &&
+            updated == {
+              a = 1;
+              b = 2;
+              c = 3;
+            }
+          && !std.isObject removed
+          && removed == { b = 2; }
+        )
+        |> std.test.ok;
+      plainDataPreservesAllKeys =
+        let
+          raw = {
+            __mirror = value: value;
+            __hidden = 1;
+            "base-" = 2;
+          };
+        in
+        (
+          !std.isObject raw
+          &&
+            (raw |> self.keys) == [
+              "__hidden"
+              "__mirror"
+              "base-"
+            ]
+          && (raw |> self.containsKey "__mirror")
+          && (raw |> self.containsKey "__hidden")
+          && (raw |> self.containsKey "base-")
+        )
+        |> std.test.ok;
     };
   }
   <| (
+    let
+      toPlain =
+        attrs: if std.isObject attrs then self.keys attrs |> self.fromKeys (key: attrs.${key}) else attrs;
+    in
     std.Value.Parameterized (Attrs: Attrs std.Any) (type: std.Value.Attrs { rest = type; })
     // {
       reducible- = std.Reducible;
@@ -123,12 +229,32 @@ std.document ''
       traversable- = std.IndexedTraversable;
 
       empty = std.atom { };
-      keys = builtins.attrNames;
-      values = builtins.attrValues;
+      keys =
+        attrs:
+        let
+          mirror = std.mirrorOf attrs;
+        in
+        (mirror ? __value)
+        |> std.Bool.branch (
+          mirror.__value.slots
+          |> builtins.attrNames
+          |> std.List.filter (name: !std.kernel.slot.isParent name)
+        ) (builtins.attrNames attrs);
+      values =
+        attrs:
+        if std.isObject attrs then
+          self.keys attrs |> std.List.map (key: attrs.${key})
+        else
+          builtins.attrValues attrs;
       fromEntries = builtins.listToAttrs;
-      imap = builtins.mapAttrs;
+      imap =
+        fn: attrs:
+        if std.isObject attrs then
+          self.keys attrs |> self.fromKeys (key: fn key attrs.${key})
+        else
+          builtins.mapAttrs fn attrs;
       kmap = self.imap;
-      map = fn: builtins.mapAttrs (_: fn);
+      map = fn: self.imap (_: fn);
 
       fromKeys =
         fn: keys:
@@ -141,14 +267,16 @@ std.document ''
 
       entries = attrs: attrs |> self.imap (name: value: { inherit name value; }) |> self.values;
 
-      containsKey = key: attrs: attrs ? ${key};
+      containsKey =
+        key: attrs:
+        if std.isObject attrs then std.kernel.slot.isRegular key && (attrs ? ${key}) else attrs ? ${key};
       get = key: attrs: (attrs |> self.containsKey key) |> std.Bool.thenSome attrs.${key};
 
       length = attrs: attrs |> self.keys |> std.List.length;
       isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
       remove = key: self.omit [ key ];
       omit = std.document "Drops the listed `keys` from `attrs` (dual of `std.Attrs.select`)." (
-        keys: attrs: builtins.removeAttrs attrs keys
+        keys: attrs: builtins.removeAttrs (toPlain attrs) keys
       );
       containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
       get' =
@@ -195,7 +323,26 @@ std.document ''
           |> applicable.apply (transform name value)
         );
 
-      combine = overrides: base: base // overrides;
+      combine = overrides: base: toPlain base // toPlain overrides;
+
+      concat =
+        std.document
+          "Merges a list of attrsets right-biased (`//`) using balanced binary splitting (`O(m log n)`)."
+          (
+            list:
+            let
+              mergeRange =
+                start: end:
+                if end - start == 1 then
+                  toPlain (list |> std.List.get' start)
+                else
+                  let
+                    mid = (start + end) / 2;
+                  in
+                  mergeRange start mid // mergeRange mid end;
+            in
+            if std.List.isEmpty list then self.empty else mergeRange 0 (std.List.length list)
+          );
 
       select =
         keys: attrs:
@@ -214,15 +361,13 @@ std.document ''
       intersect = mask: self.select (mask |> self.keys);
 
       zipWith =
-        fn: listOfAttrs:
-        listOfAttrs
-        |> std.List.flatMap self.keys
-        |> std.List.unique
-        |> self.fromKeys (key: fn key (listOfAttrs |> std.List.filterMap (self.get key)));
+        std.document
+          "Merges a list of attrsets by applying `fn key values` to all values present for each key."
+          (fn: list: builtins.zipAttrsWith fn (list |> std.List.map toPlain));
 
       upsert =
         key: value: attrs:
-        attrs // { ${key} = value; };
+        toPlain attrs // { ${key} = value; };
 
       default = key: value: std.Function.applyIfNotBy (self.containsKey key) (self.upsert key value);
 

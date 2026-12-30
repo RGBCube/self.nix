@@ -5,7 +5,7 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    steppable- = (std.metadataOf std.Steppable).std.test.spec;
+    steppable- = (std.metadataOf' std.Steppable).std.test.spec;
     target = self;
     values = [
       {

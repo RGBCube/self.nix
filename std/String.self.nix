@@ -15,8 +15,8 @@ std.document ''
       |> org.nixos.nix.String.copyContextFrom text;
   in
   std.test.suite {
-    reducible- = (std.metadataOf std.Reducible).std.test.spec;
-    orderable- = (std.metadataOf std.Orderable).std.test.spec;
+    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+    orderable- = (std.metadataOf' std.Orderable).std.test.spec;
     target = self;
     values = [
       ""

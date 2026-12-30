@@ -5,9 +5,9 @@ std.document ''
 <| std.object (
   self:
   std.test.suite {
-    lattice- = (std.metadataOf std.Lattice).std.test.spec;
-    bounded- = (std.metadataOf std.Bounded).std.test.spec;
-    steppable- = (std.metadataOf std.Steppable).std.test.spec;
+    lattice- = (std.metadataOf' std.Lattice).std.test.spec;
+    bounded- = (std.metadataOf' std.Bounded).std.test.spec;
+    steppable- = (std.metadataOf' std.Steppable).std.test.spec;
     target = self;
     values = [
       false
@@ -16,7 +16,7 @@ std.document ''
 
     cases = {
       allReducible = {
-        reducible- = (std.metadataOf std.Reducible).std.test.spec;
+        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
         target = self.All;
         values = [
           false
@@ -24,7 +24,7 @@ std.document ''
         ];
       };
       anyReducible = {
-        reducible- = (std.metadataOf std.Reducible).std.test.spec;
+        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
         target = self.Any;
         values = [
           false

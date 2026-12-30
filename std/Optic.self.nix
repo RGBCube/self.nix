@@ -4,16 +4,10 @@ std.document ''
 ''
 <| std.object (
   self:
-  let
-    identityOptic = std.evaluate {
-      optic- = self.prototype-;
-      run = inner: adapter: inner adapter;
-    };
-  in
   std.test.suite {
     isoAddOne = {
-      iso- = (std.metadataOf self.Iso).std.test.spec;
-      traversable- = (std.metadataOf std.Traversable).std.test.spec;
+      iso- = (std.metadataOf' self.Iso).std.test.spec;
+      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
       target = self.Iso (number: number + 1) (number: number - 1);
       values = [
         (-1)
@@ -45,8 +39,8 @@ std.document ''
       |> std.test.ok;
 
     lensNestedField = {
-      lens- = (std.metadataOf self.Lens).std.test.spec;
-      traversable- = (std.metadataOf std.Traversable).std.test.spec;
+      lens- = (std.metadataOf' self.Lens).std.test.spec;
+      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
       target = self.path [
         "server"
         "tls"
@@ -73,7 +67,7 @@ std.document ''
     };
 
     lensOptionalField = {
-      lens- = (std.metadataOf self.Lens).std.test.spec;
+      lens- = (std.metadataOf' self.Lens).std.test.spec;
       target = self.optionalField "a";
       values = [
         { }
@@ -102,8 +96,8 @@ std.document ''
       |> std.test.ok;
 
     prismOptionSome = {
-      prism- = (std.metadataOf self.Prism).std.test.spec;
-      traversable- = (std.metadataOf std.Traversable).std.test.spec;
+      prism- = (std.metadataOf' self.Prism).std.test.spec;
+      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
       target = self.ofData std.Option.Some;
       values = [
         std.Option.None
@@ -124,7 +118,7 @@ std.document ''
         somePrism = self.ofData std.Option.Some;
       in
       {
-        prism- = (std.metadataOf self.Prism).std.test.spec;
+        prism- = (std.metadataOf' self.Prism).std.test.spec;
         target = somePrism.pipe somePrism;
         values = [
           std.Option.None
@@ -156,8 +150,8 @@ std.document ''
       |> std.test.ok;
 
     affineListIndex = {
-      affine- = (std.metadataOf self.Affine).std.test.spec;
-      traversable- = (std.metadataOf std.Traversable).std.test.spec;
+      affine- = (std.metadataOf' self.Affine).std.test.spec;
+      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
       target = self.index 1;
       values = [
         [ ]
@@ -177,7 +171,7 @@ std.document ''
     };
 
     affineTryField = {
-      affine- = (std.metadataOf self.Affine).std.test.spec;
+      affine- = (std.metadataOf' self.Affine).std.test.spec;
       target = self.tryField "port";
       values = [
         { }
@@ -194,7 +188,7 @@ std.document ''
     };
 
     affineLensPipePrism = {
-      affine- = (std.metadataOf self.Affine).std.test.spec;
+      affine- = (std.metadataOf' self.Affine).std.test.spec;
       target = self.chain [
         (self.field "preferences")
         (self.ofData std.Option.Some)
@@ -223,7 +217,7 @@ std.document ''
       |> std.test.ok;
 
     traversalNestedScores = {
-      traversal- = (std.metadataOf self.Traversal).std.test.spec;
+      traversal- = (std.metadataOf' self.Traversal).std.test.spec;
       target = self.chain [
         (self.field "items")
         (self.each std.List)
@@ -300,7 +294,7 @@ std.document ''
         && !(fieldA |> std.Attrs.containsKey "field")
         && !(fieldA |> std.Attrs.containsKey "Lens")
         && !(fieldA |> std.Attrs.containsKey "eachIndexed")
-        && !(fieldA |> std.Attrs.containsKey "__functor")
+        && !(fieldA ? __functor)
       )
       |> std.test.ok;
 
@@ -529,7 +523,7 @@ std.document ''
         };
       in
       {
-        composable- = (std.metadataOf std.Composable).std.test.spec;
+        composable- = (std.metadataOf' std.Composable).std.test.spec;
         target = self;
         values = [
           self.id
@@ -597,14 +591,14 @@ std.document ''
               let
                 curr = requireIndex "ifiltered" index;
               in
-              builtins.seq curr (pred curr whole |> std.Bool.branch (transform index whole) whole);
+              pred curr whole |> std.Bool.branch (transform index whole) whole |> std.seq curr;
 
             reindex =
               mapper: transform: index: whole:
               let
                 curr = requireIndex "reindexed" index;
               in
-              builtins.seq curr (transform (std.Option.Some (mapper curr)) whole);
+              transform (std.Option.Some (mapper curr)) whole |> std.seq curr;
 
             setOnly =
               mapper: transform: index: whole:
@@ -647,16 +641,14 @@ std.document ''
               let
                 curr = requireIndex "ifiltered" index;
               in
-              builtins.seq curr (
-                pred curr whole |> std.Bool.branch (transform index whole) (applicable.pure whole)
-              );
+              pred curr whole |> std.Bool.branch (transform index whole) (applicable.pure whole) |> std.seq curr;
 
             reindex =
               mapper: transform: index: whole:
               let
                 curr = requireIndex "reindexed" index;
               in
-              builtins.seq curr (transform (std.Option.Some (mapper curr)) whole);
+              transform (std.Option.Some (mapper curr)) whole |> std.seq curr;
 
             setOnly =
               _: _: _: _:
@@ -700,14 +692,14 @@ std.document ''
                 let
                   curr = requireIndex "ifiltered" index;
                 in
-                builtins.seq curr (pred curr whole |> std.Bool.branch (reader index whole) reducible.empty);
+                pred curr whole |> std.Bool.branch (reader index whole) reducible.empty |> std.seq curr;
 
               reindex =
                 mapper: reader: index: whole:
                 let
                   curr = requireIndex "reindexed" index;
                 in
-                builtins.seq curr (reader (std.Option.Some (mapper curr)) whole);
+                reader (std.Option.Some (mapper curr)) whole |> std.seq curr;
 
               setOnly =
                 _: _: _: _:
@@ -751,10 +743,11 @@ std.document ''
           Exchange = {
             adapt =
               pre: post: exchange:
-              builtins.seq exchange {
+              {
                 to = source: exchange.to (pre source);
                 from = value: post (exchange.from value);
-              };
+              }
+              |> std.seq exchange;
             first = _: unsupported "invert" "an Iso";
             left = _: unsupported "invert" "an Iso";
             traverse = _: _: unsupported "invert" "an Iso";
@@ -778,7 +771,7 @@ std.document ''
             run = next: adapter: self.run (inner.run next) adapter;
           };
 
-        id = std.atom identityOptic;
+        id = std.atom std.Optic.id;
 
         # Total / Iso / Prism operations
         get = whole: whole |> self.run (_: std.Function.id) adapters.Get;
@@ -789,17 +782,19 @@ std.document ''
 
         invert = std.atom (
           let
-            exchanged = self.run (_: {
+            runner =
+              self.run
+              |> std.throwIfNot (builtins.isFunction self.run) "std.Optic.invert: abstract optic has no 'run' implementation";
+            exchanged = runner (_: {
               to = std.Function.id;
               from = std.Function.id;
             }) adapters.Exchange;
           in
-          builtins.seq exchanged (
-            std.evaluate {
-              optic- = std.Optic.prototype-;
-              run = inner: adapter: adapter.adapt exchanged.from exchanged.to (inner adapter);
-            }
-          )
+          std.evaluate {
+            optic- = std.Optic.prototype-;
+            run = inner: adapter: adapter.adapt exchanged.from exchanged.to (inner adapter);
+          }
+          |> std.seq exchanged
         );
 
         # Unindexed update / read / traverse operations
@@ -828,7 +823,7 @@ std.document ''
             let
               curr = requireIndex "imap" index;
             in
-            builtins.seq curr (transform curr)
+            transform curr |> std.seq curr
           ) adapters.Modify std.Option.None whole;
         iset = transform: self.imap (index: _: transform index);
 
@@ -839,7 +834,7 @@ std.document ''
             let
               curr = requireIndex "ifoldMap" index;
             in
-            builtins.seq curr (transform curr)
+            transform curr |> std.seq curr
           ) (adapters.Forget reducible) std.Option.None whole;
 
         itoList = self.ifoldMap std.List (index: value: [ { inherit index value; } ]);
@@ -855,7 +850,7 @@ std.document ''
             let
               curr = requireIndex "itraverse" index;
             in
-            builtins.seq curr (transform curr)
+            transform curr |> std.seq curr
           ) (adapters.Star applicable) std.Option.None whole;
       }
     );
@@ -1086,7 +1081,7 @@ std.document ''
             inherit (self) target;
           in
           {
-            traversable- = (std.metadataOf std.Traversable).std.test.spec;
+            traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
             cases.std.Optic.Traversal = {
               conforms = target |> std.test.implements std.Optic;
@@ -1111,7 +1106,7 @@ std.document ''
             inherit (self) target;
           in
           {
-            producer- = (std.metadataOf std.Producer).std.test.spec;
+            producer- = (std.metadataOf' std.Producer).std.test.spec;
 
             cases.std.Optic.Setter = {
               conforms = target |> std.test.implements std.Optic;
@@ -1144,6 +1139,13 @@ std.document ''
       };
 
     # Common optics
+    id =
+      std.document "Identity `Iso` (`to = id`, `from = id`)."
+      <| {
+        optic- = self.prototype-;
+        run = inner: adapter: inner adapter;
+      };
+
     field = key: self.Lens (record: record.${key}) (value: record: record // { ${key} = value; });
     path = keys: keys |> std.List.map self.field |> self.chain;
 

@@ -1,11 +1,11 @@
-{ std }:
+{ std, org }:
 std.document ''
   In-system mirror-based test framework (`Outcome`, `suite`, `Spec`, `spec`, `run`, `run'`, assertions, and quantifiers).
 
   Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `std.test.suite`),
-  stay lazy until executed, and never pollute `slots.all` or runtime values.
+  stay lazy until executed, and never pollute `std.Attrs.keys` or runtime values.
   Reusable trait test prototypes are plain Self objects attached via `std.test.spec` (`std.test.spec`),
-  retrieved explicitly via `(std.metadataOf Trait).std.test.spec` and composed via normal `parent-` inheritance.
+  retrieved explicitly via `(std.metadataOf' Trait).std.test.spec` and composed via normal `parent-` inheritance.
 ''
 <| std.object (
   self:
@@ -17,47 +17,58 @@ std.document ''
       let
         name = if std.List.isEmpty keys then prefix else "${prefix}:${keys |> std.String.join "."}";
       in
-      if node |> std.Value.lte self.Outcome then
-        [
-          {
-            inherit name;
-            outcome = node;
-          }
-        ]
-      else if node |> std.Attrs.containsKey "cases" then
-        collectSuite prefix keys node.cases
-      else if node |> std.Value.lte std.Attrs then
-        std.keysOf node |> std.List.flatMap (key: collectSuite prefix (keys ++ [ key ]) node.${key})
-      else
-        [
-          {
-            inherit name;
-            outcome = self.Outcome.Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
-          }
-        ];
+      (
+        if node |> std.Value.lte self.Outcome then
+          [
+            {
+              inherit name;
+              outcome = node;
+            }
+          ]
+        else if node |> std.Attrs.containsKey "cases" then
+          collectSuite prefix keys node.cases
+        else if node |> std.Value.lte std.Attrs then
+          node |> std.Attrs.keys |> std.List.flatMap (key: collectSuite prefix (keys ++ [ key ]) node.${key})
+        else
+          [
+            {
+              inherit name;
+              outcome = self.Outcome.Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
+            }
+          ]
+      )
+      |> org.nixos.nix.eval.addErrorContext "while evaluating test '${name}'";
 
     collectObject =
       relativePath: object:
       let
         getTests = metadata: (metadata ? std.test.suite) |> std.Bool.thenSome metadata.std.test.suite;
-        mirror = std.mirrorOf object;
+        mirror = std.mirrorOf' object;
         path = renderRelativePath relativePath;
         ownTests =
           getTests mirror.metadata |> std.Option.mapOr std.List.empty (collectSuite path std.List.empty);
+        slotEntries = mirror.slots |> std.Attrs.entries;
         slotTests =
-          mirror.slots.metadata
-          |> std.Attrs.entries
+          slotEntries
           |> std.List.flatMap (
             { name, value }:
-            getTests value
-            |> std.Option.mapOr std.List.empty (
-              collectSuite (renderRelativePath (relativePath ++ [ name ])) std.List.empty
-            )
+            if value ? metadata then
+              getTests value.metadata
+              |> std.Option.mapOr std.List.empty (
+                collectSuite (renderRelativePath (relativePath ++ [ name ])) std.List.empty
+              )
+            else
+              std.List.empty
           );
         childTests =
-          mirror.slots.children
-          |> std.Attrs.entries
-          |> std.List.flatMap ({ name, value }: collectObject (relativePath ++ [ name ]) value);
+          slotEntries
+          |> std.List.flatMap (
+            { name, value }:
+            if value.child or false then
+              collectObject (relativePath ++ [ name ]) object.${name}
+            else
+              std.List.empty
+          );
       in
       ownTests ++ slotTests ++ childTests;
   in
@@ -208,11 +219,19 @@ std.document ''
     );
 
     throws = std.document "Asserts that forcing `expr` throws an evaluation error." (
-      expr: !(builtins.tryEval expr).success |> self.okWith "expected expression to throw"
+      expr:
+      expr
+      |> org.nixos.nix.eval.try
+      |> std.Value.lte std.Option.None
+      |> self.okWith "expected expression to throw"
     );
 
     notThrows = std.document "Asserts that forcing `expr` succeeds without throwing." (
-      expr: (builtins.tryEval expr).success |> self.okWith "expected expression not to throw"
+      expr:
+      expr
+      |> org.nixos.nix.eval.try
+      |> std.Value.lte std.Option.Some
+      |> self.okWith "expected expression not to throw"
     );
 
     fits = std.document "Asserts `a ⊑ b` in the value lattice (`a |> test.fits b`)." (
