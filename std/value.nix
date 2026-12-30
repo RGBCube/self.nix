@@ -732,6 +732,12 @@
             ];
 
             cases = {
+              meetJoinReducibles =
+                (
+                  (V.Meet.concat [ std.Any std.Int (B.gt 0) ] |> V.eq (B.gt 0))
+                  && (V.Join.concat [ std.Never 1 2 ] |> V.eq (1 |> V.join 2))
+                )
+                |> std.test.ok;
               validatePath =
                 let
                   schema = {
@@ -998,14 +1004,12 @@
                 matchOr = dispatch;
               };
 
+            lattice- = std.Lattice;
+
             top = anyNode;
             bottom = neverNode;
             lte = super: value: sub std.List.empty value super;
-            gte = value: super: sub std.List.empty value super;
-            eq = other: a: sub std.List.empty a other && sub std.List.empty other a;
             inherit meet join;
-            meetAll = std.List.fold anyNode (acc: x: acc |> meet x);
-            joinAll = std.List.fold neverNode (acc: x: acc |> join x);
 
             Abstract = abstractUnit;
 
