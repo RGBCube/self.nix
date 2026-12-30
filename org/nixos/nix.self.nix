@@ -1,6 +1,6 @@
 { std }:
 std.document ''
-  Host Nix VM interop objects (`Null`, `Derivation`, `Path`, `String.{Pure,Contextual,Context}`), quarantined out of platform-agnostic `std`.
+  Host Nix VM interop objects (`Null`, `Derivation`, `Path`, `String.{Pure,Contextual,Context}`, `eval`), quarantined out of platform-agnostic `std`.
 ''
 <| std.object (
   self:
@@ -106,6 +106,22 @@ std.document ''
       |> std.test.notFits self.String.Context;
     emptyContext = ("hello" |> self.String.getContext) |> std.test.eq { };
     discardContextPreservesText = ("hello" |> self.String.discardContext) |> std.test.eq "hello";
+
+    evalTryOk = (42 |> self.eval.try) |> std.test.eq (std.Option.Some 42);
+    evalTryThrows = (throw "boom" |> self.eval.try) |> std.test.eq std.Option.None;
+    evalAddErrorContextPreservesValue =
+      (42 |> self.eval.addErrorContext "while testing") |> std.test.eq 42;
+    evalAddErrorContextPropagatesThrow =
+      std.test.throws (throw "boom" |> self.eval.addErrorContext "while testing");
+    evalAttrPosPresent =
+      (
+        { present = 1; }
+        |> self.eval.attrPos "present"
+        |> std.Option.map ({ file, line, ... }: builtins.isString file && builtins.isInt line)
+      )
+      |> std.test.eq (std.Option.Some true);
+    evalAttrPosMissing = ({ present = 1; } |> self.eval.attrPos "missing") |> std.test.eq std.Option.None;
+    evalInPureModeFitsBool = self.eval.inPureMode |> std.test.fits std.Bool;
   }
   <| {
     Null =
@@ -227,6 +243,38 @@ std.document ''
         copyContextFrom = source: text: builtins.substring 0 0 source + text;
         discardContext = builtins.unsafeDiscardStringContext;
         appendContext = context: text: builtins.appendContext text context;
+      };
+
+    eval =
+      std.document ''
+        Host Nix evaluator reflection and error-context hooks (`addErrorContext`, `try`, `attrPos`, `inPureMode`).
+      ''
+      <| {
+        addErrorContext =
+          std.document
+            "Prepends `message` to Nix evaluation error traces while evaluating `value` (`value |> org.nixos.nix.eval.addErrorContext message`)."
+            builtins.addErrorContext;
+
+        try =
+          std.document
+            "Catches `throw`/`assert` while forcing `value` to WHNF, returning `Option` (`Some value` or `None`)."
+            (
+              value:
+              let
+                result = builtins.tryEval value;
+              in
+              result.success |> std.Bool.thenSome result.value
+            );
+
+        attrPos =
+          std.document
+            "Returns source location `{ file; line; column; }` of attribute `key` in `attrs` as `Option` (`builtins.unsafeGetAttrPos`)."
+            (key: attrs: builtins.unsafeGetAttrPos key attrs |> self.Null.toOption);
+
+        inPureMode =
+          std.document "Whether the host Nix evaluator is running in pure evaluation mode." (
+            !builtins ? currentSystem
+          );
       };
   }
 )
