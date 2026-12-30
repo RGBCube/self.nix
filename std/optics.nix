@@ -2,7 +2,7 @@
 {
   std.Bijection =
     std.doc ''
-      Lossless 1-to-1 bidirectional conversion (`to`, `from`), deriving `invert`, `modify`, `pipe`, `asProjection`, `asInjection`, and `id`.
+      Lossless 1-to-1 bidirectional conversion (`to`, `from`), deriving `invert`, `modify`, `pipe`, `chain`, `asProjection`, `asInjection`, and `id`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -19,7 +19,7 @@
             to = x: -x;
             from = x: -x;
           };
-        composed = addOne |> self.pipe negate;
+        composed = addOne.pipe negate;
       in
       std.test.spec (
         std.object (
@@ -104,12 +104,14 @@
         );
 
         pipe =
-          next: prev:
+          next:
           std.Bijection
           |> std.fork {
-            to = s: s |> prev.to |> next.to;
-            from = b: b |> next.from |> prev.from;
+            to = s: s |> self.to |> next.to;
+            from = b: b |> next.from |> self.from;
           };
+
+        chain = xs: xs |> std.List.fold std.Bijection.id (acc: next: acc.pipe next);
 
         id = std.atom (
           std.Bijection
@@ -139,12 +141,16 @@
 
   std.Projection =
     std.doc ''
-      Composable field/part projection onto a Record/Product (`get`, `set`), deriving `modify`, `pipe`, `field`, and `id`.
+      Composable field/part projection onto a Record/Product (`get`, `set`), deriving `modify`, `pipe`, `chain`, `field`, and `id`.
     ''
     <| std.object (
       { self, std, ... }:
       let
-        tlsPort = self.field "server" |> self.pipe (self.field "tls") |> self.pipe (self.field "port");
+        tlsPort = self.chain [
+          (self.field "server")
+          (self.field "tls")
+          (self.field "port")
+        ];
         sampleCfg = {
           server = {
             host = "localhost";
@@ -215,12 +221,14 @@
         modify = f: s: s |> self.set (f (s |> self.get));
 
         pipe =
-          inner: outer:
+          inner:
           std.Projection
           |> std.fork {
-            get = s: s |> outer.get |> inner.get;
-            set = b: s: s |> outer.modify (inner.set b);
+            get = s: s |> self.get |> inner.get;
+            set = b: s: s |> self.modify (inner.set b);
           };
+
+        chain = xs: xs |> std.List.fold std.Projection.id (acc: next: acc.pipe next);
 
         id = std.atom (
           std.Projection
@@ -242,13 +250,13 @@
 
   std.Injection =
     std.doc ''
-      Composable branch injection into a `Variant`/Sum (`tryGet`, `build`), deriving `modify`, `pipe`, `ofData`, and `id`.
+      Composable branch injection into a `Variant`/Sum (`tryGet`, `build`), deriving `modify`, `pipe`, `chain`, `ofData`, and `id`.
     ''
     <| std.object (
       { self, std, ... }:
       let
         someInj = self.ofData std.Option.Some;
-        nestedSome = someInj |> self.pipe someInj;
+        nestedSome = someInj.pipe someInj;
       in
       std.test.spec (
         std.object (
@@ -316,12 +324,14 @@
         modify = f: s: s |> self.tryGet |> std.Option.mapOr s (a: f a |> self.build);
 
         pipe =
-          inner: outer:
+          inner:
           std.Injection
           |> std.fork {
-            tryGet = s: s |> outer.tryGet |> std.Option.flatMap inner.tryGet;
-            build = b: b |> inner.build |> outer.build;
+            tryGet = s: s |> self.tryGet |> std.Option.flatMap inner.tryGet;
+            build = b: b |> inner.build |> self.build;
           };
+
+        chain = xs: xs |> std.List.fold std.Injection.id (acc: next: acc.pipe next);
 
         id = std.atom (
           std.Injection

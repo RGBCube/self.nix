@@ -191,7 +191,7 @@
                   v = "c";
                 }
               ]
-              |> self.uniqueBy (std.Int |> std.Equatable.by (x: x.k)).eq
+              |> self.uniqueBy (std.Int.by (x: x.k)).eq
               |> self.map (x: x.v)
             )
             |> std.test.eq [

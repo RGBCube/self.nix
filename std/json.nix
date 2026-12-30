@@ -50,7 +50,7 @@
           rejectsPath = std.test.throws (./json.nix |> self.encode);
           encoderPreMap =
             let
-              encOpt = self |> std.Encoder.preMap org.nixos.nix.Null.fromOption;
+              encOpt = self.preMap org.nixos.nix.Null.fromOption;
             in
             (std.Option.None |> encOpt.encode) |> std.test.eq "null";
         };

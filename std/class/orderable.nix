@@ -100,7 +100,7 @@
 
   std.Orderable =
     std.doc ''
-      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, and `thenBy`.
+      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, and `chain`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -179,17 +179,26 @@
         isSorted = xs: xs |> std.List.isSortedBy (a: b: a |> self.lt b);
 
         by =
-          key: ord:
+          key:
           std.Orderable
           |> std.fork {
-            compare = other: x: key x |> ord.compare (key other);
+            compare = other: x: key x |> self.compare (key other);
           };
 
         thenBy =
-          second: first:
+          second:
           std.Orderable
           |> std.fork {
-            compare = other: x: (x |> first.compare other) |> std.Ordering.append (x |> second.compare other);
+            compare = other: x: (x |> self.compare other) |> std.Ordering.append (x |> second.compare other);
+          };
+
+        chain =
+          ords:
+          std.Orderable
+          |> std.fork {
+            compare =
+              other: x:
+              ords |> std.List.fold std.Ordering.Equal (acc: ord: acc |> std.Ordering.append (x |> ord.compare other));
           };
       }
     );

@@ -21,10 +21,10 @@
       <| {
         encode = std.Value.abstract std.Callable;
         preMap =
-          f: enc:
+          f:
           std.Encoder
           |> std.fork {
-            encode = x: enc.encode (f x);
+            encode = x: f x |> self.encode;
           };
       }
     );

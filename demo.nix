@@ -417,11 +417,11 @@ let
           }
           <| {
             # Make the composed Orderable the parent:
-            orderable- =
-              std.Int
-              |> std.Orderable.by (v: v.major)
-              |> std.Orderable.thenBy (std.Int |> std.Orderable.by (v: v.minor))
-              |> std.Orderable.thenBy (std.Int |> std.Orderable.by (v: v.patch));
+            orderable- = std.Orderable.chain [
+              (std.Int.by (v: v.major))
+              (std.Int.by (v: v.minor))
+              (std.Int.by (v: v.patch))
+            ];
 
             steppable- = std.Steppable;
 
