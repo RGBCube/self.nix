@@ -33,6 +33,16 @@ let
     else if builtins.hasAttr "__self__" value then
       if value.__self__ == "atom" || value.__self__ == "meta" then
         stripSelf value.value
+      else if value.__self__ == "object" then
+        let
+          obj = stripSelf (
+            value.fn {
+              std = bootStd;
+              self = obj;
+            }
+          );
+        in
+        obj
       else if value.__self__ == "merge" then
         if builtins.isAttrs value.fst && (value.fst.__self__ or "") == "empty" then
           stripSelf value.snd

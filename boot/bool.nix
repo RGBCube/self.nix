@@ -1,14 +1,20 @@
 { std, ... }:
 {
-  std.Bool = {
-    branch = consequence: alternative: cond: if cond then consequence else alternative;
-    not = cond: !cond;
-    toString = std.doc "Converts a boolean to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
-      cond: if cond then "true" else "false"
-    );
-    thenSome = value: cond: if cond then std.Option.Some value else std.Option.None;
-    thenString = s: cond: if cond then s else "";
-    thenList = value: cond: if cond then std.List.pure value else std.List.empty;
-    thenAttrs = attrs: cond: if cond then attrs else { };
-  };
+  std.Bool = std.object (
+    { self, std, ... }:
+    {
+      branch = std.doc "Pipe-last conditional (`cond |> Bool.branch consequence alternative`)." (
+        consequence: alternative: cond:
+        if cond then consequence else alternative
+      );
+      not = cond: !cond;
+      toString = std.doc "Converts a boolean to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
+        self.branch "true" "false"
+      );
+      thenSome = value: self.branch (std.Option.Some value) std.Option.None;
+      thenString = s: self.branch s "";
+      thenList = value: self.branch (std.List.pure value) std.List.empty;
+      thenAttrs = attrs: self.branch attrs { };
+    }
+  );
 }

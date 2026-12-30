@@ -70,22 +70,11 @@
         next = b: b |> self.not |> self.thenSome true;
         prev = b: b |> self.thenSome false;
 
-        branch = std.doc "Pipe-last conditional (`cond |> Bool.branch consequence alternative`)." (
-          consequence: alternative: cond:
-          if cond then consequence else alternative
-        );
         match = std.doc "Exhaustive named-arm conditional (`cond |> Bool.match { true = ...; false = ...; }`)." (
           { true, false }@cases:
           cond:
           cond |> self.branch cases."true" cases."false"
         );
-        toString = std.doc "Converts a boolean to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
-          cond: cond |> self.branch "true" "false"
-        );
-        thenSome = value: cond: cond |> self.branch (std.Option.Some value) std.Option.None;
-        thenString = s: cond: cond |> self.branch s "";
-        thenList = value: cond: cond |> self.branch (std.List.pure value) std.List.empty;
-        thenAttrs = attrs: cond: cond |> self.branch attrs { };
 
         meet = b: a: a && b;
         join = b: a: a || b;

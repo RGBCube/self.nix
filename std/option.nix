@@ -90,10 +90,9 @@
         filterMap = self.flatMap;
 
         or =
-          other: opt:
-          opt
-          |> self.match {
-            Some = std.Function.const opt;
+          other:
+          self.match {
+            Some = self.Some;
             None = std.Function.const other;
           };
 
@@ -119,16 +118,15 @@
           };
 
         xor =
-          other: opt:
-          opt
-          |> self.match {
-            Some = std.Function.const (
+          other:
+          self.match {
+            Some =
+              value:
               other
               |> self.match {
                 Some = std.Function.const self.None;
-                None = std.Function.const opt;
-              }
-            );
+                None = std.Function.const (self.Some value);
+              };
             None = std.Function.const other;
           };
 

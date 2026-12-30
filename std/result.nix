@@ -211,10 +211,9 @@
           };
 
         or =
-          other: res:
-          res
-          |> self.match {
-            Ok = std.Function.const res;
+          other:
+          self.match {
+            Ok = self.Ok;
             Err = std.Function.const other;
           };
 
