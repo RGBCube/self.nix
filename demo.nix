@@ -372,7 +372,138 @@ let
       );
     }
 
-    # --- 7. Mirror-metadata `BUILDS` & `RUNS` aggregators living under `std` ---
+    # --- 7. Composed `Orderable` + `Steppable` (`org.semver.Version`) ---
+    {
+      org.semver.Version = std.object (
+        { self, std, ... }:
+        std.test.suite {
+          steppable- = std.test.specOf std.Steppable;
+          target = self;
+          values = [
+            {
+              major = 0;
+              minor = 9;
+              patch = 0;
+            }
+            {
+              major = 1;
+              minor = 2;
+              patch = 1;
+            }
+            {
+              major = 1;
+              minor = 2;
+              patch = 3;
+            }
+            {
+              major = 1;
+              minor = 10;
+              patch = 0;
+            }
+          ];
+
+          cases = {
+            format =
+              self.format {
+                major = 1;
+                minor = 2;
+                patch = 3;
+              }
+              |> std.test.eq "1.2.3";
+          };
+        }
+        <| {
+          # Make the composed Orderable the parent:
+          orderable- =
+            std.Int
+            |> std.Orderable.by (v: v.major)
+            |> std.Orderable.thenBy (std.Int |> std.Orderable.by (v: v.minor))
+            |> std.Orderable.thenBy (std.Int |> std.Orderable.by (v: v.patch));
+
+          steppable- = std.Steppable;
+
+          # Step patch versions.
+          next = v: std.Option.Some (v // { patch = v.patch + 1; });
+          prev = v: (v.patch > 0) |> std.Bool.thenSome (v // { patch = v.patch - 1; });
+
+          format = v: "${toString v.major}.${toString v.minor}.${toString v.patch}";
+        }
+      );
+
+      example.versions = std.object (
+        {
+          self,
+          org,
+          std,
+          ...
+        }:
+        let
+          releases = [
+            {
+              major = 1;
+              minor = 10;
+              patch = 0;
+            }
+            {
+              major = 1;
+              minor = 2;
+              patch = 3;
+            }
+            {
+              major = 1;
+              minor = 2;
+              patch = 1;
+            }
+            {
+              major = 0;
+              minor = 9;
+              patch = 0;
+            }
+          ];
+        in
+        std.test.suite {
+          sorted =
+            (self.sorted |> std.List.map org.semver.Version.format)
+            |> std.test.eq [
+              "0.9.0"
+              "1.2.1"
+              "1.2.3"
+              "1.10.0"
+            ];
+          latest = (self.latest |> std.Option.map org.semver.Version.format) |> std.test.eq (std.Option.Some "1.10.0");
+          patches =
+            (self.patches |> std.List.map org.semver.Version.format)
+            |> std.test.eq [
+              "1.2.1"
+              "1.2.2"
+              "1.2.3"
+            ];
+        }
+        <| {
+          # 0.9.0, 1.2.1, 1.2.3, 1.10.0
+          sorted = releases |> org.semver.Version.sort |> std.atom;
+
+          # Some 1.10.0
+          latest = releases |> std.List.maxBy (a: b: a |> org.semver.Version.lt b);
+
+          # [ 1.2.1, 1.2.2, 1.2.3 ]
+          patches =
+            {
+              major = 1;
+              minor = 2;
+              patch = 1;
+            }
+            |> org.semver.Version.range {
+              major = 1;
+              minor = 2;
+              patch = 3;
+            }
+            |> std.atom;
+        }
+      );
+    }
+
+    # --- 8. Mirror-metadata `BUILDS` & `RUNS` aggregators living under `std` ---
     {
       std = std.object (
         { self, ... }:
