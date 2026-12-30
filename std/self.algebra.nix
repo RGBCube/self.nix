@@ -1,14 +1,14 @@
-{ std, ... }:
+{ std }:
 {
   Combinable =
     std.document ''
       Associative binary combination trait (`a |> combine b`), deriving `concat1` and `times1`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -54,10 +54,10 @@
       Combinable with identity (`combinable-`): `empty` + associative `combine`, deriving `concat`, `when`, `times`, and `Dual`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -97,11 +97,15 @@
         Dual =
           std.document "Dual Reducible of `self` with flipped `combine` order."
           <| std.atom (
-            std.Reducible
-            |> std.fork {
-              inherit (self) empty;
-              combine = right: left: right |> self.combine left;
-            }
+            if self ? __dualOf__ then
+              self.__dualOf__
+            else
+              std.evaluate {
+                reducible- = std.Reducible;
+                __dualOf__ = std.atom self;
+                inherit (self) empty;
+                combine = right: left: right |> self.combine left;
+              }
           );
       }
     );
@@ -111,10 +115,10 @@
       Bounded lattice trait (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` Reducible views.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -127,7 +131,8 @@
                 self.values
                 |> std.test.forAll "std.Lattice.topBound" (
                   value:
-                  (value |> target.lte target.top) |> std.Bool.and (value |> target.meet target.top |> target.eq value)
+                  (value |> target.lte target.top)
+                  |> std.Bool.and (value |> target.meet target.top |> target.eq value)
                 );
               bottomBound =
                 self.values
@@ -209,25 +214,19 @@
 
         Meet =
           std.document "Meet Reducible of `self` (`empty = top`, `combine = meet`)."
-          <| std.object (
-            { std, ... }:
-            {
-              reducible- = std.Reducible;
-              empty = self.top;
-              combine = self.meet;
-            }
-          );
+          <| {
+            reducible- = std.Reducible;
+            empty = self.top;
+            combine = self.meet;
+          };
 
         Join =
           std.document "Join Reducible of `self` (`empty = bottom`, `combine = join`)."
-          <| std.object (
-            { std, ... }:
-            {
-              reducible- = std.Reducible;
-              empty = self.bottom;
-              combine = self.join;
-            }
-          );
+          <| {
+            reducible- = std.Reducible;
+            empty = self.bottom;
+            combine = self.join;
+          };
       }
     );
 
@@ -236,10 +235,10 @@
       Ordered commutative ring trait (`orderable-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Reducibles.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -323,25 +322,19 @@
 
         Sum =
           std.document "Additive Reducible of `self` (`empty = zero`, `combine = add`)."
-          <| std.object (
-            { std, ... }:
-            {
-              reducible- = std.Reducible;
-              empty = self.zero;
-              combine = self.add;
-            }
-          );
+          <| {
+            reducible- = std.Reducible;
+            empty = self.zero;
+            combine = self.add;
+          };
 
         Product =
           std.document "Multiplicative Reducible of `self` (`empty = one`, `combine = mul`)."
-          <| std.object (
-            { std, ... }:
-            {
-              reducible- = std.Reducible;
-              empty = self.one;
-              combine = self.mul;
-            }
-          );
+          <| {
+            reducible- = std.Reducible;
+            empty = self.one;
+            combine = self.mul;
+          };
       }
     );
 }

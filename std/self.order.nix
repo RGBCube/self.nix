@@ -1,14 +1,14 @@
-{ std, ... }:
+{ std }:
 {
   Equatable =
     std.document ''
       Equivalence relation trait (`eq`, deriving `ne` and `by`).
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -45,8 +45,8 @@
         ne = other: value: value |> self.eq other |> std.Bool.not;
         by =
           key:
-          std.Equatable
-          |> std.fork {
+          std.evaluate {
+            equatable- = std.Equatable;
             eq = other: value: key value |> self.eq (key other);
           };
       }
@@ -57,7 +57,7 @@
       Three-way comparison result (`Less | Equal | Greater`), forming a lexicographic `Reducible`, `Bounded`, and `Steppable`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.suite {
         reducible- = (std.metadataOf std.Reducible).std.test.spec;
         bounded- = (std.metadataOf std.Bounded).std.test.spec;
@@ -155,10 +155,10 @@
       Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, and `chain`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -170,13 +170,15 @@
               antisymmetry =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.antisymmetry" (
-                  left: right: (left |> target.compare right) |> std.cmp.eq (right |> target.compare left |> std.Ordering.invert)
+                  left: right:
+                  (left |> target.compare right) |> std.cmp.eq (right |> target.compare left |> std.Ordering.invert)
                 );
               eqConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.eqConsistency" (
                   left: right:
-                  (left |> target.eq right) |> std.cmp.eq ((left |> target.compare right) |> std.cmp.eq std.Ordering.Equal)
+                  (left |> target.eq right)
+                  |> std.cmp.eq ((left |> target.compare right) |> std.cmp.eq std.Ordering.Equal)
                 );
               totality =
                 self.values
@@ -234,22 +236,23 @@
 
         by =
           key:
-          std.Orderable
-          |> std.fork {
+          std.evaluate {
+            orderable- = std.Orderable;
             compare = other: value: key value |> self.compare (key other);
           };
 
         thenBy =
           second:
-          std.Orderable
-          |> std.fork {
-            compare = other: value: (value |> self.compare other) |> std.Ordering.combine (value |> second.compare other);
+          std.evaluate {
+            orderable- = std.Orderable;
+            compare =
+              other: value: (value |> self.compare other) |> std.Ordering.combine (value |> second.compare other);
           };
 
         chain =
           orderings:
-          std.Orderable
-          |> std.fork {
+          std.evaluate {
+            orderable- = std.Orderable;
             compare =
               other: value:
               orderings
@@ -265,10 +268,10 @@
       Bounded totally-ordered trait (`orderable-`): `minBound` and `maxBound`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -278,7 +281,8 @@
             cases.std.Bounded = {
               conforms = target |> std.test.implements std.Bounded;
               minIsLeast =
-                self.values |> std.test.forAll "std.Bounded.minIsLeast" (value: target.minBound |> target.lte value);
+                self.values
+                |> std.test.forAll "std.Bounded.minIsLeast" (value: target.minBound |> target.lte value);
               maxIsGreatest =
                 self.values
                 |> std.test.forAll "std.Bounded.maxIsGreatest" (value: value |> target.lte target.maxBound);
@@ -300,10 +304,10 @@
       Discrete steppable trait (`orderable-`): `next` and `prev` (`value -> Option value`), deriving `next'`, `prev'`, `range`, and `rangeUntil`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in

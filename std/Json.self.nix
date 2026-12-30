@@ -1,9 +1,4 @@
-{
-  self,
-  std,
-  org,
-  ...
-}:
+{ std, org }:
 let
   stripMirrors =
     value:
@@ -19,62 +14,65 @@ in
 std.document ''
   JSON value type (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
 ''
-<| std.test.suite {
-  codec- = (std.metadataOf std.Codec).std.test.spec;
-  target = self;
-  values = [
-    null
-    true
-    42
-    "hi"
-    [
-      1
-      "a"
-    ]
-    {
-      a = 1;
-      b = [
-        true
-        null
-        "hi"
-      ];
-    }
-  ];
+<| std.object (
+  self:
+  std.test.suite {
+    codec- = (std.metadataOf std.Codec).std.test.spec;
+    target = self;
+    values = [
+      null
+      true
+      42
+      "hi"
+      [
+        1
+        "a"
+      ]
+      {
+        a = 1;
+        b = [
+          true
+          null
+          "hi"
+        ];
+      }
+    ];
 
-  cases = {
-    rejectsFunction = std.test.throws ((value: value) |> self.encode);
-    rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
-    encoderPreMap =
-      let
-        encodeOption = self.preMap org.nixos.nix.Null.fromOption;
-      in
-      (std.Option.None |> encodeOption.encode) |> std.test.eq "null";
-  };
-}
-<| {
-  codec- = std.Codec;
-  value- = std.Value.Named "std.Json" (
-    std.Value.Variant {
-      Null = org.nixos.nix.Null;
-      Bool = std.Bool;
-      Integer = std.Integer;
-      Float = std.Float;
-      String = std.String;
-      Array = std.List self;
-      Object = std.Attrs self;
-    }
-  );
+    cases = {
+      rejectsFunction = std.test.throws ((value: value) |> self.encode);
+      rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
+      encoderPreMap =
+        let
+          encodeOption = self.preMap org.nixos.nix.Null.fromOption;
+        in
+        (std.Option.None |> encodeOption.encode) |> std.test.eq "null";
+    };
+  }
+  <| {
+    codec- = std.Codec;
+    value- = std.Value.Named "std.Json" (
+      std.Value.Variant {
+        Null = org.nixos.nix.Null;
+        Bool = std.Bool;
+        Integer = std.Integer;
+        Float = std.Float;
+        String = std.String;
+        Array = std.List self;
+        Object = std.Attrs self;
+      }
+    );
 
-  encode =
-    std.document
-      "Validates `value` against `std.Json`, strips Self mirrors, and encodes to a JSON string."
-      (
-        value:
-        value
-        |> std.Value.check' self
-        |> stripMirrors
-        |> builtins.toJSON
-      );
+    encode =
+      std.document
+        "Validates `value` against `std.Json`, strips Self mirrors, and encodes to a JSON string."
+        (
+          value:
+          value
+          |> std.Value.check' self
+          |> stripMirrors
+          |> builtins.toJSON
+        );
 
-  decode' = std.document "Parses a JSON string into a Nix value (throws on invalid JSON)." builtins.fromJSON;
-}
+    decode' = std.document "Parses a JSON string into a Nix value (throws on invalid JSON)." builtins.fromJSON;
+  }
+)

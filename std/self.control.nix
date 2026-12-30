@@ -1,14 +1,14 @@
-{ std, ... }:
+{ std }:
 {
   Applicable =
     std.document ''
       Applicable producer trait (`producer-`): `pure` + `apply` (`wrappedFn |> apply wrapped`), deriving `map`, `lift2`, `product`, `keepLeft`, `keepRight`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -52,7 +52,8 @@
               producerConsistency =
                 self.values
                 |> std.test.forAll "std.Applicable.producerConsistency" (
-                  wrapped: (wrapped |> target.map self.fn1) |> std.cmp.eq (target.pure self.fn1 |> target.apply wrapped)
+                  wrapped:
+                  (wrapped |> target.map self.fn1) |> std.cmp.eq (target.pure self.fn1 |> target.apply wrapped)
                 );
             };
           }
@@ -80,10 +81,10 @@
       Obeys Left Catch (`pure value |> or fallback == pure value`): a direct success short-circuits and keeps the left side.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -135,10 +136,10 @@
       Left-biased fallback with an empty identity (`fallback-`): `empty` + `or` (`left |> or right`), deriving `guard` and `anyOf`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -167,7 +168,9 @@
                 |> std.test.forAll "std.FallbackEmpty.leftDistributivity" (
                   wrapped:
                   ((self.lifted1 |> target.or self.lifted2) |> target.apply wrapped)
-                  |> std.cmp.eq ((self.lifted1 |> target.apply wrapped) |> target.or (self.lifted2 |> target.apply wrapped))
+                  |> std.cmp.eq (
+                    (self.lifted1 |> target.apply wrapped) |> target.or (self.lifted2 |> target.apply wrapped)
+                  )
                 );
             };
           }
@@ -188,10 +191,10 @@
       Sequential chaining trait (`applicable-`): `pure` + `flatMap` (`wrapped |> flatMap fn`), deriving `apply`, `flatten`, `composeChain`, `pipeChain`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -247,7 +250,7 @@
       Transparent identity functor (`Chainable`, `Traversable`): no wrapper or effect (`pure`, `map`, `flatMap`, `fold`, `traverse`).
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.suite {
         chainable- = (std.metadataOf std.Chainable).std.test.spec;
         traversable- = (std.metadataOf std.Traversable).std.test.spec;
@@ -287,7 +290,7 @@
       Constant functor (`Applicable`, `Traversable`) carrying a `Reducible` accumulator while ignoring value transformations (`std.Const reducible`, defaulting to `std.List`).
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.suite {
         applicable- = (std.metadataOf std.Applicable).std.test.spec;
         traversable- = (std.metadataOf std.Traversable).std.test.spec;
@@ -336,21 +339,30 @@
             |> std.test.eq (std.Option.Some 7);
         };
       }
-      <| std.merge (std.callable (reducible: self |> std.fork { inherit reducible; })) {
-        applicable- = std.Applicable;
-        traversable- = std.Traversable;
+      <|
+        std.merge
+          (std.callable (
+            reducible:
+            std.evaluate {
+              const- = self;
+              inherit reducible;
+            }
+          ))
+          {
+            applicable- = std.Applicable;
+            traversable- = std.Traversable;
 
-        reducible = std.List;
+            reducible = std.List;
 
-        pure = _: self.reducible.empty;
-        map = _: value: value;
-        apply = right: left: left |> self.reducible.combine right;
-        fold =
-          init: _: _:
-          init;
-        traverse =
-          applicable: _: value:
-          applicable.pure value;
-      }
+            pure = _: self.reducible.empty;
+            map = _: value: value;
+            apply = right: left: left |> self.reducible.combine right;
+            fold =
+              init: _: _:
+              init;
+            traverse =
+              applicable: _: value:
+              applicable.pure value;
+          }
     );
 }

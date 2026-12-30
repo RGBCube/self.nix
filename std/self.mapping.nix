@@ -1,14 +1,14 @@
-{ std, ... }:
+{ std }:
 {
   Producer =
     std.document ''
       Covariant producer trait (`wrapped |> map fn`), deriving `as`, `void`, `feed`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -49,10 +49,10 @@
       Contravariant consumer trait (`consumer |> mapInput fn`): adapts inputs before feeding them into `consumer`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
             # Consumers are often functions; `observe` evaluates `consumer` on a sample input.
@@ -96,10 +96,10 @@
       Profunctor / input-output adapter trait (`adapter |> adapt pre post`), deriving `mapInput` and `mapOutput`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
             sameOn =
@@ -167,10 +167,10 @@
       Category / composable morphism trait (`id`, `pipe`), deriving `compose` and `chain`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -182,10 +182,14 @@
               conforms = target |> std.test.implements std.Composable;
               leftIdentity =
                 self.values
-                |> std.test.forAll "std.Composable.leftIdentity" (morphism: self.same (target.id.pipe morphism) morphism);
+                |> std.test.forAll "std.Composable.leftIdentity" (
+                  morphism: self.same (target.id.pipe morphism) morphism
+                );
               rightIdentity =
                 self.values
-                |> std.test.forAll "std.Composable.rightIdentity" (morphism: self.same (morphism.pipe target.id) morphism);
+                |> std.test.forAll "std.Composable.rightIdentity" (
+                  morphism: self.same (morphism.pipe target.id) morphism
+                );
               associativity =
                 self.values
                 |> std.test.forAllTriples "std.Composable.associativity" (

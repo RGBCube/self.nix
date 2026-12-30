@@ -1,6 +1,6 @@
-# Self-hosted mini-`ncc` demo (domain traits, partial overrides, CoW `MOUNT` via `std.fork`,
+# Self-hosted mini-`ncc` demo (domain traits, partial overrides, CoW `MOUNT` via parent delegation,
 # and purely local `buildsOf`/`runsOf` metadata aggregators — zero global root leakage!).
-{ self, std, ... }:
+{ std }:
 let
   buildsOf = std.aggregate {
     select = metadata: (metadata ? org.nixos.build) |> std.Bool.thenSome metadata.org.nixos.build;
@@ -20,17 +20,14 @@ let
     };
   };
 
-  # Local mini-`ncc` workspace evaluated with `std.evaluate` (no leaked lobby!) + overlay `std.fork`.
-  baseWorkspace = std.evaluate {
-    inherit std;
-
-    org.age-encryption.secret =
-      std.document ''
-        Reusable trait for age-encrypted secrets.
-      ''
-      <| std.object (
-        { self, std, ... }:
-        {
+  # Local mini-`ncc` workspace evaluated with `std.evaluate` + parent delegation overlay.
+  baseWorkspace = std.evaluate (
+    std.object (workspace: {
+      org.age-encryption.secret =
+        std.document ''
+          Reusable trait for age-encrypted secrets.
+        ''
+        <| std.object (self: {
           name = "secret";
           enable = !std.String.isEmpty self.ciphertext;
           rawRecipients = [ "ssh-ed25519 ADMIN" ];
@@ -51,13 +48,10 @@ let
           rekey =
             std.metadata { org.nixos.run.org.age-encryption.rekey = true; }
             <| std.when self.enable "rekey-secret(${self.name})";
-        }
-      );
+        });
 
-    be.rgbcu.secret.wifi = std.object (
-      { org, std, ... }:
-      {
-        secret- = org.age-encryption.secret;
+      be.rgbcu.secret.wifi = {
+        secret- = workspace.org.age-encryption.secret;
         name = "be.rgbcu.secret.wifi";
         rawRecipients = std.resend (
           prev:
@@ -68,22 +62,16 @@ let
           ]
         );
         ciphertext = "AGE-WIFI-CIPHERTEXT";
-      }
-    );
+      };
 
-    be.rgbcu.secret.disabled = std.object (
-      { org, ... }:
-      {
-        secret- = org.age-encryption.secret;
+      be.rgbcu.secret.disabled = {
+        secret- = workspace.org.age-encryption.secret;
         name = "be.rgbcu.secret.disabled";
         enable = false;
         ciphertext = "AGE-UNUSED";
-      }
-    );
+      };
 
-    org.kotlinlang.ktfmt = std.object (
-      { self, std, ... }:
-      {
+      org.kotlinlang.ktfmt = std.object (self: {
         release = {
           version = "0.54";
           hash = "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
@@ -93,12 +81,9 @@ let
         update.release =
           std.metadata { org.nixos.run.std.update.source.release = true; }
           <| "update-ktfmt-from-${self.release.version}";
-      }
-    );
+      });
 
-    org.rust-lang = std.object (
-      { std, ... }:
-      {
+      org.rust-lang = {
         cargo.update =
           std.metadata {
             org.nixos.run.std.update.source.cargo = true;
@@ -106,62 +91,52 @@ let
           }
           <| "update-cargo-lock";
         fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-rust";
-      }
-    );
-
-    com.deno.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-deno";
-    org.nixos.nix.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-nix";
-    org.nixos.nixpkgs = {
-      source = {
-        ref = "github:NixOS/nixpkgs/nixos-unstable";
-        rev = "08188e722768";
       };
-      update.flake = std.metadata { org.nixos.run.std.update.source.flake = true; } <| "update-nixpkgs";
-    };
 
-    # Self-hosted CoW `MOUNT` using an explicit local fork of `org.nixos.nixpkgs` (zero root leakage!)
-    computer.helium = std.object (
-      { org, std, ... }:
-      let
-        ctx = std.evaluate {
-          inherit std;
-          org.nixos.nixpkgs = org.nixos.nixpkgs;
-          # Repo-local pin that stays scoped to Helium's eval and never leaks into host:
-          org.helium-internal.secretFlag = true;
-          computer.helium = std.object (
-            {
-              self,
-              org,
-              std,
-              ...
-            }:
-            {
-              package = "helium-browser-1.0 (nixpkgs=${org.nixos.nixpkgs.source.rev})";
-              version = "1.0";
-              check = std.metadata { org.nixos.build.std.check = true; } <| "check-helium-${self.version}";
-              update.flake =
-                std.metadata { org.nixos.run.std.update.source.flake = true; }
-                <| "WRONG: mutate /nix/store/fake-helium";
-            }
-          );
-        };
-      in
-      {
-        mount- = std.atom ctx.computer.helium;
+      com.deno.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-deno";
+      org.nixos.nix.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-nix";
+      org.nixos.nixpkgs = {
         source = {
-          ref = "github:hate-software/helium";
-          rev = "deadbeef";
+          ref = "github:NixOS/nixpkgs/nixos-unstable";
+          rev = "08188e722768";
         };
-        update.flake = "update-ncc-helium-pin";
-      }
-    );
-  };
+        update.flake = std.metadata { org.nixos.run.std.update.source.flake = true; } <| "update-nixpkgs";
+      };
 
-  workspace =
-    baseWorkspace
-    |> std.fork {
-      org.kotlinlang.ktfmt.release.version = "0.55";
-    };
+      # Self-hosted CoW `MOUNT` using an isolated `std.evaluate` root (zero host-lobby leakage!)
+      computer.helium =
+        let
+          ctx = std.evaluate (
+            std.object (mounted: {
+              org.nixos.nixpkgs = workspace.org.nixos.nixpkgs;
+              # Repo-local pin that stays scoped to Helium's eval and never leaks into host:
+              org.helium-internal.secretFlag = true;
+              computer.helium = std.object (self: {
+                package = "helium-browser-1.0 (nixpkgs=${mounted.org.nixos.nixpkgs.source.rev})";
+                version = "1.0";
+                check = std.metadata { org.nixos.build.std.check = true; } <| "check-helium-${self.version}";
+                update.flake =
+                  std.metadata { org.nixos.run.std.update.source.flake = true; }
+                  <| "WRONG: mutate /nix/store/fake-helium";
+              });
+            })
+          );
+        in
+        {
+          mount- = std.atom ctx.computer.helium;
+          source = {
+            ref = "github:hate-software/helium";
+            rev = "deadbeef";
+          };
+          update.flake = "update-ncc-helium-pin";
+        };
+    })
+  );
+
+  workspace = std.evaluate {
+    base- = baseWorkspace;
+    org.kotlinlang.ktfmt.release.version = "0.55";
+  };
 
   builds = workspace |> buildsOf;
   runs = workspace |> runsOf;

@@ -2,7 +2,7 @@
 #   - `internal/core/subsume/value_test.go`
 #   - `cue/testdata/eval/bounds.txtar` (`in.cue`, `binary.cue`, `binarystring.cue`, `bool.cue`, `kinds.cue`)
 #   - `internal/core/adt/simplify.go`
-{ std, org, ... }:
+{ std, org }:
 let
   inherit (std) Value test;
   inherit (std.Value) Bound;

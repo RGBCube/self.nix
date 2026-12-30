@@ -11,8 +11,7 @@ let
 in
 fix (prelude: {
   inherit fix;
-  id = value: value;
-  const = value: _: value;
+  callable = fn: { __functor = _: fn; };
 
   Option = {
     None = {
@@ -101,8 +100,6 @@ fix (prelude: {
   };
 
   Attrs = {
-    empty = { };
-    isEmpty = attrs: attrs == { };
     keys = builtins.attrNames;
     values = builtins.attrValues;
     fromEntries = builtins.listToAttrs;

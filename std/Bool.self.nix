@@ -1,132 +1,136 @@
-{ self, std, ... }:
+{ std }:
 std.document ''
   Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
 ''
-<| std.test.suite {
-  lattice- = (std.metadataOf std.Lattice).std.test.spec;
-  bounded- = (std.metadataOf std.Bounded).std.test.spec;
-  steppable- = (std.metadataOf std.Steppable).std.test.spec;
-  target = self;
-  values = [
-    false
-    true
-  ];
+<| std.object (
+  self:
+  std.test.suite {
+    lattice- = (std.metadataOf std.Lattice).std.test.spec;
+    bounded- = (std.metadataOf std.Bounded).std.test.spec;
+    steppable- = (std.metadataOf std.Steppable).std.test.spec;
+    target = self;
+    values = [
+      false
+      true
+    ];
 
-  cases = {
-    allReducible = {
-      reducible- = (std.metadataOf std.Reducible).std.test.spec;
-      target = self.All;
-      values = [
-        false
-        true
-      ];
+    cases = {
+      allReducible = {
+        reducible- = (std.metadataOf std.Reducible).std.test.spec;
+        target = self.All;
+        values = [
+          false
+          true
+        ];
+      };
+      anyReducible = {
+        reducible- = (std.metadataOf std.Reducible).std.test.spec;
+        target = self.Any;
+        values = [
+          false
+          true
+        ];
+      };
+      toStringTrue = (true |> self.toString) |> std.test.eq "true";
+      toStringFalse = (false |> self.toString) |> std.test.eq "false";
+      branchTrue = (true |> self.branch "yes" "no") |> std.test.eq "yes";
+      branchFalse = (false |> self.branch "yes" "no") |> std.test.eq "no";
+      matchTrue =
+        (
+          true
+          |> self.match {
+            true = "yes";
+            false = throw "lazy";
+          }
+        )
+        |> std.test.eq "yes";
+      matchFalse =
+        (
+          false
+          |> self.match {
+            true = throw "lazy";
+            false = "no";
+          }
+        )
+        |> std.test.eq "no";
+      andOr = ((true |> self.and false) == false && (false |> self.or true) == true) |> std.test.ok;
+      thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
+      thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
+      thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
+      thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
+      thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
+      stepRange =
+        (self.minBound |> self.range self.maxBound)
+        |> std.test.eq [
+          false
+          true
+        ];
     };
-    anyReducible = {
-      reducible- = (std.metadataOf std.Reducible).std.test.spec;
-      target = self.Any;
-      values = [
-        false
-        true
-      ];
-    };
-    toStringTrue = (true |> self.toString) |> std.test.eq "true";
-    toStringFalse = (false |> self.toString) |> std.test.eq "false";
-    branchTrue = (true |> self.branch "yes" "no") |> std.test.eq "yes";
-    branchFalse = (false |> self.branch "yes" "no") |> std.test.eq "no";
-    matchTrue =
-      (
-        true
-        |> self.match {
-          true = "yes";
-          false = throw "lazy";
-        }
-      )
-      |> std.test.eq "yes";
-    matchFalse =
-      (
-        false
-        |> self.match {
-          true = throw "lazy";
-          false = "no";
-        }
-      )
-      |> std.test.eq "no";
-    andOr = ((true |> self.and false) == false && (false |> self.or true) == true) |> std.test.ok;
-    thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
-    thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
-    thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
-    thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
-    thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
-    stepRange =
-      (self.minBound |> self.range self.maxBound)
-      |> std.test.eq [
-        false
-        true
-      ];
-  };
-}
-<| {
-  value- = std.Value.Atom "std.Bool";
-  lattice- = std.Lattice;
-  bounded- = std.Bounded;
-  steppable- = std.Steppable;
+  }
+  <| {
+    value- = std.Value.Atom "std.Bool";
+    lattice- = std.Lattice;
+    bounded- = std.Bounded;
+    steppable- = std.Steppable;
 
-  # Explicitly disambiguate overlapping Lattice/Orderable ops via directed resend:
-  eq = self.bounded-.eq;
-  gte = self.bounded-.gte;
+    # Explicitly disambiguate overlapping Lattice/Orderable ops via directed resend:
+    eq = self.bounded-.eq;
+    gte = self.bounded-.gte;
 
-  branch = std.document "Pipe-last conditional (`cond |> Bool.branch consequence alternative`)." (
-    consequence: alternative: cond:
-    if cond then consequence else alternative
-  );
-  not = self.branch false true;
-  toString = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
-    self.branch "true" "false"
-  );
-  thenSome = value: self.branch (std.Option.Some value) std.Option.None;
-  thenString = text: self.branch text "";
-  thenList = value: self.branch (std.List.pure value) std.List.empty;
-  thenAttrs = attrs: self.branch attrs { };
+    branch = std.document "Pipe-last conditional (`cond |> Bool.branch consequence alternative`)." (
+      consequence: alternative: cond:
+      if cond then consequence else alternative
+    );
+    not = self.branch false true;
+    toString = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
+      self.branch "true" "false"
+    );
+    thenSome = value: self.branch (std.Option.Some value) std.Option.None;
+    thenString = text: self.branch text "";
+    thenList = value: self.branch (std.List.pure value) std.List.empty;
+    thenAttrs = attrs: self.branch attrs { };
 
-  top = true;
-  bottom = false;
-  minBound = false;
-  maxBound = true;
-  next = value: value |> self.not |> self.thenSome true;
-  prev = value: value |> self.thenSome false;
+    top = true;
+    bottom = false;
+    minBound = false;
+    maxBound = true;
+    next = value: value |> self.not |> self.thenSome true;
+    prev = value: value |> self.thenSome false;
 
-  match =
-    std.document "Exhaustive named-arm conditional (`cond |> std.Bool.match { true = ...; false = ...; }`)."
-      ({ true, false }@cases: cond: cond |> self.branch cases."true" cases."false");
+    match =
+      std.document
+        "Exhaustive named-arm conditional (`cond |> std.Bool.match { true = ...; false = ...; }`)."
+        ({ true, false }@cases: cond: cond |> self.branch cases."true" cases."false");
 
-  meet = right: left: left |> self.branch right false;
-  join = right: left: left |> self.branch true right;
-  and = std.document "Bool conjunction (`left |> std.Bool.and right`, alias of `meet`)." (
-    right: left: left |> self.meet right
-  );
-  or = std.document "Bool disjunction (`left |> std.Bool.or right`, alias of `join`)." (
-    right: left: left |> self.join right
-  );
-  lte = right: left: left |> self.not |> self.or right;
+    meet = right: left: left |> self.branch right false;
+    join = right: left: left |> self.branch true right;
+    and = std.document "Bool conjunction (`left |> std.Bool.and right`, alias of `meet`)." (
+      right: left: left |> self.meet right
+    );
+    or = std.document "Bool disjunction (`left |> std.Bool.or right`, alias of `join`)." (
+      right: left: left |> self.join right
+    );
+    lte = right: left: left |> self.not |> self.or right;
 
-  compare =
-    other: value:
-    value
-    |> self.match {
-      true =
-        other
-        |> self.match {
-          true = std.Ordering.Equal;
-          false = std.Ordering.Greater;
-        };
-      false =
-        other
-        |> self.match {
-          true = std.Ordering.Less;
-          false = std.Ordering.Equal;
-        };
-    };
+    compare =
+      other: value:
+      value
+      |> self.match {
+        true =
+          other
+          |> self.match {
+            true = std.Ordering.Equal;
+            false = std.Ordering.Greater;
+          };
+        false =
+          other
+          |> self.match {
+            true = std.Ordering.Less;
+            false = std.Ordering.Equal;
+          };
+      };
 
-  All = std.document "Bool conjunction Reducible (`empty = true`, `combine = &&`)." <| self.Meet;
-  Any = std.document "Bool disjunction Reducible (`empty = false`, `combine = ||`)." <| self.Join;
-}
+    All = std.document "Bool conjunction Reducible (`empty = true`, `combine = &&`)." <| self.Meet;
+    Any = std.document "Bool disjunction Reducible (`empty = false`, `combine = ||`)." <| self.Join;
+  }
+)

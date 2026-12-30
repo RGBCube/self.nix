@@ -1,100 +1,71 @@
 # Pure Self delegation, Variants, and CUE-style value validation showcase (`example.*`, RFC 2606).
-{ self, std, ... }:
-std.test.suite {
-  alice = self.alice.greeting |> std.test.eq "HELLO, ALICE!";
-  bob = self.bob.greeting |> std.test.eq ">>> HELLO, BOB! <<<";
-  charlie = self.charlie.greeting |> std.test.eq "hello, charlie / bonjour, charlie";
-  ambiguousThrows = std.test.throws self.ambiguous.greeting;
-  colorVariant =
-    (self.Color.Rgb {
-      r = 1;
-      g = 2;
-      b = 3;
-    })
-    |> std.test.fits self.Color;
-  serviceEndpoint = self.service.endpoint.host |> std.test.eq "localhost";
-}
-<| {
-  traits.greeter = std.object (
-    { self, ... }:
-    {
+{ std }:
+std.object (
+  example:
+  std.test.suite {
+    alice = example.alice.greeting |> std.test.eq "HELLO, ALICE!";
+    bob = example.bob.greeting |> std.test.eq ">>> HELLO, BOB! <<<";
+    charlie = example.charlie.greeting |> std.test.eq "hello, charlie / bonjour, charlie";
+    ambiguousThrows = std.test.throws example.ambiguous.greeting;
+    colorVariant =
+      (example.Color.Rgb {
+        r = 1;
+        g = 2;
+        b = 3;
+      })
+      |> std.test.fits example.Color;
+    serviceEndpoint = example.service.endpoint.host |> std.test.eq "localhost";
+  }
+  <| {
+    traits.greeter = std.object (self: {
       name = "world";
       greeting = "hello, ${self.name}";
-    }
-  );
+    });
 
-  traits.french = std.object (
-    { self, ... }:
-    {
+    traits.french = std.object (self: {
       name = "monde";
       greeting = "bonjour, ${self.name}";
-    }
-  );
+    });
 
-  traits.loud = std.object (
-    { example, std, ... }:
-    {
+    traits.loud = {
       greeter- = example.traits.greeter;
       greeting = std.resend (prev: "${std.String.toUpper prev}!");
-    }
-  );
+    };
 
-  alice = std.object (
-    { example, ... }:
-    {
+    alice = {
       loud- = example.traits.loud;
       name = "alice";
-    }
-  );
+    };
 
-  bob = std.object (
-    { example, ... }:
-    {
+    bob = {
       loud- = example.traits.loud;
       name = "bob";
       greeting = std.resend (prev: ">>> ${prev} <<<");
-    }
-  );
+    };
 
-  charlie = std.object (
-    { self, example, ... }:
-    {
+    charlie = std.object (self: {
       english- = example.traits.greeter;
       french- = example.traits.french;
       name = "charlie";
       greeting = "${self.english-.greeting} / ${self.french-.greeting}";
-    }
-  );
+    });
 
-  ambiguous = std.object (
-    { example, ... }:
-    {
+    ambiguous = {
       english- = example.traits.greeter;
       french- = example.traits.french;
       name = "ambiguous";
-    }
-  );
+    };
 
-  http.Error = std.object (
-    { self, std, ... }:
-    {
+    http.Error = std.object (self: {
       variant- = std.Value.Variant {
         inherit (self) NotFound Server;
       };
 
       NotFound = std.Value.Unit "example.http.Error.NotFound";
       Server = std.Value.Data "example.http.Error.Server" std.String;
-    }
-  );
+    });
 
-  app.Error = std.object (
-    {
-      self,
-      example,
-      std,
-      ...
-    }:
-    {
+    app.Error = std.object (self: {
       variant- = std.Value.Variant {
         http = example.http.Error;
         inherit (self) Io Cancelled;
@@ -102,16 +73,13 @@ std.test.suite {
 
       Io = std.Value.Data "example.app.Error.Io" std.String;
       Cancelled = std.Value.Unit "example.app.Error.Cancelled";
-    }
-  );
+    });
 
-  Color =
-    std.document ''
-      RGB or transparent color value.
-    ''
-    <| std.object (
-      { self, std, ... }:
-      {
+    Color =
+      std.document ''
+        RGB or transparent color value.
+      ''
+      <| std.object (self: {
         variant- = std.Value.Variant {
           inherit (self) Rgb Transparent;
         };
@@ -124,21 +92,15 @@ std.test.suite {
             b = std.Integer;
           };
         Transparent = std.document "Fully transparent color." <| std.Value.Unit "example.Color.Transparent";
-      }
-    );
+      });
 
-  Scalar = std.object (
-    { std, ... }:
-    {
+    Scalar = {
       variant- = std.Value.Variant {
         inherit (std) String Integer Bool;
       };
-    }
-  );
+    };
 
-  service = std.object (
-    { example, std, ... }:
-    {
+    service = {
       endpoint =
         {
           host = "localhost";
@@ -157,6 +119,6 @@ std.test.suite {
           b = 0;
         }
         |> std.Value.check' example.Color;
-    }
-  );
-}
+    };
+  }
+)

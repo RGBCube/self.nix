@@ -1,14 +1,14 @@
-{ std, ... }:
+{ std }:
 {
   Filterable =
     std.document ''
       Filterable producer trait (`producer-`): `filterMap` (`container |> filterMap fn` where `fn : value -> Option result`), deriving `compact`, `filter`, `partition`, and `partitionMap`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
             filterFn1 = value: self.pred value |> std.Bool.thenSome (self.fn1 value);
@@ -81,10 +81,10 @@
       Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldReducible`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -128,7 +128,8 @@
           );
 
         foldReducible = reducible: container: container |> self.foldMap reducible std.Function.id;
-        toList = container: container |> self.fold std.List.empty (acc: item: acc |> std.List.append [ item ]);
+        toList =
+          container: container |> self.fold std.List.empty (acc: item: acc |> std.List.append [ item ]);
         length = container: container |> self.fold 0 (count: _: count |> std.Integer.add 1);
         isEmpty = container: container |> self.fold true (_: _: false);
         any = pred: container: container |> self.fold false (acc: item: acc |> std.Bool.or (pred item));
@@ -137,7 +138,9 @@
         find =
           pred: container:
           container
-          |> self.fold std.Option.None (acc: item: acc |> std.Option.or (pred item |> std.Bool.thenSome item));
+          |> self.fold std.Option.None (
+            acc: item: acc |> std.Option.or (pred item |> std.Bool.thenSome item)
+          );
       }
     );
 
@@ -146,10 +149,10 @@
       Traversable container trait (`producer-`, `foldable-`): `traverse` (`container |> traverse applicable transform`), deriving `sequence` and `forEach`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -185,10 +188,10 @@
       Indexed traversable container trait (`traversable-`): `itraverse` (`container |> itraverse applicable transform`), deriving `traverse`, `imap`, `ifoldMap`, `ifold`, and `itoList`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.spec (
         std.object (
-          { self, std, ... }:
+          self:
           let
             inherit (self) target;
           in
@@ -201,14 +204,12 @@
                 self.values
                 |> std.test.forAll "std.IndexedTraversable.identity" (
                   container:
-                  (container |> target.itraverse std.Id (_: std.Id.pure))
-                  |> std.cmp.eq (std.Id.pure container)
+                  (container |> target.itraverse std.Id (_: std.Id.pure)) |> std.cmp.eq (std.Id.pure container)
                 );
               imapConsistency =
                 self.values
                 |> std.test.forAll "std.IndexedTraversable.imap" (
-                  container:
-                  (container |> target.imap (_: self.fn1)) |> std.cmp.eq (container |> target.map self.fn1)
+                  container: (container |> target.imap (_: self.fn1)) |> std.cmp.eq (container |> target.map self.fn1)
                 );
               itoListConsistency =
                 self.values
@@ -237,9 +238,7 @@
 
         ifold =
           init: reducer: container:
-          container
-          |> self.itoList
-          |> std.List.fold init (acc: { index, value }: reducer acc index value);
+          container |> self.itoList |> std.List.fold init (acc: { index, value }: reducer acc index value);
       }
     );
 }

@@ -1,10 +1,11 @@
-# Minimal Self 3.0 bootstrapper: injects core primitives at `std` and discovers
-# all `self`-delimited modules (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`)
-# across `rootDir` into a single local Self lobby.
-rootDir:
+# Minimal Self 3.0 bootstrapper: injects Stage-0 primitives at `std` via parent delegation
+# and discovers all `self`-delimited modules (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`)
+# across `dir` into a single local Self lobby.
+dir:
 let
   prelude = import ./prelude.nix;
-  boot = import ./primitives.nix prelude;
-  discovered = boot.discoverDirectory rootDir |> prelude.Option.unwrapOr boot.raw.merge.empty;
+  kernel = import ./kernel.nix prelude;
+  std = import ./std.nix prelude kernel;
+  discover = import ./discover.nix prelude kernel;
 in
-boot.raw.evaluate { std = boot.primitives; } |> boot.raw.fork discovered
+std.evaluate (kernel.merge { boot- = { inherit std; }; } (discover dir))

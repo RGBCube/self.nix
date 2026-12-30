@@ -1,40 +1,82 @@
-{ self, std, ... }:
+{ std }:
 let
   documentOfMetadata =
     metadata:
-    (metadata ? org.markdown.documentation) |> self.Bool.thenSome metadata.org.markdown.documentation;
-  renderRelativePath = path: "." + (path |> self.String.join ".");
+    (metadata ? org.markdown.documentation) |> std.Bool.thenSome metadata.org.markdown.documentation;
+  renderRelativePath = path: "." + (path |> std.String.join ".");
+  documentBoot = text: {
+    __self__ = "metadata";
+    metadata.org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
+    value = {
+      __self__ = "resend";
+      fn = prev: prev;
+    };
+  };
 in
 {
+  object = documentBoot "Marks a lambda (`self: ...`) as a Self object definition.";
+  resend = documentBoot "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition.";
+  metadata = documentBoot "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object.";
+  document = documentBoot "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.";
+  isObject = documentBoot "Returns whether `value` is an evaluated Self object (carries `__mirror__`).";
+  isAtom =
+    std.test.suite {
+      taggedIsAtom = (std.Option.None |> std.isAtom) |> std.test.ok;
+      objectIsAtom = (std.Option |> std.isAtom) |> std.test.ok;
+      plainAttrsNotAtom = !({ a = 1; } |> std.isAtom) |> std.test.ok;
+    }
+    <| documentBoot "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`).";
+  mirrorOf = documentBoot "Returns the local Self mirror (`{ metadata; slots; }`) of an object.";
+  metadataOf = documentBoot "Returns the metadata Self object (`(std.mirrorOf object).metadata`) of an object.";
+  keysOf = documentBoot "Returns the regular slot names of a Self object, or the attribute keys of a plain Nix attrset.";
+  evaluate = documentBoot "Evaluates a standalone local Self root object from `definition` (zero implicit globals).";
+  when = documentBoot "Conditional definition (`std.merge.empty` when false, the monoid identity).";
+  throwIf =
+    std.test.suite {
+      falseReturnsValue = (42 |> std.throwIf false "boom") |> std.test.eq 42;
+      trueThrows = std.test.throws (42 |> std.throwIf true "boom");
+    }
+    <| documentBoot "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`).";
+
+  callable =
+    std.test.suite {
+      callsUnderlying = ((std.callable (value: value + 1)) 41) |> std.test.eq 42;
+      fitsFunction = (std.callable std.Function.id) |> std.test.fits std.Function;
+    }
+    <| documentBoot "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one.";
+
   merge =
     std.document ''
-      Binary pipe-last merge monoid (`a |> std.merge b`, `std.merge.empty`, `std.merge.combine`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
+      Binary pipe-last merge monoid (`left |> std.merge right`, `std.merge.empty`, `std.merge.combine`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.suite {
         conformsReducible = self |> std.test.implements std.Reducible;
         emptyIdentity =
           let
             sandbox = std.evaluate {
-              t = (self.empty |> self 42) |> self self.empty;
+              result = (self.empty |> self 42) |> self self.empty;
             };
           in
-          sandbox.t |> std.test.eq 42;
+          sandbox.result |> std.test.eq 42;
         concatCombinesLayers =
           let
             sandbox = std.evaluate {
-              t = self.concat [
-                { a = 1; }
-                { b = 2; }
+              result = self.concat [
+                { first = 1; }
+                { second = 2; }
               ];
             };
           in
-          (sandbox.t.a + sandbox.t.b) |> std.test.eq 3;
+          (sandbox.result.first + sandbox.result.second) |> std.test.eq 3;
         whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
       }
       <| {
         reducible- = std.Reducible;
+        __functor = self: self.combine;
+        empty = std.atom std.kernel.empty;
+        combine = std.kernel.merge;
       }
     );
 
@@ -43,25 +85,15 @@ in
       Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object).
     ''
     <| {
-      implicit =
-        std.document ''
-          Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
-        ''
-        <| std.resend (prev: prev);
+      implicit = documentBoot ''
+        Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
+      '';
     };
-
-  callable =
-    std.document "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one."
-    <| std.test.suite {
-      callsUnderlying = ((self.callable (value: value + 1)) 41) |> std.test.eq 42;
-      fitsFunction = (self.callable std.Function.id) |> std.test.fits std.Function;
-    }
-    <| (fn: { __functor = _: fn; });
 
   documentOf =
     std.document
       "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>`."
-      (object: self.metadataOf object |> documentOfMetadata);
+      (object: std.metadataOf object |> documentOfMetadata);
 
   aggregate =
     std.document
@@ -72,45 +104,45 @@ in
           combine,
         }:
         let
-          tree = self.Function.fix (trie: {
+          tree = std.Function.fix (trie: {
             empty = {
-              direct = self.List.empty;
-              sub = self.Attrs.empty;
+              direct = std.List.empty;
+              sub = std.Attrs.empty;
             };
 
             atPath =
               path: item:
-              if self.List.isEmpty path then
+              if std.List.isEmpty path then
                 {
                   direct = [ item ];
-                  sub = self.Attrs.empty;
+                  sub = std.Attrs.empty;
                 }
               else
                 {
-                  direct = self.List.empty;
+                  direct = std.List.empty;
                   sub = {
-                    ${self.List.head' path} = trie.atPath (self.List.tail' path) item;
+                    ${std.List.head' path} = trie.atPath (std.List.tail' path) item;
                   };
                 };
 
             fromTagTrie =
               item: tagNode:
-              if item == self.merge.empty then
+              if item == std.merge.empty then
                 trie.empty
               else if tagNode == true then
                 {
                   direct = [ item ];
-                  sub = self.Attrs.empty;
+                  sub = std.Attrs.empty;
                 }
               else if tagNode == false then
                 trie.empty
-              else if tagNode |> self.Value.lte self.Attrs then
+              else if tagNode |> std.Value.lte std.Attrs then
                 {
-                  direct = self.List.empty;
+                  direct = std.List.empty;
                   sub =
-                    self.keysOf tagNode
-                    |> self.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
-                    |> self.Attrs.filter (child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
+                    std.keysOf tagNode
+                    |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
+                    |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
                 }
               else
                 trie.empty;
@@ -118,34 +150,34 @@ in
             merge =
               trees:
               let
-                subKeys = trees |> self.List.flatMap ({ sub, ... }: sub |> self.Attrs.keys) |> self.List.unique;
+                subKeys = trees |> std.List.flatMap ({ sub, ... }: sub |> std.Attrs.keys) |> std.List.unique;
               in
               {
-                direct = trees |> self.List.flatMap ({ direct, ... }: direct);
+                direct = trees |> std.List.flatMap ({ direct, ... }: direct);
                 sub =
                   subKeys
-                  |> self.Attrs.fromKeys (
-                    key: trees |> self.List.filterMap ({ sub, ... }: sub |> self.Attrs.get key) |> trie.merge
+                  |> std.Attrs.fromKeys (
+                    key: trees |> std.List.filterMap ({ sub, ... }: sub |> std.Attrs.get key) |> trie.merge
                   );
               };
 
             extract =
               relativePath: node:
               let
-                mirror = self.mirrorOf node;
+                mirror = std.mirrorOf node;
               in
               mirror.slots.metadata
-              |> self.Attrs.entries
-              |> self.List.filterMap (
+              |> std.Attrs.entries
+              |> std.List.filterMap (
                 { name, value }:
                 select value
-                |> self.Option.filter (self.cmp.ne false)
-                |> self.Option.map (
+                |> std.Option.filter (std.cmp.ne false)
+                |> std.Option.map (
                   tagNode:
                   let
                     item = node.${name};
                   in
-                  if item == self.merge.empty then
+                  if item == std.merge.empty then
                     trie.empty
                   else if tagNode == true then
                     trie.atPath (relativePath ++ [ name ]) item
@@ -159,9 +191,9 @@ in
               relativePath: node:
               [ (trie.extract relativePath node) ]
               ++ (
-                (self.mirrorOf node).slots.children
-                |> self.Attrs.entries
-                |> self.List.map ({ name, value }: trie.walk (relativePath ++ [ name ]) value)
+                (std.mirrorOf node).slots.children
+                |> std.Attrs.entries
+                |> std.List.map ({ name, value }: trie.walk (relativePath ++ [ name ]) value)
               )
               |> trie.merge;
 
@@ -169,16 +201,16 @@ in
               keyPath: node:
               let
                 subNodes =
-                  node.sub |> self.Attrs.imap (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
+                  node.sub |> std.Attrs.imap (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
                 items =
-                  node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
-                  |> self.List.unique;
+                  node.direct ++ (subNodes |> std.Attrs.values |> std.List.flatMap (subNode: subNode._items))
+                  |> std.List.unique;
               in
               subNodes
               // (
-                !self.List.isEmpty items
-                |> self.Bool.thenAttrs (
-                  self.callable ({ }: combine keyPath items)
+                !std.List.isEmpty items
+                |> std.Bool.thenAttrs (
+                  std.callable ({ }: combine keyPath items)
                   // {
                     _items = items;
                     __functionArgs = { };
@@ -187,7 +219,7 @@ in
               );
           });
         in
-        node: node |> tree.walk self.List.empty |> tree.materialize self.List.empty
+        node: node |> tree.walk std.List.empty |> tree.materialize std.List.empty
       );
 
   documentsOf =
@@ -199,24 +231,24 @@ in
         walk =
           relativePath: node:
           let
-            mirror = self.mirrorOf node;
+            mirror = std.mirrorOf node;
             document = documentOfMetadata mirror.metadata;
             children =
               mirror.slots.children
-              |> self.Attrs.imap (name: child: walk (relativePath ++ [ name ]) child)
-              |> self.Attrs.filter (
+              |> std.Attrs.imap (name: child: walk (relativePath ++ [ name ]) child)
+              |> std.Attrs.filter (
                 child:
-                (child.document |> self.Value.lte self.Option.Some)
-                || !self.Attrs.isEmpty child.slots
-                || !self.Attrs.isEmpty child.children
+                (child.document |> std.Value.lte std.Option.Some)
+                || !std.Attrs.isEmpty child.slots
+                || !std.Attrs.isEmpty child.children
               );
-            slots = mirror.slots.metadata |> self.Attrs.filterMap documentOfMetadata;
+            slots = mirror.slots.metadata |> std.Attrs.filterMap documentOfMetadata;
           in
           {
             path = renderRelativePath relativePath;
             inherit document slots children;
           };
       in
-      walk self.List.empty
+      walk std.List.empty
     );
 }

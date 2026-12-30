@@ -1,9 +1,4 @@
-{
-  self,
-  org,
-  std,
-  ...
-}:
+{ std, org }:
 let
   releases = [
     {
@@ -28,40 +23,43 @@ let
     }
   ];
 in
-std.test.suite {
-  sorted =
-    (self.sorted |> std.List.map org.semver.Version.format)
-    |> std.test.eq [
-      "0.9.0"
-      "1.2.1"
-      "1.2.3"
-      "1.10.0"
-    ];
-  latest =
-    (self.latest |> std.Option.map org.semver.Version.format) |> std.test.eq (std.Option.Some "1.10.0");
-  patches =
-    (self.patches |> std.List.map org.semver.Version.format)
-    |> std.test.eq [
-      "1.2.1"
-      "1.2.2"
-      "1.2.3"
-    ];
-}
-<| {
-  sorted = releases |> org.semver.Version.sort |> std.atom;
+std.object (
+  self:
+  std.test.suite {
+    sorted =
+      (self.sorted |> std.List.map org.semver.Version.format)
+      |> std.test.eq [
+        "0.9.0"
+        "1.2.1"
+        "1.2.3"
+        "1.10.0"
+      ];
+    latest =
+      (self.latest |> std.Option.map org.semver.Version.format) |> std.test.eq (std.Option.Some "1.10.0");
+    patches =
+      (self.patches |> std.List.map org.semver.Version.format)
+      |> std.test.eq [
+        "1.2.1"
+        "1.2.2"
+        "1.2.3"
+      ];
+  }
+  <| {
+    sorted = releases |> org.semver.Version.sort |> std.atom;
 
-  latest = releases |> std.List.maxBy (left: right: left |> org.semver.Version.lt right);
+    latest = releases |> std.List.maxBy (left: right: left |> org.semver.Version.lt right);
 
-  patches =
-    {
-      major = 1;
-      minor = 2;
-      patch = 1;
-    }
-    |> org.semver.Version.range {
-      major = 1;
-      minor = 2;
-      patch = 3;
-    }
-    |> std.atom;
-}
+    patches =
+      {
+        major = 1;
+        minor = 2;
+        patch = 1;
+      }
+      |> org.semver.Version.range {
+        major = 1;
+        minor = 2;
+        patch = 3;
+      }
+      |> std.atom;
+  }
+)

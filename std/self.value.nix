@@ -1,12 +1,13 @@
-{ self, std, ... }:
+{ std }:
 let
   hasAnd =
     name: pred: attrs:
     (attrs |> std.Attrs.containsKey name) && pred attrs.${name};
 
-  isLeafAtom = value: !std.isObject value && std.kernel.isAtom value;
+  isLeafAtom = value: !std.isObject value && std.isAtom value;
 
-  isLattice = value: value |> hasAnd "__lattice__" (lattice: lattice |> hasAnd "kind" builtins.isString);
+  isLattice =
+    value: value |> hasAnd "__lattice__" (lattice: lattice |> hasAnd "kind" builtins.isString);
 
   isCallable = value: builtins.isFunction value || (value |> hasAnd "__functor" builtins.isFunction);
 
@@ -299,7 +300,9 @@ let
       sub seen right.input left.input && sub seen left.output right.output
     else if isAnyFn right then
       isCallable rawLeft
-      || (left.kind == "attrs" && (left.fields |> hasAnd "__functor" (functor: sub seen functor rawRight)))
+      || (
+        left.kind == "attrs" && (left.fields |> hasAnd "__functor" (functor: sub seen functor rawRight))
+      )
     else if right.kind == "scalar" then
       left.kind == "scalar" && sameScalar left.value right.value
     else if left.kind == "scalar" then
@@ -495,7 +498,9 @@ let
         input = join left.input right.input;
         output = meet left.output right.output;
       })
-    else if (isAnyFn left && canBeCallable right.kind) || (isAnyFn right && canBeCallable left.kind) then
+    else if
+      (isAnyFn left && canBeCallable right.kind) || (isAnyFn right && canBeCallable left.kind)
+    then
       std.Option.None
     else if left.kind == "list" && right.kind == "list" then
       let
@@ -505,7 +510,9 @@ let
         elemAt =
           list: index:
           if index < std.List.length list.elements then builtins.elemAt list.elements index else list.tail;
-        unifiedElements = std.List.generate (index: meet (elemAt left index) (elemAt right index)) maxLength;
+        unifiedElements = std.List.generate (
+          index: meet (elemAt left index) (elemAt right index)
+        ) maxLength;
       in
       if unifiedElements |> std.List.any isNeverNode then
         std.Option.Some neverNode
@@ -672,7 +679,8 @@ let
       |> std.List.fold neverNode (acc: item: acc |> join item)
     else
       let
-        reduced = (flattenAnd rawLeft ++ flattenAnd rawRight) |> std.List.fold std.List.empty insertConjunct;
+        reduced =
+          (flattenAnd rawLeft ++ flattenAnd rawRight) |> std.List.fold std.List.empty insertConjunct;
       in
       if std.List.isEmpty reduced then
         anyNode
@@ -718,7 +726,7 @@ in
       Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
     <| std.object (
-      { self, std, ... }:
+      self:
       std.test.suite {
         lattice- = (std.metadataOf std.Lattice).std.test.spec;
         target = self;
@@ -891,10 +899,8 @@ in
                   (Color.Gray 10 |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
                   == std.Option.Some (Color.Gray 11)
                 &&
-                  (
-                    Color.Transparent
-                    |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); }
-                  ) == std.Option.Some Color.Transparent
+                  (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
+                  == std.Option.Some Color.Transparent
                 && !(builtins.tryEval (Color.Transparent |> Color.mapCases { Unknown = std.Function.id; })).success
               )
               |> std.test.ok;
@@ -925,7 +931,7 @@ in
                 inherit op value;
               }
               |>
-                std.kernel.throwIf (!isOrderable value)
+                std.throwIf (!isOrderable value)
                   "std.Value.Bound.${op}: expected orderable Integer, Float, or String, got ${
                     value |> nodeOf |> describeNode
                   }";
@@ -936,7 +942,7 @@ in
                 inherit op value;
               }
               |>
-                std.kernel.throwIf (!builtins.isString value)
+                std.throwIf (!builtins.isString value)
                   "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
           in
           {
@@ -951,9 +957,9 @@ in
                 op = "ne";
                 inherit value;
               }
-              |> std.kernel.throwIf (
-                !isConcrete value || builtins.isFunction value
-              ) "std.Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
+              |>
+                std.throwIf (!isConcrete value || builtins.isFunction value)
+                  "std.Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
           };
@@ -1074,7 +1080,9 @@ in
               if !std.List.isEmpty unknown then
                 throw "std.Value.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]"
               else if std.List.isEmpty matched then
-                throw "std.Value.Variant.match: expected ${describeNode node}, got ${value |> nodeOf |> describeNode}"
+                throw "std.Value.Variant.match: expected ${describeNode node}, got ${
+                  value |> nodeOf |> describeNode
+                }"
               else if std.List.length matched > 1 then
                 throw "std.Value.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
               else if handlers |> std.Attrs.containsKey name then
@@ -1091,7 +1099,9 @@ in
                 missing = names |> std.List.filter (name: !(handlers |> std.Attrs.containsKey name));
               in
               if !std.List.isEmpty missing then
-                throw "std.Value.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]"
+                throw "std.Value.Variant.match: non-exhaustive handlers, missing [${
+                  missing |> std.String.join ", "
+                }]"
               else
                 dispatch (std.Function.const (throw "unreachable")) handlers value;
 
@@ -1318,7 +1328,9 @@ in
         unwrap' =
           schema: value:
           unwrapNode (nodeOf schema) value
-          |> std.kernel.throwIf (!(sub std.List.empty value schema)) "std.Value.unwrap': expected ${self.describe schema}";
+          |> std.throwIf (
+            !(sub std.List.empty value schema)
+          ) "std.Value.unwrap': expected ${self.describe schema}";
 
         describe = value: value |> nodeOf |> describeNode;
       }

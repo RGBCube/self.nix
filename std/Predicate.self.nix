@@ -1,4 +1,4 @@
-{ self, std, ... }:
+{ std }:
 let
   isPositive = num: num > 0;
   isEven = std.Integer.isEven;
@@ -6,100 +6,97 @@ in
 std.document ''
   First-class predicates (`value -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Bool algebra (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
 ''
-<| std.test.suite {
-  consumer- = (std.metadataOf std.Consumer).std.test.spec;
-  target = self;
-  values = [
-    isPositive
-    isEven
-    self.always
-    self.never
-  ];
-  inputs = [
-    (-2)
-    0
-    1
-    2
-    3
-    4
-  ];
-  fn1 = value: value + 1;
-  fn2 = value: value * 2;
+<| std.object (
+  self:
+  std.test.suite {
+    consumer- = (std.metadataOf std.Consumer).std.test.spec;
+    target = self;
+    values = [
+      isPositive
+      isEven
+      self.always
+      self.never
+    ];
+    inputs = [
+      (-2)
+      0
+      1
+      2
+      3
+      4
+    ];
+    fn1 = value: value + 1;
+    fn2 = value: value * 2;
 
-  cases = {
-    adaptInput =
-      let
-        hasPositiveAge = isPositive |> self.mapInput (user: user.age);
-      in
-      (hasPositiveAge { age = 5; } && !hasPositiveAge { age = 0; }) |> std.test.ok;
-    andOrNot =
-      let
-        posEven = isPositive |> self.and isEven;
-        posOrEven = isPositive |> self.or isEven;
-        nonPos = self.not isPositive;
-      in
-      (
-        posEven 4
-        && !posEven 3
-        && !posEven (-2)
-        && posOrEven (-2)
-        && posOrEven 3
-        && !posOrEven (-3)
-        && nonPos 0
-        && !nonPos 1
-      )
-      |> std.test.ok;
-    allAny =
-      let
-        both = self.All.concat [
-          isPositive
-          isEven
-        ];
-        either = self.Any.concat [
-          isPositive
-          isEven
-        ];
-      in
-      (both 2 && !both 3 && either (-2) && !either (-3)) |> std.test.ok;
-  };
-}
-<| {
-  consumer- = std.Consumer;
+    cases = {
+      adaptInput =
+        let
+          hasPositiveAge = isPositive |> self.mapInput (user: user.age);
+        in
+        (hasPositiveAge { age = 5; } && !hasPositiveAge { age = 0; }) |> std.test.ok;
+      andOrNot =
+        let
+          posEven = isPositive |> self.and isEven;
+          posOrEven = isPositive |> self.or isEven;
+          nonPos = self.not isPositive;
+        in
+        (
+          posEven 4
+          && !posEven 3
+          && !posEven (-2)
+          && posOrEven (-2)
+          && posOrEven 3
+          && !posOrEven (-3)
+          && nonPos 0
+          && !nonPos 1
+        )
+        |> std.test.ok;
+      allAny =
+        let
+          both = self.All.concat [
+            isPositive
+            isEven
+          ];
+          either = self.Any.concat [
+            isPositive
+            isEven
+          ];
+        in
+        (both 2 && !both 3 && either (-2) && !either (-3)) |> std.test.ok;
+    };
+  }
+  <| {
+    consumer- = std.Consumer;
 
-  always = std.Function.const true;
-  never = std.Function.const false;
+    always = std.Function.const true;
+    never = std.Function.const false;
 
-  not = pred: value: pred value |> std.Bool.not;
-  and =
-    right: left: value:
-    left value |> std.Bool.and (right value);
-  or =
-    right: left: value:
-    left value |> std.Bool.or (right value);
+    not = pred: value: pred value |> std.Bool.not;
+    and =
+      right: left: value:
+      left value |> std.Bool.and (right value);
+    or =
+      right: left: value:
+      left value |> std.Bool.or (right value);
 
-  mapInput =
-    fn: pred: value:
-    pred (fn value);
+    mapInput =
+      fn: pred: value:
+      pred (fn value);
 
-  All =
-    std.document "Conjunction Reducible on predicates (`empty = always`, `combine = and`)."
-    <| std.object (
-      { std, ... }:
-      {
+    All =
+      std.document "Conjunction Reducible on predicates (`empty = always`, `combine = and`)."
+      <| {
         reducible- = std.Reducible;
         empty = self.always;
         combine = self.and;
-      }
-    );
+      };
 
-  Any =
-    std.document "Disjunction Reducible on predicates (`empty = never`, `combine = or`)."
-    <| std.object (
-      { std, ... }:
-      {
+    Any =
+      std.document "Disjunction Reducible on predicates (`empty = never`, `combine = or`)."
+      <| {
         reducible- = std.Reducible;
         empty = self.never;
         combine = self.or;
-      }
-    );
-}
+      };
+  }
+)
