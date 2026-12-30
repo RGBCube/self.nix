@@ -19,12 +19,12 @@
           (self.Invalid [ "e1" ])
         ];
         x = 5;
-        f = x: x + 1;
-        g = x: x * 2;
-        secondF = xs: xs ++ [ "!" ];
-        secondG = xs: xs ++ [ "?" ];
-        u = self.Valid (x: x + 10);
-        v = self.Valid (x: x * 3);
+        f = std.Int.add 1;
+        g = std.Int.mul 2;
+        secondF = std.List.append [ "!" ];
+        secondG = std.List.append [ "?" ];
+        u = self.Valid (std.Int.add 10);
+        v = self.Valid (std.Int.mul 3);
 
         cases = {
           diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
