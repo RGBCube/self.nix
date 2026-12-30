@@ -2,7 +2,8 @@
 {
   std.Fallback =
     std.doc ''
-      Associative fallback on producers (`producer-`): `or` (`fa |> or fb`), deriving `firstOf`.
+      Left-biased fallback on applicable producers (`applicable-`): `or` (`fa |> or fb`), deriving `firstOf`.
+      Obeys Left Catch (`pure x |> or y == pure x`): a direct success short-circuits and keeps the left side.
     ''
     <| std.object (
       { self, std, ... }:
@@ -13,7 +14,7 @@
             F = self.target;
           in
           {
-            producer- = std.test.specOf std.Producer;
+            applicable- = std.test.specOf std.Applicable;
 
             cases.std.Fallback = {
               conforms = F |> std.test.implements std.Fallback;
@@ -29,12 +30,15 @@
                   a: b:
                   ((a |> F.or b) |> F.map self.f) == ((a |> F.map self.f) |> F.or (b |> F.map self.f))
                 );
+              leftCatch =
+                self.values
+                |> std.test.forAll "std.Fallback.leftCatch" (y: (F.pure self.x |> F.or y) == F.pure self.x);
             };
           }
         )
       )
       <| {
-        producer- = std.Producer;
+        applicable- = std.Applicable;
 
         or = std.Value.abstract std.Callable;
 

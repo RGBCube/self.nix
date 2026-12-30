@@ -2,7 +2,7 @@
 {
   std.List =
     std.doc ''
-      List type (`Reducible`, `Chainable`, `FallbackEmpty`, `Filterable`, `Traversable`, callable as `std.List T`) and pipe-last list operations.
+      List type (`Reducible`, `Chainable`, `Filterable`, `Traversable`, callable as `std.List T`) and pipe-last list operations.
     ''
     <| std.object (
       { self, std, ... }:
@@ -12,7 +12,6 @@
       std.test.suite {
         reducible- = std.test.specOf std.Reducible;
         chainable- = std.test.specOf std.Chainable;
-        fallbackEmpty- = std.test.specOf std.FallbackEmpty;
         filterable- = std.test.specOf std.Filterable;
         traversable- = std.test.specOf std.Traversable;
 
@@ -275,7 +274,6 @@
         // {
           reducible- = std.Reducible;
           chainable- = std.Chainable;
-          fallbackEmpty- = std.FallbackEmpty;
           filterable- = std.Filterable;
           traversable- = std.Traversable;
 
@@ -290,7 +288,6 @@
             );
 
         append = ys: xs: xs ++ ys;
-        or = self.append;
 
         unfold = std.doc "Builds a list from an initial `seed` using `step : s -> Option { value; next; }` (dual of `List.fold`)." (
           step:

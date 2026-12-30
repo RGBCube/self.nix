@@ -2,7 +2,7 @@
 {
   std.FallbackEmpty =
     std.doc ''
-      Fallback with an empty identity (`applicable-`, `fallback-`): `empty` + `or` (`fa |> or fb`), deriving `guard` and `anyOf`.
+      Left-biased fallback with an empty identity (`fallback-`): `empty` + `or` (`fa |> or fb`), deriving `guard` and `anyOf`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -13,7 +13,6 @@
             A = self.target;
           in
           {
-            applicable- = std.test.specOf std.Applicable;
             fallback- = std.test.specOf std.Fallback;
 
             cases.std.FallbackEmpty = {
@@ -35,7 +34,6 @@
         )
       )
       <| {
-        applicable- = std.Applicable;
         fallback- = std.Fallback;
 
         empty = std.Value.abstract std.Any;
