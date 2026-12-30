@@ -7,7 +7,12 @@
     <| std.object (
       { self, std, ... }:
       let
-        firstMismatch = pred: self.fold (-1) (i: x: if i < 0 then if pred x then i - 1 else -i - 1 else i);
+        firstMismatch =
+          pred: xs:
+          xs
+          |> self.enumerate
+          |> self.find ({ value, ... }: pred value |> std.Bool.not)
+          |> std.Option.map ({ index, ... }: index);
       in
       std.test.suite {
         reducible- = std.test.specOf std.Reducible;
@@ -289,6 +294,8 @@
 
         append = ys: xs: xs ++ ys;
         isEmpty = xs: self.length xs |> std.Int.eq 0;
+        head = self.get 0;
+        tail = xs: xs |> std.Option.takeIfNot self.isEmpty |> std.Option.map (self.drop 1);
 
         unfold = std.doc "Builds a list from an initial `seed` using `step : s -> Option { value; next; }` (dual of `List.fold`)." (
           step:
@@ -382,19 +389,8 @@
           |> std.Bool.thenSome (self.generate (i: xs |> self.get' i) (self.length xs |> std.Int.sub 1));
         init' = xs: xs |> self.init |> std.Option.expect' "List.init': empty list";
 
-        takeWhile =
-          pred: xs:
-          let
-            stop = xs |> firstMismatch pred;
-          in
-          (stop |> std.Int.lt 0) |> std.Bool.branch xs (xs |> self.take stop);
-
-        dropWhile =
-          pred: xs:
-          let
-            stop = xs |> firstMismatch pred;
-          in
-          (stop |> std.Int.lt 0) |> std.Bool.branch self.empty (xs |> self.drop stop);
+        takeWhile = pred: xs: xs |> firstMismatch pred |> std.Option.mapOr xs (stop: xs |> self.take stop);
+        dropWhile = pred: xs: xs |> firstMismatch pred |> std.Option.mapOr self.empty (stop: xs |> self.drop stop);
 
         range =
           start: end:
@@ -405,7 +401,7 @@
 
         update =
           index: f: xs:
-          self.generate (i: if i == index then f (xs |> self.get' i) else xs |> self.get' i) (
+          self.generate (i: xs |> self.get' i |> std.Function.applyIf (i |> std.Int.eq index) f) (
             self.length xs
           );
 
@@ -414,10 +410,19 @@
           xs
           |> self.update index f
           |> std.kernel.throwIf (
-            index < 0 || index >= self.length xs
+            (index |> std.Int.lt 0) |> std.Bool.or (index |> std.Int.gte (self.length xs))
           ) "List.update': index ${toString index} out of bounds";
 
-        groupBy = builtins.groupBy;
+        groupBy =
+          key:
+          self.fold std.Attrs.empty (
+            acc: x:
+            let
+              k = key x;
+              existing = acc |> std.Attrs.get k |> std.Option.unwrapOr self.empty;
+            in
+            acc |> std.Attrs.upsert k (existing |> self.append [ x ])
+          );
         sortByKey =
           std.doc "Sorts a list in ascending order by extracted key (evaluated once per element)."
             (
@@ -439,9 +444,11 @@
               let
                 len = self.length xs;
               in
-              len <= 1
-              || (
-                self.generate (i: !lt (xs |> self.get' (i + 1)) (xs |> self.get' i)) (len - 1)
+              (len |> std.Int.lte 1)
+              |> std.Bool.or (
+                self.generate (i: lt (xs |> self.get' (i |> std.Int.add 1)) (xs |> self.get' i) |> std.Bool.not) (
+                  len |> std.Int.sub 1
+                )
                 |> self.all std.Function.id
               )
             );
@@ -494,12 +501,10 @@
             "Removes consecutive duplicate elements where `eq prev cur` is true, keeping the first of each run."
             (
               eq: xs:
-              if self.isEmpty xs then
-                self.empty
-              else
-                let
-                  first = self.head' xs;
-                in
+              xs
+              |> self.head
+              |> std.Option.mapOr self.empty (
+                first:
                 (
                   xs
                   |> self.tail'
@@ -511,18 +516,17 @@
                       }
                       (
                         acc: x:
-                        if eq acc.prev x then
-                          acc
-                        else
-                          {
-                            prev = x;
-                            out = acc.out ++ [ x ];
-                          }
+                        acc
+                        |> std.Function.applyIfNot (eq acc.prev x) (a: {
+                          prev = x;
+                          out = a.out |> self.append [ x ];
+                        })
                       )
                 ).out
+              )
             );
         dedup = std.doc "Removes consecutive equal elements (`==`), keeping the first of each run." (
-          self.dedupBy (a: b: a == b)
+          self.dedupBy std.cmp.eq
         );
         dedupByKey =
           std.doc "Removes consecutive elements with equal extracted keys, keeping the first of each run."
@@ -533,14 +537,19 @@
                 key = key value;
                 inherit value;
               })
-              |> self.dedupBy (a: b: a.key == b.key)
+              |> self.dedupBy (a: b: a.key |> std.cmp.eq b.key)
               |> self.map ({ value, ... }: value)
             );
 
         uniqueBy =
           std.doc
             "Removes duplicate elements anywhere in the list where `eq a b` is true, keeping first occurrences."
-            (eq: self.fold self.empty (acc: x: if acc |> self.any (y: eq y x) then acc else acc ++ [ x ]));
+            (
+              eq:
+              self.fold self.empty (
+                acc: x: acc |> std.Function.applyIfNot (acc |> self.any (y: eq y x)) (self.append [ x ])
+              )
+            );
 
         uniqueByKey =
           std.doc
@@ -560,13 +569,11 @@
                       let
                         k = key x;
                       in
-                      if acc.seen |> self.contains k then
-                        acc
-                      else
-                        {
-                          seen = acc.seen ++ [ k ];
-                          out = acc.out ++ [ x ];
-                        }
+                      acc
+                      |> std.Function.applyIfNot (acc.seen |> self.contains k) (a: {
+                        seen = a.seen |> self.append [ k ];
+                        out = a.out |> self.append [ x ];
+                      })
                     )
               ).out
             );

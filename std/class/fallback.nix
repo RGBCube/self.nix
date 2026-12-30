@@ -44,14 +44,9 @@
 
         firstOf =
           xs:
-          if std.List.isEmpty xs then
-            std.Option.None
-          else
-            let
-              h = std.List.head' xs;
-              t = std.List.tail' xs;
-            in
-            std.Option.Some (t |> std.List.fold h (acc: x: acc |> self.or x));
+          xs
+          |> std.List.head
+          |> std.Option.map (h: xs |> std.List.tail' |> std.List.fold h (acc: x: acc |> self.or x));
       }
     );
 }

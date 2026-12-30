@@ -100,7 +100,7 @@
 
         length = attrs: attrs |> self.keys |> std.List.length;
         isEmpty = attrs: self.length attrs |> std.Int.eq 0;
-        remove = key: attrs: builtins.removeAttrs attrs [ key ];
+        remove = key: self.omit [ key ];
         omit = std.doc "Drops the listed `keys` from `attrs` (dual of `Attrs.select`)." (
           keys: attrs: builtins.removeAttrs attrs keys
         );
@@ -142,26 +142,29 @@
           );
 
         append = overrides: base: base // overrides;
-        intersect = mask: attrs: builtins.intersectAttrs mask attrs;
 
-        select = keys: attrs: attrs |> self.intersect (keys |> self.fromKeys (std.Function.const std.Unit));
+        select =
+          keys: attrs:
+          keys
+          |> std.List.filterMap (
+            k:
+            attrs
+            |> self.get k
+            |> std.Option.map (value: {
+              name = k;
+              inherit value;
+            })
+          )
+          |> self.fromEntries;
 
-        concat =
-          xs:
-          let
-            binaryMerge =
-              start: end:
-              if end - start == 1 then
-                xs |> std.List.get' start
-              else
-                let
-                  mid = (start + end) |> std.Int.div' 2;
-                in
-                binaryMerge start mid // binaryMerge mid end;
-          in
-          if std.List.isEmpty xs then self.empty else binaryMerge 0 (std.List.length xs);
+        intersect = mask: self.select (mask |> self.keys);
 
-        zipWith = builtins.zipAttrsWith;
+        zipWith =
+          f: listOfAttrs:
+          listOfAttrs
+          |> std.List.flatMap self.keys
+          |> std.List.unique
+          |> self.fromKeys (k: f k (listOfAttrs |> std.List.filterMap (self.get k)));
 
         upsert =
           key: value: attrs:
