@@ -37,7 +37,7 @@ std.document ''
   mul = y: x: x * y;
   neg = x: -x;
 
-  div = y: x: y |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (d: x / d);
+  div = y: x: y |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (divisor: x / divisor);
   div' = y: x: x |> self.div y |> std.Option.expect' "Float.div': division by zero";
   floor = std.document "Rounds a `Float` down to the nearest `Int`." builtins.floor;
   ceil = std.document "Rounds a `Float` up to the nearest `Int`." builtins.ceil;
@@ -48,7 +48,7 @@ std.document ''
       (
         s:
         (s |> std.Value.lte std.String)
-        |> std.Boolean.thenSome s
+        |> std.Bool.thenSome s
         |> std.Option.flatMap (
           std.String.match "-?(0|[1-9][0-9]*)(\\.[0-9]+([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)"
         )

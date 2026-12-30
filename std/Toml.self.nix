@@ -34,7 +34,7 @@ std.document ''
     ''
     <| std.Value.Named "std.Toml.Value" (
       std.Value.Variant {
-        Bool = std.Boolean;
+        Bool = std.Bool;
         Int = std.Integer;
         Float = std.Float;
         String = std.String;

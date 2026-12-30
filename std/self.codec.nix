@@ -60,7 +60,7 @@
 
   Codec =
     std.document ''
-      Serialization codec trait (`encoder-`, `decoder-`): `encode` + `decode'`, deriving `roundtrip`.
+      Serialization codec trait (`encoder-`, `decoder-`): `encode` + `decode'`, deriving `roundtrip` and `asIso`.
     ''
     <| std.object (
       { self, std, ... }:
@@ -74,7 +74,13 @@
             cases.std.Codec = {
               conforms = self.target |> std.test.implements std.Codec;
               roundtrip =
-                self.values |> std.test.forAll "std.Codec.roundtrip" (x: (x |> self.target.roundtrip) == x);
+                self.values
+                |> std.test.forAll "std.Codec.roundtrip" (value: (value |> self.target.roundtrip) == value);
+              asIso =
+                self.values
+                |> std.test.forAll "std.Codec.asIso" (
+                  value: (value |> self.target.asIso.from |> self.target.asIso.to) == value
+                );
             };
           }
         )
@@ -84,6 +90,8 @@
         decoder- = std.Decoder;
 
         roundtrip = value: value |> self.encode |> self.decode';
+
+        asIso = std.atom (std.Optic.Iso self.decode' self.encode);
       }
     );
 }

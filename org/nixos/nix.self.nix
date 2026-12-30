@@ -9,6 +9,52 @@ std.document ''
   nullToOptionValue = (42 |> self.Null.toOption) |> std.test.eq (std.Option.Some 42);
   nullFromOptionNone = (std.Option.None |> self.Null.fromOption) |> std.test.eq null;
   nullFromOptionSome = (std.Option.Some 42 |> self.Null.fromOption) |> std.test.eq 42;
+  nullFromOptionRejectsSomeNull = std.test.throws (std.Option.Some null |> self.Null.fromOption);
+  nullSomeRejectsNull = std.test.throws (null |> self.Null.some.build);
+  nullNonNullSchema =
+    ((42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull))
+    |> std.test.ok;
+  nullSomePrism = {
+    prism- = (std.metadataOf std.Optic.Prism).std.test.spec;
+    target = self.Null.some;
+    values = [
+      null
+      0
+      42
+    ];
+    parts = [
+      0
+      42
+    ];
+  };
+  nullOptionIso = {
+    iso- = (std.metadataOf std.Optic.Iso).std.test.spec;
+    target = self.Null.option;
+    values = [
+      null
+      0
+      42
+    ];
+    targets = [
+      std.Option.None
+      (std.Option.Some 0)
+      (std.Option.Some 42)
+    ];
+  };
+  nullOrDefaultIso = {
+    iso- = (std.metadataOf std.Optic.Iso).std.test.spec;
+    target = self.Null.orDefault 0;
+    values = [
+      null
+      1
+      42
+    ];
+    targets = [
+      0
+      1
+      42
+    ];
+  };
 
   derivationFits =
     {
@@ -61,18 +107,34 @@ std.document ''
 }
 <| {
   Null =
-    std.document "Nix `null` value schema and `Option` conversion (`toOption`, `fromOption`)."
+    std.document "Nix `null` value schema, `NonNull` refinement, and `Option`/optic conversions (`toOption`, `fromOption`, `some`, `option`, `orDefault`)."
     <| std.object (
-      { std, ... }:
+      { self, std, ... }:
       {
         value- = std.Value.Atom "org.nixos.nix.Null";
 
-        toOption = value: value |> std.cmp.ne null |> std.Boolean.thenSome value;
+        NonNull = std.Any |> std.Value.Refine "org.nixos.nix.Null.NonNull" (std.cmp.ne null);
 
-        fromOption = std.Option.match {
-          Some = std.Function.id;
-          None = std.Function.const null;
-        };
+        toOption = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
+
+        fromOption =
+          option:
+          option
+          |> std.Value.check' (std.Option self.NonNull)
+          |> std.Option.match {
+            Some = std.Function.id;
+            None = std.Function.const null;
+          };
+
+        some = std.atom (std.Optic.Prism self.toOption (std.Value.check' self.NonNull));
+
+        option = std.atom (std.Optic.Iso self.toOption self.fromOption);
+
+        orDefault =
+          default:
+          std.Optic.Iso (value: value |> self.toOption |> std.Option.unwrapOr default) (
+            value: (value == default) |> std.Bool.branch null value
+          );
       }
     );
 
@@ -159,8 +221,8 @@ std.document ''
         Context = std.Attrs (
           std.Value.Attrs {
             optional = {
-              path = std.Boolean;
-              allOutputs = std.Boolean;
+              path = std.Bool;
+              allOutputs = std.Bool;
               outputs = std.List std.String;
             };
           }

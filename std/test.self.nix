@@ -29,7 +29,7 @@ let
   collectObject =
     relativePath: object:
     let
-      getTests = meta: (meta ? std.test.suite) |> std.Boolean.thenSome meta.std.test.suite;
+      getTests = meta: (meta ? std.test.suite) |> std.Bool.thenSome meta.std.test.suite;
       mirror = std.mirrorOf object;
       path = renderRelativePath relativePath;
       ownTests =
@@ -191,12 +191,12 @@ std.document ''
       "Attaches a reusable Self test specification prototype to an object mirror under `std.test.spec`."
       (s: std.metadata { std.test.spec = s; });
 
-  okWith = std.document "Asserts that a boolean is `true` with a custom failure message." (
+  okWith = std.document "Asserts that a bool is `true` with a custom failure message." (
     message: cond: if cond then self.Outcome.Pass else self.Outcome.Fail message
   );
 
-  ok = std.document "Asserts that a boolean is `true`." (self.okWith "assertion failed");
-  notOk = std.document "Asserts that a boolean is `false`." (
+  ok = std.document "Asserts that a bool is `true`." (self.okWith "assertion failed");
+  notOk = std.document "Asserts that a bool is `false`." (
     cond: !cond |> self.okWith "expected false, got true"
   );
 

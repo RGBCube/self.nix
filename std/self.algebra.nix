@@ -42,7 +42,7 @@
         times1 =
           count: x:
           (count |> std.Integer.lte 1)
-          |> std.Boolean.branch x (
+          |> std.Bool.branch x (
             std.List.repeat (count |> std.Integer.sub 1) x
             |> std.List.fold x (acc: value: acc |> self.combine value)
           );
@@ -91,7 +91,7 @@
 
         empty = std.Value.abstract std.Any;
         concat = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.combine x);
-        when = cond: x: cond |> std.Boolean.branch x self.empty;
+        when = cond: x: cond |> std.Bool.branch x self.empty;
         times = count: x: std.List.repeat count x |> self.concat;
 
         Dual =
@@ -126,13 +126,12 @@
               topBound =
                 self.values
                 |> std.test.forAll "std.Lattice.topBound" (
-                  a: (a |> target.lte target.top) |> std.Boolean.and (a |> target.meet target.top |> target.eq a)
+                  a: (a |> target.lte target.top) |> std.Bool.and (a |> target.meet target.top |> target.eq a)
                 );
               bottomBound =
                 self.values
                 |> std.test.forAll "std.Lattice.bottomBound" (
-                  a:
-                  (target.bottom |> target.lte a) |> std.Boolean.and (a |> target.join target.bottom |> target.eq a)
+                  a: (target.bottom |> target.lte a) |> std.Bool.and (a |> target.join target.bottom |> target.eq a)
                 );
               reflexivity = self.values |> std.test.forAll "std.Lattice.reflexivity" (a: a |> target.lte a);
               orderConsistency =
@@ -143,7 +142,7 @@
                     isLessOrEqual = a |> target.lte b;
                   in
                   (isLessOrEqual |> std.cmp.eq (a |> target.meet b |> target.eq a))
-                  |> std.Boolean.and (isLessOrEqual |> std.cmp.eq (a |> target.join b |> target.eq b))
+                  |> std.Bool.and (isLessOrEqual |> std.cmp.eq (a |> target.join b |> target.eq b))
                 );
               meetComm =
                 self.values
@@ -176,7 +175,7 @@
                 |> std.test.forAllPairs "std.Lattice.absorption" (
                   a: b:
                   (a |> target.meet (a |> target.join b) |> target.eq a)
-                  |> std.Boolean.and (a |> target.join (a |> target.meet b) |> target.eq a)
+                  |> std.Bool.and (a |> target.join (a |> target.meet b) |> target.eq a)
                 );
             };
           }
@@ -190,7 +189,7 @@
         join = std.Value.abstract std.Function;
 
         gte = b: a: b |> self.lte a;
-        eq = b: a: (a |> self.lte b) |> std.Boolean.and (b |> self.lte a);
+        eq = b: a: (a |> self.lte b) |> std.Bool.and (b |> self.lte a);
         meetAll = xs: xs |> std.List.fold self.top (acc: x: acc |> self.meet x);
         joinAll = xs: xs |> std.List.fold self.bottom (acc: x: acc |> self.join x);
 
@@ -295,11 +294,11 @@
         signum =
           x:
           (x |> self.lt self.zero)
-          |> std.Boolean.match {
+          |> std.Bool.match {
             true = self.neg self.one;
             false =
               (x |> self.gt self.zero)
-              |> std.Boolean.match {
+              |> std.Bool.match {
                 true = self.one;
                 false = self.zero;
               };

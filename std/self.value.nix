@@ -25,7 +25,7 @@ let
     value:
     std.Attrs.get (builtins.typeOf value) {
       "null" = "org.nixos.nix.Null";
-      bool = "std.Boolean";
+      bool = "std.Bool";
       int = "std.Integer";
       float = "std.Float";
       string = "std.String";
@@ -142,15 +142,15 @@ let
       toString value
     else if builtins.isFunction value then
       let
-        args = builtins.functionArgs value;
+        arguments = builtins.functionArgs value;
       in
-      if std.Attrs.isEmpty args then
+      if std.Attrs.isEmpty arguments then
         "<lambda>"
       else
         "<lambda { ${
-          args
+          arguments
           |> std.Attrs.entries
-          |> std.List.map ({ name, value }: "${name}${value |> std.Boolean.thenString "?"}")
+          |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
           |> std.String.join ", "
         } }>"
     else if value |> hasAnd "__tag__" builtins.isString then
@@ -202,14 +202,12 @@ let
       else
         let
           parts =
-            (node.elements |> std.List.map (e: e |> nodeOf |> describeNode))
+            (node.elements |> std.List.map (element: element |> nodeOf |> describeNode))
             ++ (if !isNeverNode node.tail then [ "...${node.tail |> nodeOf |> describeNode}" ] else [ ]);
         in
         "[ ${parts |> std.String.join ", "} ]"
     else if node.kind == "attrs" then
-      if
-        std.Attrs.isEmpty node.fields && std.Attrs.isEmpty node.optional && !isNeverNode node.rest
-      then
+      if std.Attrs.isEmpty node.fields && std.Attrs.isEmpty node.optional && !isNeverNode node.rest then
         "std.Attrs<${node.rest |> nodeOf |> describeNode}>"
       else
         let
@@ -353,14 +351,14 @@ let
         let
           prefixOk =
             std.List.generate (
-              i: sub seen (builtins.elemAt a.elements i) (builtins.elemAt b.elements i)
+              index: sub seen (builtins.elemAt a.elements index) (builtins.elemAt b.elements index)
             ) lengthB
             |> std.List.all std.Function.id;
           extraCount = lengthA - lengthB;
           extraOk =
             extraCount == 0
             || (
-              std.List.generate (i: sub seen (builtins.elemAt a.elements (lengthB + i)) b.tail) extraCount
+              std.List.generate (index: sub seen (builtins.elemAt a.elements (lengthB + index)) b.tail) extraCount
               |> std.List.all std.Function.id
             );
         in
@@ -368,9 +366,7 @@ let
     else if a.kind == "attrs" && b.kind == "attrs" then
       let
         reqOk =
-          b.fields
-          |> std.Attrs.keys
-          |> std.List.all (k: a.fields |> hasAnd k (v: sub seen v b.fields.${k}));
+          b.fields |> std.Attrs.keys |> std.List.all (k: a.fields |> hasAnd k (v: sub seen v b.fields.${k}));
         optOk =
           b.optional
           |> std.Attrs.keys
@@ -499,15 +495,16 @@ let
         lengthB = std.List.length b.elements;
         maxLength = if lengthA > lengthB then lengthA else lengthB;
         elemAt =
-          list: i: if i < std.List.length list.elements then builtins.elemAt list.elements i else list.tail;
-        unifiedElems = std.List.generate (i: meet (elemAt a i) (elemAt b i)) maxLength;
+          list: index:
+          if index < std.List.length list.elements then builtins.elemAt list.elements index else list.tail;
+        unifiedElements = std.List.generate (index: meet (elemAt a index) (elemAt b index)) maxLength;
       in
-      if unifiedElems |> std.List.any isNeverNode then
+      if unifiedElements |> std.List.any isNeverNode then
         std.Option.Some neverNode
       else
         std.Option.Some (mkLattice {
           kind = "list";
-          elements = unifiedElems;
+          elements = unifiedElements;
           tail = meet a.tail b.tail;
         })
     else if a.kind == "attrs" && b.kind == "attrs" then
@@ -534,7 +531,7 @@ let
               v = meet (lookupIn a k) (lookupIn b k);
             in
             (!isNeverNode v)
-            |> std.Boolean.thenSome {
+            |> std.Bool.thenSome {
               name = k;
               value = v;
             }
@@ -637,12 +634,12 @@ let
               kept ++ [ pending ]
             else
               let
-                h = std.List.head' remaining;
-                t = std.List.tail' remaining;
+                head = std.List.head' remaining;
+                tail = std.List.tail' remaining;
               in
-              unifyPair h pending
-              |> std.Option.mapOr (step t pending (kept ++ [ h ])) (
-                m: if isNeverNode m then [ neverNode ] else step t m kept
+              unifyPair head pending
+              |> std.Option.mapOr (step tail pending (kept ++ [ head ])) (
+                merged: if isNeverNode merged then [ neverNode ] else step tail merged kept
               );
         in
         if acc |> std.List.any isNeverNode then [ neverNode ] else step acc x std.List.empty;
@@ -958,7 +955,7 @@ in
           name: inner:
           (
             (inner |> std.Attrs.containsKey "match")
-            |> std.Boolean.thenAttrs {
+            |> std.Bool.thenAttrs {
               inherit (inner)
                 match
                 matchOr
@@ -990,12 +987,12 @@ in
 
         Parameterized =
           let
-            mapReturn = f: x: if builtins.isFunction x then arg: mapReturn f (x arg) else f x;
+            mapReturn = f: x: if builtins.isFunction x then argument: mapReturn f (x argument) else f x;
           in
           default: fn:
           (default fn)
           // {
-            __functor = self: mapReturn (res: self // res) fn;
+            __functor = self: mapReturn (result: self // result) fn;
           };
 
         Attrs =
@@ -1057,9 +1054,7 @@ in
               fallback: handlers: value:
               let
                 unknown =
-                  handlers
-                  |> std.Attrs.keys
-                  |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
+                  handlers |> std.Attrs.keys |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
                 matched = names |> std.List.filter (name: sub std.List.empty value cases.${name});
                 name = builtins.head matched;
               in
@@ -1125,13 +1120,13 @@ in
             (schema: std.metadata { std.Value.requires = schema; } <| abstractUnit);
 
         interfaceOf =
-          iface:
-          if std.isObject iface then
+          interface:
+          if std.isObject interface then
             let
               fields =
-                (std.mirrorOf iface).slots.metadata
+                (std.mirrorOf interface).slots.metadata
                 |> std.Attrs.filterMap (
-                  meta: (meta ? std.Value.requires) |> std.Boolean.thenSome meta.std.Value.requires
+                  metadata: (metadata ? std.Value.requires) |> std.Bool.thenSome metadata.std.Value.requires
                 );
             in
             self.Attrs {
@@ -1139,25 +1134,20 @@ in
               rest = anyNode;
             }
           else
-            iface;
+            interface;
 
         implements =
           interface: object:
           let
             schema = self.interfaceOf interface;
             target =
-              if std.isObject object then
-                std.keysOf object |> std.Attrs.fromKeys (k: object.${k})
-              else
-                object;
+              if std.isObject object then std.keysOf object |> std.Attrs.fromKeys (k: object.${k}) else object;
             node = nodeOf schema;
             noAbstract =
               if node.kind == "attrs" then
                 node.fields
                 |> std.Attrs.keys
-                |> std.List.all (
-                  name: (target |> std.Attrs.containsKey name) && target.${name} != abstractUnit
-                )
+                |> std.List.all (name: (target |> std.Attrs.containsKey name) && target.${name} != abstractUnit)
               else
                 true;
           in
@@ -1281,7 +1271,7 @@ in
 
         inherit formatError;
 
-        check = schema: value: sub std.List.empty value schema |> std.Boolean.thenSome value;
+        check = schema: value: sub std.List.empty value schema |> std.Bool.thenSome value;
 
         check' =
           schema: value:
@@ -1297,7 +1287,7 @@ in
 
         unwrap =
           schema: value:
-          sub std.List.empty value schema |> std.Boolean.thenSome (unwrapNode (nodeOf schema) value);
+          sub std.List.empty value schema |> std.Bool.thenSome (unwrapNode (nodeOf schema) value);
 
         unwrap' =
           schema: value:

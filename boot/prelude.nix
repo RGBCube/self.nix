@@ -40,7 +40,7 @@ fix (prelude: {
     toList = option: if prelude.Option.isSome option then [ option.__value__ ] else [ ];
   };
 
-  Boolean = {
+  Bool = {
     thenSome = value: cond: if cond then prelude.Option.Some value else prelude.Option.None;
   };
 
@@ -106,7 +106,7 @@ fix (prelude: {
     fromEntries = builtins.listToAttrs;
     map = f: builtins.mapAttrs (_: f);
     containsKey = key: attrs: attrs ? ${key};
-    get = key: attrs: (attrs ? ${key}) |> prelude.Boolean.thenSome attrs.${key};
+    get = key: attrs: (attrs ? ${key}) |> prelude.Bool.thenSome attrs.${key};
     fromKeys =
       f: keys:
       keys
@@ -116,8 +116,7 @@ fix (prelude: {
       })
       |> prelude.Attrs.fromEntries;
     entries =
-      attrs:
-      attrs |> builtins.mapAttrs (name: value: { inherit name value; }) |> prelude.Attrs.values;
+      attrs: attrs |> builtins.mapAttrs (name: value: { inherit name value; }) |> prelude.Attrs.values;
   };
 
   String = {
@@ -142,7 +141,7 @@ fix (prelude: {
         textLength >= suffixLength
         && builtins.substring (textLength - suffixLength) suffixLength s == suffix
       )
-      |> prelude.Boolean.thenSome (builtins.substring 0 (textLength - suffixLength) s);
+      |> prelude.Bool.thenSome (builtins.substring 0 (textLength - suffixLength) s);
     splitDot = s: builtins.split "\\." s |> prelude.List.filter builtins.isString;
   };
 })

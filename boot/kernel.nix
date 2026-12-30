@@ -33,7 +33,7 @@ prelude.fix (kernel: {
       layers
       |> prelude.List.filterMap (
         { body, ... }:
-        (body.kind == "attrs") |> prelude.Boolean.thenSome (body.value |> prelude.Attrs.keys)
+        (body.kind == "attrs") |> prelude.Bool.thenSome (body.value |> prelude.Attrs.keys)
       )
       |> prelude.List.flatten
       |> prelude.List.unique;
@@ -503,7 +503,7 @@ prelude.fix (kernel: {
                   metadataDefinitions = definitionsBySlot.${slotName} |> kernel.definition.collectMetadata;
                 in
                 (!prelude.List.isEmpty metadataDefinitions)
-                |> prelude.Boolean.thenSome {
+                |> prelude.Bool.thenSome {
                   name = slotName;
                   value = evaluateMetadata (
                     path
@@ -516,9 +516,7 @@ prelude.fix (kernel: {
               )
               |> prelude.Attrs.fromEntries;
             children =
-              allSlotNames
-              |> prelude.List.filter isChildSlot
-              |> prelude.Attrs.fromKeys (name: slots.${name});
+              allSlotNames |> prelude.List.filter isChildSlot |> prelude.Attrs.fromKeys (name: slots.${name});
           };
         };
       in

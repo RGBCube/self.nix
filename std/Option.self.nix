@@ -20,7 +20,7 @@ std.document ''
   pred = std.Integer.gt 1;
   u = self.Some (std.Integer.add 10);
   v = self.Some (std.Integer.mul 2);
-  bindF = x: (x |> std.Integer.gt 0) |> std.Boolean.thenSome (x |> std.Integer.add 1);
+  bindF = x: (x |> std.Integer.gt 0) |> std.Bool.thenSome (x |> std.Integer.add 1);
   bindG = x: self.Some (x |> std.Integer.mul 2);
 
   cases = {
@@ -72,7 +72,7 @@ std.document ''
   };
 }
 <| (
-  std.Value.Parameterized (O: O std.Any) (
+  std.Value.Parameterized (Option: Option std.Any) (
     type:
     std.Function.fix (
       Option:
@@ -136,7 +136,7 @@ std.document ''
     filter =
       pred:
       self.match {
-        Some = value: pred value |> std.Boolean.thenSome value;
+        Some = value: pred value |> std.Bool.thenSome value;
         None = std.Function.const self.None;
       };
 
@@ -146,11 +146,11 @@ std.document ''
     };
 
     takeIf = std.document "Returns `Some x` if `pred x` is true, else `None`." (
-      pred: x: pred x |> std.Boolean.thenSome x
+      pred: x: pred x |> std.Bool.thenSome x
     );
 
     takeIfNot = std.document "Returns `Some x` if `pred x` is false, else `None`." (
-      pred: x: pred x |> std.Boolean.not |> std.Boolean.thenSome x
+      pred: x: pred x |> std.Bool.not |> std.Bool.thenSome x
     );
 
     or =

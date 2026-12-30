@@ -2,8 +2,7 @@
 let
   documentOfMetadata =
     metadata:
-    (metadata ? org.markdown.documentation)
-    |> self.Boolean.thenSome metadata.org.markdown.documentation;
+    (metadata ? org.markdown.documentation) |> self.Bool.thenSome metadata.org.markdown.documentation;
   renderRelativePath = path: "." + (path |> self.String.join ".");
 in
 {
@@ -103,9 +102,7 @@ in
                   sub =
                     self.keysOf tagNode
                     |> self.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
-                    |> self.Attrs.filter (
-                      child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub
-                    );
+                    |> self.Attrs.filter (child: !self.List.isEmpty child.direct || !self.Attrs.isEmpty child.sub);
                 }
               else
                 trie.empty;
@@ -113,8 +110,7 @@ in
             merge =
               trees:
               let
-                subKeys =
-                  trees |> self.List.flatMap ({ sub, ... }: sub |> self.Attrs.keys) |> self.List.unique;
+                subKeys = trees |> self.List.flatMap ({ sub, ... }: sub |> self.Attrs.keys) |> self.List.unique;
               in
               {
                 direct = trees |> self.List.flatMap ({ direct, ... }: direct);
@@ -165,8 +161,7 @@ in
               keyPath: node:
               let
                 subNodes =
-                  node.sub
-                  |> self.Attrs.mapWithKey (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
+                  node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
                 items =
                   node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
                   |> self.List.unique;
@@ -174,7 +169,7 @@ in
               subNodes
               // (
                 !self.List.isEmpty items
-                |> self.Boolean.thenAttrs {
+                |> self.Bool.thenAttrs {
                   __functor = _: { }: combine keyPath items;
                   _items = items;
                   __functionArgs = { };

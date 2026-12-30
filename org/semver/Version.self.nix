@@ -48,7 +48,7 @@ std.document ''
   steppable- = std.Steppable;
 
   next = v: std.Option.Some (v // { patch = v.patch + 1; });
-  prev = v: (v.patch > 0) |> std.Boolean.thenSome (v // { patch = v.patch - 1; });
+  prev = v: (v.patch > 0) |> std.Bool.thenSome (v // { patch = v.patch - 1; });
 
   format = v: "${toString v.major}.${toString v.minor}.${toString v.patch}";
 }

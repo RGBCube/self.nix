@@ -23,7 +23,8 @@ std.document ''
     diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
     accumulatesAllErrors =
       let
-        checkPort = p: if p >= 1 && p <= 65535 then self.Valid p else self.Invalid [ "bad port" ];
+        checkPort =
+          port: if port >= 1 && port <= 65535 then self.Valid port else self.Invalid [ "bad port" ];
         checkHost = h: if !std.String.isEmpty h then self.Valid h else self.Invalid [ "empty host" ];
         result =
           self.pure (host: port: { inherit host port; })
@@ -61,18 +62,18 @@ std.document ''
       (
         (self.Valid 4 |> self.toOption) == std.Option.Some 4
         && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
-        && (self.Invalid [ "e" ] |> self.toOptionErr) == std.Option.Some [ "e" ]
-        && (self.Valid 4 |> self.toOptionErr) == std.Option.None
-        && (self.Invalid [ "e" ] |> self.toListErr) == [ [ "e" ] ]
+        && (self.Invalid [ "e" ] |> self.toOptionInvalid) == std.Option.Some [ "e" ]
+        && (self.Valid 4 |> self.toOptionInvalid) == std.Option.None
+        && (self.Invalid [ "e" ] |> self.toListInvalid) == [ [ "e" ] ]
         && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
-        && (self.Valid 4 |> self.unwrapErrOr [ "d" ]) == [ "d" ]
+        && (self.Valid 4 |> self.unwrapInvalidOr [ "d" ]) == [ "d" ]
         && (self.Valid 4 |> self.unwrap') == 4
-        && (self.Invalid [ "e" ] |> self.unwrapErr') == [ "e" ]
-        && (self.Invalid [ "e" ] |> self.expectErr' "boom") == [ "e" ]
+        && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
+        && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
         && (self.Valid 4 |> self.mapOr 0 (x: x * 2)) == 8
-        && (self.Invalid [ "e" ] |> self.mapErrOr 0 std.List.length) == 1
-        && (self.Invalid [ "e" ] |> self.anyErr (xs: !std.List.isEmpty xs))
-        && (self.Valid 4 |> self.allErr (std.Function.const false))
+        && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
+        && (self.Invalid [ "e" ] |> self.anyInvalid (xs: !std.List.isEmpty xs))
+        && (self.Valid 4 |> self.allInvalid (std.Function.const false))
         && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
         && (self.Valid 4 |> self.swap) == self.Invalid 4
       )
@@ -85,11 +86,11 @@ std.document ''
   traversable- = std.Traversable;
   variant- = std.Value.Variant { inherit (self) Valid Invalid; };
 
-  errCombinable = std.List;
+  invalidCombinable = std.List;
 
-  of = std.document "Constructs a `Validation` applicable accumulating errors via `ErrCombinable`." (
-    ErrCombinable: self |> std.fork { errCombinable = ErrCombinable; }
-  );
+  of =
+    std.document "Constructs a `Validation` applicable accumulating errors via `InvalidCombinable`."
+      (InvalidCombinable: self |> std.fork { invalidCombinable = InvalidCombinable; });
 
   Valid = std.Value.Data "std.Validation.Valid" std.Any;
   Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
@@ -100,11 +101,11 @@ std.document ''
     f: g:
     self.match {
       Valid = v: self.Valid (f v);
-      Invalid = e: self.Invalid (g e);
+      Invalid = err: self.Invalid (g err);
     };
 
   map = f: self.mapBoth f std.Function.id;
-  mapErr = g: self.mapBoth std.Function.id g;
+  mapInvalid = g: self.mapBoth std.Function.id g;
 
   or =
     other:
@@ -123,7 +124,7 @@ std.document ''
         va
         |> self.match {
           Valid = std.Function.const (self.Invalid e1);
-          Invalid = e2: self.Invalid (e1 |> self.errCombinable.combine e2);
+          Invalid = e2: self.Invalid (e1 |> self.invalidCombinable.combine e2);
         };
     };
 
@@ -182,19 +183,19 @@ std.document ''
       Invalid = err: throw "${message}: ${toString err}";
     };
 
-  unwrapErr' = self.match {
-    Valid = std.Function.const (throw "Validation.unwrapErr': called on Valid");
+  unwrapInvalid' = self.match {
+    Valid = std.Function.const (throw "Validation.unwrapInvalid': called on Valid");
     Invalid = std.Function.id;
   };
 
-  expectErr' =
+  expectInvalid' =
     message:
     self.match {
       Valid = std.Function.const (throw message);
       Invalid = std.Function.id;
     };
 
-  unwrapErrOr =
+  unwrapInvalidOr =
     default:
     self.match {
       Valid = std.Function.const default;
@@ -208,31 +209,31 @@ std.document ''
       Invalid = std.Function.const default;
     };
 
-  mapErrOr =
+  mapInvalidOr =
     default: f:
     self.match {
       Valid = std.Function.const default;
       Invalid = f;
     };
 
-  toOptionErr = self.match {
+  toOptionInvalid = self.match {
     Valid = std.Function.const std.Option.None;
     Invalid = std.Option.Some;
   };
 
-  toListErr = self.match {
+  toListInvalid = self.match {
     Valid = std.Function.const std.List.empty;
     Invalid = std.List.pure;
   };
 
-  anyErr =
+  anyInvalid =
     pred:
     self.match {
       Valid = std.Function.const false;
       Invalid = pred;
     };
 
-  allErr =
+  allInvalid =
     pred:
     self.match {
       Valid = std.Function.const true;

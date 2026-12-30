@@ -144,19 +144,14 @@ std.document ''
 
   file =
     std.document "Constructs a lazy `std.Filesystem.File` object from `{ read; ... }` (idempotent)."
-      (
-        spec: if self.isFile spec then spec else self.File |> std.fork (spec |> std.Attrs.map std.atom)
-      );
+      (spec: if self.isFile spec then spec else self.File |> std.fork (spec |> std.Attrs.map std.atom));
 
   dir =
     std.document
       "Constructs a lazy, anchored `std.Filesystem.Dir` object from `{ <name> = <File | Dir>; }` (idempotent)."
       (
         entries:
-        if self.isDir entries then
-          entries
-        else
-          self.Dir |> std.fork (entries |> std.Attrs.map std.atom)
+        if self.isDir entries then entries else self.Dir |> std.fork (entries |> std.Attrs.map std.atom)
       );
 
   isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
@@ -184,7 +179,7 @@ std.document ''
         walk =
           dir:
           let
-            defs =
+            definitions =
               std.keysOf dir
               |> std.List.filterMap (
                 name:
@@ -204,7 +199,10 @@ std.document ''
                   std.Option.None
               );
           in
-          if std.List.isEmpty defs then std.Option.None else std.Option.Some (std.merge.concat defs);
+          if std.List.isEmpty definitions then
+            std.Option.None
+          else
+            std.Option.Some (std.merge.concat definitions);
       in
       dir: walk dir |> std.Option.unwrapOr std.merge.empty
     );

@@ -10,7 +10,7 @@ let
         y = self.rawY |> std.Value.check' std.Integer;
         openSlot = std.Integer;
         maybePort = std.Option.Some 8080;
-        leafToObj = 42;
+        leafToObject = 42;
       }
     );
     child = std.object (
@@ -24,7 +24,7 @@ let
         { maybePort = std.Option.None; }
         # Object overriding a leaf parent slot must evaluate as a real Self object:
         {
-          leafToObj = std.object (
+          leafToObject = std.object (
             { self, ... }:
             {
               a = 10;
@@ -94,7 +94,7 @@ let
     };
 in
 std.document ''
-  Self 3.0 evaluator internals (`expr`, `slot`, `def`, `runtime`, `throwIf`, `isAtom`).
+  Self 3.0 evaluator internals (`expression`, `slot`, `definition`, `runtime`, `throwIf`, `isAtom`).
 ''
 <| std.test.suite {
   throwIfFalse = (42 |> self.throwIf false "boom") |> std.test.eq 42;
@@ -105,7 +105,7 @@ std.document ''
   templateMethodRejects = std.test.throws sandbox.badValue.y;
   unguardedParentOverride = sandbox.child.openSlot |> std.test.eq "anything-goes-in-self";
   objectOverridesLeafParent =
-    (std.isObject sandbox.child.leafToObj && sandbox.child.leafToObj.b == 15) |> std.test.ok;
+    (std.isObject sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15) |> std.test.ok;
   resendUnwrapsChildOutOfChildren =
     let
       mirror = std.mirrorOf sandbox.unwrappedChild;
@@ -169,7 +169,6 @@ std.document ''
         o = std.object (std.object ({ ... }: { v = 7; }));
       };
     in
-    (local.a == 42 && local.o.v == 7 && (local |> std.Attrs.containsKey "lazyAtom"))
-    |> std.test.ok;
+    (local.a == 42 && local.o.v == 7 && (local |> std.Attrs.containsKey "lazyAtom")) |> std.test.ok;
 }
 <| { }

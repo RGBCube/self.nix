@@ -27,13 +27,13 @@
                 self.values
                 |> std.test.forAllTriples "std.Equatable.transitivity" (
                   a: b: c:
-                  ((a |> target.eq b) |> std.Boolean.and (b |> target.eq c) |> std.Boolean.not)
-                  |> std.Boolean.or (a |> target.eq c)
+                  ((a |> target.eq b) |> std.Bool.and (b |> target.eq c) |> std.Bool.not)
+                  |> std.Bool.or (a |> target.eq c)
                 );
               negation =
                 self.values
                 |> std.test.forAllPairs "std.Equatable.negation" (
-                  a: b: (a |> target.ne b) |> std.cmp.eq (a |> target.eq b |> std.Boolean.not)
+                  a: b: (a |> target.ne b) |> std.cmp.eq (a |> target.eq b |> std.Bool.not)
                 );
             };
           }
@@ -41,7 +41,7 @@
       )
       <| {
         eq = std.Value.abstract std.Function;
-        ne = other: x: x |> self.eq other |> std.Boolean.not;
+        ne = other: x: x |> self.eq other |> std.Bool.not;
         by =
           key:
           std.Equatable
@@ -137,11 +137,11 @@
         fromCompare =
           other: x:
           (x |> std.cmp.lt other)
-          |> std.Boolean.match {
+          |> std.Bool.match {
             true = self.Less;
             false =
               (x |> std.cmp.gt other)
-              |> std.Boolean.match {
+              |> std.Bool.match {
                 true = self.Greater;
                 false = self.Equal;
               };
@@ -179,14 +179,14 @@
               totality =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.totality" (
-                  a: b: (a |> target.lte b) |> std.Boolean.or (b |> target.lte a)
+                  a: b: (a |> target.lte b) |> std.Bool.or (b |> target.lte a)
                 );
               transitivity =
                 self.values
                 |> std.test.forAllTriples "std.Orderable.transitivity" (
                   a: b: c:
-                  ((a |> target.lte b) |> std.Boolean.and (b |> target.lte c) |> std.Boolean.not)
-                  |> std.Boolean.or (a |> target.lte c)
+                  ((a |> target.lte b) |> std.Bool.and (b |> target.lte c) |> std.Bool.not)
+                  |> std.Bool.or (a |> target.lte c)
                 );
               sortIsSorted =
                 self.values
@@ -220,10 +220,10 @@
             Greater = std.Function.const false;
           };
         gt = other: x: other |> self.lt x;
-        lte = other: x: x |> self.gt other |> std.Boolean.not;
-        gte = other: x: x |> self.lt other |> std.Boolean.not;
-        min = other: x: (x |> self.lte other) |> std.Boolean.branch x other;
-        max = other: x: (x |> self.gte other) |> std.Boolean.branch x other;
+        lte = other: x: x |> self.gt other |> std.Bool.not;
+        gte = other: x: x |> self.lt other |> std.Bool.not;
+        min = other: x: (x |> self.lte other) |> std.Bool.branch x other;
+        max = other: x: (x |> self.gte other) |> std.Bool.branch x other;
         clamp =
           lo: hi: x:
           x |> self.max lo |> self.min hi;

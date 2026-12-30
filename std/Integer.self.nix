@@ -69,11 +69,11 @@ std.document ''
     orderableByAndThenBy =
       let
         byAgeThenNameThenId = std.Orderable.chain [
-          (self.by (u: u.age))
-          (std.String.by (u: u.name))
-          (self.by (u: u.id))
+          (self.by (user: user.age))
+          (std.String.by (user: user.name))
+          (self.by (user: user.id))
         ];
-        byAgeThenId = (self.by (u: u.age)).thenBy (self.by (u: u.id));
+        byAgeThenId = (self.by (user: user.age)).thenBy (self.by (user: user.id));
         users = [
           {
             age = 30;
@@ -101,7 +101,7 @@ std.document ''
         (
           users
           |> byAgeThenNameThenId.sort
-          |> std.List.map (u: "${toString u.age}:${u.name}:${toString u.id}")
+          |> std.List.map (user: "${toString user.age}:${user.name}:${toString user.id}")
         ) == [
           "20:a:2"
           "30:a:1"
@@ -109,7 +109,7 @@ std.document ''
           "30:b:1"
         ]
         &&
-          (users |> byAgeThenId.sort |> std.List.map (u: "${toString u.age}:${toString u.id}")) == [
+          (users |> byAgeThenId.sort |> std.List.map (user: "${toString user.age}:${toString user.id}")) == [
             "20:2"
             "30:1"
             "30:1"
@@ -139,7 +139,10 @@ std.document ''
   );
   div' = y: x: x |> self.div y |> std.Option.expect' "Int.div': division by zero";
   mod = std.document "Safe integer remainder (`Option.None` on divide by zero)." (
-    y: x: y |> std.Option.takeIf (self.ne 0) |> std.Option.map (d: x - (builtins.div x d) * d)
+    y: x:
+    y
+    |> std.Option.takeIf (self.ne 0)
+    |> std.Option.map (divisor: x - (builtins.div x divisor) * divisor)
   );
   mod' = y: x: x |> self.mod y |> std.Option.expect' "Int.mod': division by zero";
   isEven = x: x |> self.mod' 2 |> self.eq 0;
@@ -151,7 +154,7 @@ std.document ''
   parse = std.document "Parses a base-10 integer string into `Option<Int>`." (
     s:
     (s |> std.Value.lte std.String)
-    |> std.Boolean.thenSome s
+    |> std.Bool.thenSome s
     |> std.Option.flatMap (std.String.match "-?(0|[1-9][0-9]*)")
     |> std.Option.map (std.Function.const (std.Json.decode' s))
   );

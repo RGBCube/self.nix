@@ -50,7 +50,7 @@ std.document ''
             fst = 4;
             snd = 8;
           }
-        && (self.on (a: b: a < b) (u: u.age) { age = 20; } { age = 30; })
+        && (self.on (a: b: a < b) (user: user.age) { age = 20; } { age = 30; })
       )
       |> std.test.ok;
     typedFunctionComposable =
@@ -129,7 +129,9 @@ std.document ''
   };
 }
 <| (
-  std.Value.Parameterized (F: F std.Never std.Any) (input: output: std.Value.Function input output)
+  std.Value.Parameterized (Function: Function std.Never std.Any) (
+    input: output: std.Value.Function input output
+  )
   // {
     adapter- = std.Adapter;
 
@@ -185,10 +187,10 @@ std.document ''
 
     on =
       std.document
-        "Projects both arguments of a binary function `f` through `proj` (`on f proj a b == f (proj a) (proj b)`)."
+        "Projects both arguments of a binary function `f` through `project` (`on f project a b == f (project a) (project b)`)."
         (
-          f: proj: a: b:
-          f (proj a) (proj b)
+          f: project: a: b:
+          f (project a) (project b)
         );
 
     branch =
@@ -196,7 +198,7 @@ std.document ''
         "Applies `consequence` to `x` if `cond` is true, else `alternative` (`x |> Function.branch cond consequence alternative`)."
         (
           cond: consequence: alternative: x:
-          cond |> std.Boolean.branch (consequence x) (alternative x)
+          cond |> std.Bool.branch (consequence x) (alternative x)
         );
 
     branchBy =
@@ -204,7 +206,7 @@ std.document ''
         "Applies `consequence` to `x` if `pred x` is true, else `alternative` (`x |> Function.branchBy pred consequence alternative`)."
         (
           pred: consequence: alternative: x:
-          pred x |> std.Boolean.branch (consequence x) (alternative x)
+          pred x |> std.Bool.branch (consequence x) (alternative x)
         );
 
     applyIf = std.document "Applies `f` to `x` when `cond` is true, otherwise returns `x` unchanged." (
@@ -225,7 +227,7 @@ std.document ''
 
     Typed =
       std.document ''
-        Prototype for a contract-checked, composable callable Self object (`composable-`, `__functor`, `arg`, `ret`, `raw`, `pipe`, `compose`, `chain`, `adapt`, `mapInput`, `mapOutput`).
+        Prototype for a contract-checked, composable callable Self object (`composable-`, `__functor`, `input`, `output`, `raw`, `pipe`, `compose`, `chain`, `adapt`, `mapInput`, `mapOutput`).
       ''
       <| std.object (
         { self, std, ... }:

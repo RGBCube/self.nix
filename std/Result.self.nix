@@ -18,8 +18,7 @@ std.document ''
   u = self.Ok (std.Integer.add 10);
   v = self.Ok (std.Integer.mul 2);
   bindF =
-    x:
-    (x |> std.Integer.gt 0) |> std.Boolean.branch (self.Ok (x |> std.Integer.add 1)) (self.Err "neg");
+    x: (x |> std.Integer.gt 0) |> std.Bool.branch (self.Ok (x |> std.Integer.add 1)) (self.Err "neg");
   bindG = x: self.Ok (x |> std.Integer.mul 2);
 
   cases = {
@@ -78,7 +77,7 @@ std.document ''
   };
 }
 <| (
-  std.Value.Parameterized (R: R std.Any std.Any) (
+  std.Value.Parameterized (Result: Result std.Any std.Any) (
     ok: err:
     std.Function.fix (
       Result:

@@ -3,7 +3,7 @@
 { self, std, ... }:
 let
   buildsOf = std.aggregate {
-    select = meta: (meta ? org.nixos.build) |> std.Boolean.thenSome meta.org.nixos.build;
+    select = meta: (meta ? org.nixos.build) |> std.Bool.thenSome meta.org.nixos.build;
     combine = keyPath: items: {
       kind = "build-farm";
       key = keyPath |> std.String.join ".";
@@ -12,7 +12,7 @@ let
   };
 
   runsOf = std.aggregate {
-    select = meta: (meta ? org.nixos.run) |> std.Boolean.thenSome meta.org.nixos.run;
+    select = meta: (meta ? org.nixos.run) |> std.Bool.thenSome meta.org.nixos.run;
     combine = keyPath: items: {
       kind = "run-sequence";
       key = keyPath |> std.String.join ".";
@@ -190,8 +190,7 @@ std.test.suite {
     workspace.computer.helium.package |> std.test.eq "helium-browser-1.0 (nixpkgs=08188e722768)";
   heliumOverridesUpdater =
     workspace.computer.helium.update.flake |> std.test.eq "update-ncc-helium-pin";
-  heliumInternalScoped =
-    !(workspace.org |> std.Attrs.containsKey "helium-internal") |> std.test.ok;
+  heliumInternalScoped = !(workspace.org |> std.Attrs.containsKey "helium-internal") |> std.test.ok;
   buildsCollected = (builds.std.check { }).items |> std.test.eq [ "check-helium-1.0" ];
   runsCollected =
     (runs.std.update.source.flake { }).items

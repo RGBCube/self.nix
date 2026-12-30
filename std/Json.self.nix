@@ -56,7 +56,7 @@ std.document ''
   value- = std.Value.Named "std.Json" (
     std.Value.Variant {
       Null = org.nixos.nix.Null;
-      Bool = std.Boolean;
+      Bool = std.Bool;
       Int = std.Integer;
       Float = std.Float;
       String = std.String;

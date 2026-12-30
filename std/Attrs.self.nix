@@ -5,7 +5,7 @@ std.document ''
 <| std.test.suite {
   reducible- = (std.metadataOf std.Reducible).std.test.spec;
   filterable- = (std.metadataOf std.Filterable).std.test.spec;
-  traversable- = (std.metadataOf std.Traversable).std.test.spec;
+  traversable- = (std.metadataOf std.IndexedTraversable).std.test.spec;
   target = self;
   values = [
     { }
@@ -110,17 +110,18 @@ std.document ''
   };
 }
 <| (
-  std.Value.Parameterized (A: A std.Any) (type: std.Value.Attrs { rest = type; })
+  std.Value.Parameterized (Attrs: Attrs std.Any) (type: std.Value.Attrs { rest = type; })
   // {
     reducible- = std.Reducible;
     filterable- = std.Filterable;
-    traversable- = std.Traversable;
+    traversable- = std.IndexedTraversable;
 
     empty = std.atom { };
     keys = builtins.attrNames;
     values = builtins.attrValues;
     fromEntries = builtins.listToAttrs;
     mapWithKey = builtins.mapAttrs;
+    mapWithIndex = self.mapWithKey;
     map = f: builtins.mapAttrs (_: f);
 
     fromKeys =
@@ -135,7 +136,7 @@ std.document ''
     entries = attrs: attrs |> self.mapWithKey (name: value: { inherit name value; }) |> self.values;
 
     containsKey = key: attrs: attrs ? ${key};
-    get = key: attrs: (attrs |> self.containsKey key) |> std.Boolean.thenSome attrs.${key};
+    get = key: attrs: (attrs |> self.containsKey key) |> std.Bool.thenSome attrs.${key};
 
     length = attrs: attrs |> self.keys |> std.List.length;
     isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
@@ -150,7 +151,7 @@ std.document ''
       pred: attrs:
       attrs
       |> self.omit (
-        attrs |> self.keys |> std.List.filter (name: pred name attrs.${name} |> std.Boolean.not)
+        attrs |> self.keys |> std.List.filter (name: pred name attrs.${name} |> std.Bool.not)
       );
 
     filterMapWithKey =
@@ -173,16 +174,16 @@ std.document ''
       init: f: attrs:
       attrs |> self.values |> std.List.fold init f;
 
-    traverse =
-      applicable: f: attrs:
+    traverseWithIndex =
+      applicable: transform: attrs:
       attrs
       |> self.entries
       |> std.List.fold (applicable.pure self.empty) (
-        acc:
+        accumulator:
         { name, value }:
         applicable.pure (record: item: record // { ${name} = item; })
-        |> applicable.apply acc
-        |> applicable.apply (f value)
+        |> applicable.apply accumulator
+        |> applicable.apply (transform name value)
       );
 
     combine = overrides: base: base // overrides;
@@ -257,7 +258,7 @@ std.document ''
                 Some =
                   k:
                   let
-                    base = (curr |> std.Value.lte self) |> std.Boolean.branch curr self.empty;
+                    base = (curr |> std.Value.lte self) |> std.Bool.branch curr self.empty;
                     child = base |> self.get k |> std.Option.unwrapOr self.empty;
                   in
                   base
@@ -288,7 +289,7 @@ std.document ''
               go:
               { p, curr }:
               (curr |> std.Value.lte self)
-              |> std.Boolean.branch (
+              |> std.Bool.branch (
                 p
                 |> std.List.head
                 |> std.Option.match {
@@ -303,7 +304,7 @@ std.document ''
                     |> std.Option.mapOr curr (
                       child:
                       std.List.isEmpty rest
-                      |> std.Boolean.branch (curr |> self.remove k) (
+                      |> std.Bool.branch (curr |> self.remove k) (
                         curr
                         |> self.upsert k (go {
                           p = rest;

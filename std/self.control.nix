@@ -175,7 +175,7 @@
 
         empty = std.Value.abstract std.Any;
 
-        guard = cond: cond |> std.Boolean.branch (self.pure std.Unit) self.empty;
+        guard = cond: cond |> std.Bool.branch (self.pure std.Unit) self.empty;
         anyOf = xs: xs |> std.List.fold self.empty (acc: x: acc |> self.or x);
       }
     );
@@ -236,6 +236,124 @@
         pipeChain =
           f: g: x:
           f x |> self.flatMap g;
+      }
+    );
+
+  Id =
+    std.document ''
+      Transparent identity functor (`Chainable`, `Traversable`): no wrapper or effect (`pure`, `map`, `flatMap`, `fold`, `traverse`).
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        chainable- = (std.metadataOf std.Chainable).std.test.spec;
+        traversable- = (std.metadataOf std.Traversable).std.test.spec;
+
+        target = self;
+        values = [
+          (-2)
+          0
+          5
+        ];
+        x = 5;
+        f = std.Integer.add 1;
+        g = std.Integer.mul 2;
+        u = std.Integer.add 10;
+        v = std.Integer.mul 2;
+        bindF = std.Integer.add 1;
+        bindG = std.Integer.mul 2;
+      }
+      <| {
+        chainable- = std.Chainable;
+        traversable- = std.Traversable;
+
+        pure = std.Function.id;
+        map = transform: value: transform value;
+        flatMap = transform: value: transform value;
+        fold =
+          initial: reducer: value:
+          reducer initial value;
+        traverse =
+          _: transform: value:
+          transform value;
+      }
+    );
+
+  Const =
+    std.document ''
+      Constant functor (`Applicable`, `Traversable`) carrying a `Reducible` accumulator while ignoring value transformations (`std.Const reducible` or `std.Const.of reducible`, defaulting to `std.List`).
+    ''
+    <| std.object (
+      { self, std, ... }:
+      std.test.suite {
+        applicable- = (std.metadataOf std.Applicable).std.test.spec;
+        traversable- = (std.metadataOf std.Traversable).std.test.spec;
+
+        target = self;
+        values = [
+          [ ]
+          [ 1 ]
+          [
+            2
+            3
+          ]
+        ];
+        x = 5;
+        f = std.Integer.add 1;
+        g = std.Integer.mul 2;
+        u = [ 10 ];
+        v = [ 20 ];
+
+        cases = {
+          sumReducible =
+            let
+              sumConst = self std.Integer.Sum;
+            in
+            (
+              [
+                1
+                2
+                3
+              ]
+              |> std.List.traverse sumConst std.Function.id
+            )
+            |> std.test.eq 6;
+          firstReducible =
+            let
+              firstConst = self std.Option.First;
+            in
+            (
+              [
+                std.Option.None
+                (std.Option.Some 7)
+                (std.Option.Some 9)
+              ]
+              |> std.List.traverse firstConst std.Function.id
+            )
+            |> std.test.eq (std.Option.Some 7);
+        };
+      }
+      <| {
+        applicable- = std.Applicable;
+        traversable- = std.Traversable;
+
+        reducible = std.List;
+
+        of = std.document "Constructs a `Const` applicable accumulating values via `reducible`." (
+          reducible: self |> std.fork { inherit reducible; }
+        );
+
+        __functor = _: self.of;
+
+        pure = _: self.reducible.empty;
+        map = _: value: value;
+        apply = right: left: left |> self.reducible.combine right;
+        fold =
+          initial: _: _:
+          initial;
+        traverse =
+          applicable: _: value:
+          applicable.pure value;
       }
     );
 }

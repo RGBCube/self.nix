@@ -13,8 +13,8 @@ std.document ''
 <| {
   eq = other: x: x == other;
   lt = bound: x: x < bound;
-  ne = other: x: x |> self.eq other |> std.Boolean.not;
+  ne = other: x: x |> self.eq other |> std.Bool.not;
   gt = bound: x: bound |> self.lt x;
-  lte = bound: x: x |> self.gt bound |> std.Boolean.not;
-  gte = bound: x: x |> self.lt bound |> std.Boolean.not;
+  lte = bound: x: x |> self.gt bound |> std.Bool.not;
+  gte = bound: x: x |> self.lt bound |> std.Bool.not;
 }

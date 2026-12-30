@@ -4,7 +4,7 @@ let
     pred: xs:
     xs
     |> self.enumerate
-    |> self.find ({ value, ... }: pred value |> std.Boolean.not)
+    |> self.find ({ value, ... }: pred value |> std.Bool.not)
     |> std.Option.map ({ index, ... }: index);
   ltCmp = a: b: a |> std.cmp.lt b;
 in
@@ -15,7 +15,7 @@ std.document ''
   reducible- = (std.metadataOf std.Reducible).std.test.spec;
   chainable- = (std.metadataOf std.Chainable).std.test.spec;
   filterable- = (std.metadataOf std.Filterable).std.test.spec;
-  traversable- = (std.metadataOf std.Traversable).std.test.spec;
+  traversable- = (std.metadataOf std.IndexedTraversable).std.test.spec;
 
   target = self;
   values = [
@@ -60,7 +60,7 @@ std.document ''
         |> self.unfold (
           n:
           (n > 0)
-          |> std.Boolean.thenSome {
+          |> std.Bool.thenSome {
             value = n;
             next = n - 1;
           }
@@ -272,20 +272,20 @@ std.document ''
   };
 }
 <| (
-  std.Value.Parameterized (L: L std.Any) (type: std.Value.List { tail = type; })
+  std.Value.Parameterized (List: List std.Any) (type: std.Value.List { tail = type; })
   // {
     reducible- = std.Reducible;
     chainable- = std.Chainable;
     filterable- = std.Filterable;
-    traversable- = std.Traversable;
+    traversable- = std.IndexedTraversable;
 
     NonEmpty =
       std.document "Non-empty list value schema (`[ T, ...T ]`)."
       <| (
-        elem:
+        element:
         std.Value.List {
-          elements = [ elem ];
-          tail = elem;
+          elements = [ element ];
+          tail = element;
         }
       );
 
@@ -319,15 +319,15 @@ std.document ''
     partition =
       pred: xs:
       let
-        p = builtins.partition pred xs;
+        split = builtins.partition pred xs;
       in
       {
-        matched = p.right;
-        rest = p.wrong;
+        matched = split.right;
+        rest = split.wrong;
       };
 
     unique = self.fold self.empty (
-      acc: x: (acc |> self.contains x) |> std.Boolean.branch acc (acc |> self.append [ x ])
+      acc: x: (acc |> self.contains x) |> std.Bool.branch acc (acc |> self.append [ x ])
     );
 
     minBy =
@@ -337,7 +337,7 @@ std.document ''
           xs
           |> self.head
           |> std.Option.map (
-            first: xs |> self.tail' |> self.fold first (best: x: lt x best |> std.Boolean.branch x best)
+            first: xs |> self.tail' |> self.fold first (best: x: lt x best |> std.Bool.branch x best)
           )
         );
     min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy ltCmp);
@@ -361,8 +361,8 @@ std.document ''
 
     get =
       index: xs:
-      ((index |> std.Integer.gte 0) |> std.Boolean.and (index |> std.Integer.lt (self.length xs)))
-      |> std.Boolean.thenSome (builtins.elemAt xs index);
+      ((index |> std.Integer.gte 0) |> std.Bool.and (index |> std.Integer.lt (self.length xs)))
+      |> std.Bool.thenSome (builtins.elemAt xs index);
 
     enumerate =
       xs:
@@ -378,18 +378,21 @@ std.document ''
     reverse =
       xs:
       let
-        len = self.length xs;
-        lastIndex = len |> std.Integer.sub 1;
+        length = self.length xs;
+        lastIndex = length |> std.Integer.sub 1;
       in
-      self.generate (i: xs |> self.get' (lastIndex |> std.Integer.sub i)) len;
+      self.generate (index: xs |> self.get' (lastIndex |> std.Integer.sub index)) length;
 
-    traverse =
-      applicable: f:
-      self.fold (applicable.pure self.empty) (
-        acc: x:
-        applicable.pure (xs: item: xs |> self.append [ item ])
-        |> applicable.apply acc
-        |> applicable.apply (f x)
+    traverseWithIndex =
+      applicable: transform: elements:
+      elements
+      |> self.enumerate
+      |> self.fold (applicable.pure self.empty) (
+        accumulator:
+        { index, value }:
+        applicable.pure (output: updated: output |> self.append [ updated ])
+        |> applicable.apply accumulator
+        |> applicable.apply (transform index value)
       );
 
     sortBy = std.document "Sorts a list using a strict `<` comparator (`a: b: Bool`)." builtins.sort;
@@ -407,7 +410,7 @@ std.document ''
 
     zipWith =
       f: ys: xs:
-      self.generate (i: f (xs |> self.get' i) (ys |> self.get' i)) (
+      self.generate (index: f (xs |> self.get' index) (ys |> self.get' index)) (
         std.Integer.min (self.length xs) (self.length ys)
       );
 
@@ -427,7 +430,7 @@ std.document ''
         lo = start |> std.Integer.clamp 0 (self.length xs);
         hi = end |> std.Integer.clamp lo (self.length xs);
       in
-      self.generate (i: xs |> self.get' (lo |> std.Integer.add i)) (hi |> std.Integer.sub lo);
+      self.generate (index: xs |> self.get' (lo |> std.Integer.add index)) (hi |> std.Integer.sub lo);
 
     take = n: self.slice 0 n;
     drop = n: xs: xs |> self.slice n (self.length xs);
@@ -445,23 +448,25 @@ std.document ''
 
     range =
       start: end:
-      self.generate (i: start |> std.Integer.add i) ((end |> std.Integer.sub start) |> std.Integer.max 0);
+      self.generate (index: start |> std.Integer.add index) (
+        (end |> std.Integer.sub start) |> std.Integer.max 0
+      );
 
     pushFront = x: xs: [ x ] |> self.append xs;
     pushBack = x: self.append [ x ];
 
     update =
       index: f: xs:
-      self.generate (i: xs |> self.get' i |> std.Function.applyIf (i |> std.Integer.eq index) f) (
-        self.length xs
-      );
+      self.generate (
+        currIndex: xs |> self.get' currIndex |> std.Function.applyIf (currIndex |> std.Integer.eq index) f
+      ) (self.length xs);
 
     update' =
       index: f: xs:
       xs
       |> self.update index f
       |> std.kernel.throwIf (
-        (index |> std.Integer.lt 0) |> std.Boolean.or (index |> std.Integer.gte (self.length xs))
+        (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length xs))
       ) "List.update': index ${toString index} out of bounds";
 
     groupBy =
@@ -469,10 +474,10 @@ std.document ''
       self.fold std.Attrs.empty (
         acc: x:
         let
-          k = key x;
-          existing = acc |> std.Attrs.get k |> std.Option.unwrapOr self.empty;
+          groupKey = key x;
+          existing = acc |> std.Attrs.get groupKey |> std.Option.unwrapOr self.empty;
         in
-        acc |> std.Attrs.upsert k (existing |> self.append [ x ])
+        acc |> std.Attrs.upsert groupKey (existing |> self.append [ x ])
       );
     isSortedBy =
       std.document
@@ -482,7 +487,7 @@ std.document ''
           xs
           |> self.tail
           |> std.Option.mapOr true (
-            t: xs |> self.zip t |> self.all ({ fst, snd }: lt snd fst |> std.Boolean.not)
+            tailList: xs |> self.zip tailList |> self.all ({ fst, snd }: lt snd fst |> std.Bool.not)
           )
         );
     isSorted = std.document "Returns whether `xs` is sorted in ascending order." (
@@ -499,7 +504,7 @@ std.document ''
           xs
           |> self.head
           |> std.Option.map (
-            first: xs |> self.tail' |> self.fold first (acc: x: lt acc x |> std.Boolean.branch x acc)
+            first: xs |> self.tail' |> self.fold first (acc: x: lt acc x |> std.Bool.branch x acc)
           )
         );
     maxBy' = lt: xs: xs |> self.maxBy lt |> std.Option.expect' "List.maxBy': empty list";
@@ -566,9 +571,11 @@ std.document ''
     chunk =
       size: xs:
       (size |> std.Integer.lte 0)
-      |> std.Boolean.branch self.empty (
+      |> std.Bool.branch self.empty (
         self.generate (
-          i: xs |> self.slice (i |> std.Integer.mul size) ((i |> std.Integer.add 1) |> std.Integer.mul size)
+          index:
+          xs
+          |> self.slice (index |> std.Integer.mul size) ((index |> std.Integer.add 1) |> std.Integer.mul size)
         ) ((self.length xs |> std.Integer.add size |> std.Integer.sub 1) |> std.Integer.div' size)
       );
 
@@ -580,9 +587,9 @@ std.document ''
 
     window =
       size: xs:
-      ((size |> std.Integer.lte 0) |> std.Boolean.or (self.length xs |> std.Integer.lt size))
-      |> std.Boolean.branch self.empty (
-        self.generate (i: xs |> self.slice i (i |> std.Integer.add size)) (
+      ((size |> std.Integer.lte 0) |> std.Bool.or (self.length xs |> std.Integer.lt size))
+      |> std.Bool.branch self.empty (
+        self.generate (index: xs |> self.slice index (index |> std.Integer.add size)) (
           self.length xs |> std.Integer.sub size |> std.Integer.add 1
         )
       );

@@ -1,6 +1,6 @@
 { self, std, ... }:
 std.document ''
-  Boolean value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
+  Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
 ''
 <| std.test.suite {
   lattice- = (std.metadataOf std.Lattice).std.test.spec;
@@ -66,7 +66,7 @@ std.document ''
   };
 }
 <| {
-  value- = std.Value.Atom "std.Boolean";
+  value- = std.Value.Atom "std.Bool";
   lattice- = std.Lattice;
   bounded- = std.Bounded;
   steppable- = std.Steppable;
@@ -80,7 +80,7 @@ std.document ''
     if cond then consequence else alternative
   );
   not = self.branch false true;
-  toString = std.document "Converts a boolean to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
+  toString = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
     self.branch "true" "false"
   );
   thenSome = value: self.branch (std.Option.Some value) std.Option.None;
@@ -101,12 +101,10 @@ std.document ''
 
   meet = b: a: a |> self.branch b false;
   join = b: a: a |> self.branch true b;
-  and = std.document "Boolean conjunction (`a |> Bool.and b`, alias of `meet`)." (
+  and = std.document "Bool conjunction (`a |> Bool.and b`, alias of `meet`)." (
     b: a: a |> self.meet b
   );
-  or = std.document "Boolean disjunction (`a |> Bool.or b`, alias of `join`)." (
-    b: a: a |> self.join b
-  );
+  or = std.document "Bool disjunction (`a |> Bool.or b`, alias of `join`)." (b: a: a |> self.join b);
   lte = b: a: a |> self.not |> self.or b;
 
   compare =
@@ -127,6 +125,6 @@ std.document ''
         };
     };
 
-  All = std.document "Boolean conjunction Reducible (`empty = true`, `combine = &&`)." <| self.Meet;
-  Any = std.document "Boolean disjunction Reducible (`empty = false`, `combine = ||`)." <| self.Join;
+  All = std.document "Bool conjunction Reducible (`empty = true`, `combine = &&`)." <| self.Meet;
+  Any = std.document "Bool disjunction Reducible (`empty = false`, `combine = ||`)." <| self.Join;
 }

@@ -4,7 +4,7 @@ let
   isEven = std.Integer.isEven;
 in
 std.document ''
-  First-class predicates (`a -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Boolean algebra (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
+  First-class predicates (`a -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Bool algebra (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
 ''
 <| std.test.suite {
   consumer- = (std.metadataOf std.Consumer).std.test.spec;
@@ -29,7 +29,7 @@ std.document ''
   cases = {
     adaptInput =
       let
-        hasPositiveAge = isPositive |> self.mapInput (u: u.age);
+        hasPositiveAge = isPositive |> self.mapInput (user: user.age);
       in
       (hasPositiveAge { age = 5; } && !hasPositiveAge { age = 0; }) |> std.test.ok;
     andOrNot =
@@ -69,17 +69,17 @@ std.document ''
   always = std.Function.const true;
   never = std.Function.const false;
 
-  not = p: x: p x |> std.Boolean.not;
+  not = pred: x: pred x |> std.Bool.not;
   and =
     p2: p1: x:
-    p1 x |> std.Boolean.and (p2 x);
+    p1 x |> std.Bool.and (p2 x);
   or =
     p2: p1: x:
-    p1 x |> std.Boolean.or (p2 x);
+    p1 x |> std.Bool.or (p2 x);
 
   mapInput =
-    f: p: x:
-    p (f x);
+    f: pred: x:
+    pred (f x);
 
   All =
     std.document "Conjunction Reducible on predicates (`empty = always`, `combine = and`)."

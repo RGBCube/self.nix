@@ -131,7 +131,7 @@ std.test.suite {
     { std, ... }:
     {
       variant- = std.Value.Variant {
-        inherit (std) String Integer Boolean;
+        inherit (std) String Integer Bool;
       };
     }
   );

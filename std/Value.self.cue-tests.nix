@@ -76,8 +76,8 @@ std.test.suite {
       nullNotOne = null |> test.notFits 1;
       trueTrue = true |> test.fits true;
       falseNotTrue = false |> test.notFits true;
-      trueInBool = true |> test.fits std.Boolean;
-      boolNotTrue = std.Boolean |> test.notFits true;
+      trueInBool = true |> test.fits std.Bool;
+      boolNotTrue = std.Bool |> test.notFits true;
       strEq = "a" |> test.fits "a";
       strNe = "b" |> test.notFits "a";
       strInString = "a" |> test.fits std.String;
@@ -122,7 +122,7 @@ std.test.suite {
       disjInGt5 = (Bound.gt 10 |> Value.join 8) |> test.fits (Bound.gt 5);
       disjNotInGt8 = (Bound.gt 10 |> Value.join 8) |> test.notFits (Bound.gt 8);
       meetDistributes =
-        ((std.Integer |> Value.join std.String) |> Value.meet (std.String |> Value.join std.Boolean))
+        ((std.Integer |> Value.join std.String) |> Value.meet (std.String |> Value.join std.Bool))
         |> test.equiv std.String;
       subsumedBranchSimplifies =
         (
@@ -661,41 +661,41 @@ std.test.suite {
     recursive =
       let
         # #A: [...#A], #B: [...#B]
-        ListA = std.Function.fix (A: Value.Named "test.ListA" (std.List A));
-        ListB = std.Function.fix (B': Value.Named "test.ListB" (std.List B'));
+        ListA = std.Function.fix (list: Value.Named "test.ListA" (std.List list));
+        ListB = std.Function.fix (list: Value.Named "test.ListB" (std.List list));
         ListBOrInt = std.Function.fix (
-          B': Value.Named "test.ListBOrInt" (std.List (B' |> Value.join std.Integer))
+          list: Value.Named "test.ListBOrInt" (std.List (list |> Value.join std.Integer))
         );
 
         # #A: [...{ x: #A }], #B: [...{ x: #B }]
-        TreeA = std.Function.fix (A: Value.Named "test.TreeA" (std.List { x = A; }));
-        TreeB = std.Function.fix (B': Value.Named "test.TreeB" (std.List { x = B'; }));
+        TreeA = std.Function.fix (tree: Value.Named "test.TreeA" (std.List { x = tree; }));
+        TreeB = std.Function.fix (tree: Value.Named "test.TreeB" (std.List { x = tree; }));
         TreeBOrInt = std.Function.fix (
-          B': Value.Named "test.TreeBOrInt" (std.List ({ x = B'; } |> Value.join std.Integer))
+          tree: Value.Named "test.TreeBOrInt" (std.List ({ x = tree; } |> Value.join std.Integer))
         );
 
         # #A: { [string]: #A }, #B: { [string]: #B }
-        MapA = std.Function.fix (A: Value.Named "test.MapA" (std.Attrs A));
-        MapB = std.Function.fix (B': Value.Named "test.MapB" (std.Attrs B'));
+        MapA = std.Function.fix (map: Value.Named "test.MapA" (std.Attrs map));
+        MapB = std.Function.fix (map: Value.Named "test.MapB" (std.Attrs map));
         MapBOrInt = std.Function.fix (
-          B': Value.Named "test.MapBOrInt" (std.Attrs (B' |> Value.join std.Integer))
+          map: Value.Named "test.MapBOrInt" (std.Attrs (map |> Value.join std.Integer))
         );
 
         # Mutual recursion: Even -> Odd -> Even
-        Mutual = std.Function.fix (m: {
-          A1 = Value.Named "test.Mutual.A1" { next = m.A2; };
+        Mutual = std.Function.fix (mutual: {
+          A1 = Value.Named "test.Mutual.A1" { next = mutual.A2; };
           A2 = Value.Named "test.Mutual.A2" (
             Value.Attrs {
               optional = {
-                next = m.A1;
+                next = mutual.A1;
               };
             }
           );
-          B1 = Value.Named "test.Mutual.B1" { next = m.B2; };
+          B1 = Value.Named "test.Mutual.B1" { next = mutual.B2; };
           B2 = Value.Named "test.Mutual.B2" (
             Value.Attrs {
               optional = {
-                next = m.B1;
+                next = mutual.B1;
               };
             }
           );
@@ -723,7 +723,7 @@ std.test.suite {
         namedOrInOr =
           Value.Named "test.IntOrStr" (std.Integer |> Value.join std.String)
           |> test.fits (std.Integer |> Value.join std.String);
-        recWideNotInNarrowOrBool = ListBOrInt |> test.notFits (ListA |> Value.join std.Boolean);
+        recWideNotInNarrowOrBool = ListBOrInt |> test.notFits (ListA |> Value.join std.Bool);
       };
   };
 }
