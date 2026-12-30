@@ -20,12 +20,12 @@
               nextPrev =
                 self.values
                 |> std.test.forAll "std.Steppable.nextPrev" (
-                  x: x |> S.next |> std.Option.all (n: (n |> S.prev) == std.Option.Some x)
+                  x: x |> S.next |> std.Option.all (n: (n |> S.prev) |> std.cmp.eq (std.Option.Some x))
                 );
               prevNext =
                 self.values
                 |> std.test.forAll "std.Steppable.prevNext" (
-                  x: x |> S.prev |> std.Option.all (p: (p |> S.next) == std.Option.Some x)
+                  x: x |> S.prev |> std.Option.all (p: (p |> S.next) |> std.cmp.eq (std.Option.Some x))
                 );
               nextIncreases =
                 self.values

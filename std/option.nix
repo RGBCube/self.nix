@@ -19,13 +19,13 @@
           (self.Some 2)
         ];
         x = 5;
-        f = x: x + 1;
-        g = x: x * 2;
-        pred = x: x > 1;
-        u = self.Some (x: x + 10);
-        v = self.Some (x: x * 2);
-        bindF = x: if x > 0 then self.Some (x + 1) else self.None;
-        bindG = x: self.Some (x * 2);
+        f = std.Int.add 1;
+        g = std.Int.mul 2;
+        pred = std.Int.gt 1;
+        u = self.Some (std.Int.add 10);
+        v = self.Some (std.Int.mul 2);
+        bindF = x: (x |> std.Int.gt 0) |> std.Bool.thenSome (x |> std.Int.add 1);
+        bindG = x: self.Some (x |> std.Int.mul 2);
 
         cases = {
           sequenceAllSome =

@@ -115,23 +115,24 @@
               antisymmetry =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.antisymmetry" (
-                  a: b: (a |> self.target.compare b) == (b |> self.target.compare a |> std.Ordering.invert)
+                  a: b: (a |> self.target.compare b) |> std.cmp.eq (b |> self.target.compare a |> std.Ordering.invert)
                 );
               eqConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.eqConsistency" (
-                  a: b: (a |> self.target.eq b) == ((a |> self.target.compare b) == std.Ordering.Equal)
+                  a: b: (a |> self.target.eq b) |> std.cmp.eq ((a |> self.target.compare b) |> std.cmp.eq std.Ordering.Equal)
                 );
               totality =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.totality" (
-                  a: b: (a |> self.target.lte b) || (b |> self.target.lte a)
+                  a: b: (a |> self.target.lte b) |> std.Bool.or (b |> self.target.lte a)
                 );
               transitivity =
                 self.values
                 |> std.test.forAllTriples "std.Orderable.transitivity" (
                   a: b: c:
-                  !((a |> self.target.lte b) && (b |> self.target.lte c)) || (a |> self.target.lte c)
+                  ((a |> self.target.lte b) |> std.Bool.and (b |> self.target.lte c) |> std.Bool.not)
+                  |> std.Bool.or (a |> self.target.lte c)
                 );
               sortIsSorted = self.values |> self.target.sort |> self.target.isSorted |> std.test.ok;
             };

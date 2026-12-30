@@ -25,7 +25,7 @@
               identity =
                 self.values
                 |> std.test.forAll "std.Traversable.identity" (
-                  ta: (ta |> self.target.traverse Identity Identity.pure) == Identity.pure ta
+                  ta: (ta |> self.target.traverse Identity Identity.pure) |> std.cmp.eq (Identity.pure ta)
                 );
             };
           }

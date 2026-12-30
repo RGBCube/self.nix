@@ -19,11 +19,13 @@
               conforms = L |> std.test.implements std.Lattice;
               topBound =
                 self.values
-                |> std.test.forAll "std.Lattice.topBound" (a: (a |> L.lte L.top) && (a |> L.meet L.top |> L.eq a));
+                |> std.test.forAll "std.Lattice.topBound" (
+                  a: (a |> L.lte L.top) |> std.Bool.and (a |> L.meet L.top |> L.eq a)
+                );
               bottomBound =
                 self.values
                 |> std.test.forAll "std.Lattice.bottomBound" (
-                  a: (L.bottom |> L.lte a) && (a |> L.join L.bottom |> L.eq a)
+                  a: (L.bottom |> L.lte a) |> std.Bool.and (a |> L.join L.bottom |> L.eq a)
                 );
               reflexivity = self.values |> std.test.forAll "std.Lattice.reflexivity" (a: a |> L.lte a);
               orderConsistency =
@@ -33,7 +35,8 @@
                   let
                     le = a |> L.lte b;
                   in
-                  le == (a |> L.meet b |> L.eq a) && le == (a |> L.join b |> L.eq b)
+                  (le |> std.cmp.eq (a |> L.meet b |> L.eq a))
+                  |> std.Bool.and (le |> std.cmp.eq (a |> L.join b |> L.eq b))
                 );
               meetComm =
                 self.values
@@ -58,7 +61,7 @@
               absorption =
                 self.values
                 |> std.test.forAllPairs "std.Lattice.absorption" (
-                  a: b: (a |> L.meet (a |> L.join b) |> L.eq a) && (a |> L.join (a |> L.meet b) |> L.eq a)
+                  a: b: (a |> L.meet (a |> L.join b) |> L.eq a) |> std.Bool.and (a |> L.join (a |> L.meet b) |> L.eq a)
                 );
             };
           }
@@ -72,7 +75,7 @@
         join = std.Value.abstract std.Callable;
 
         gte = b: a: b |> self.lte a;
-        eq = b: a: (a |> self.lte b) && (b |> self.lte a);
+        eq = b: a: (a |> self.lte b) |> std.Bool.and (b |> self.lte a);
         meetAll = xs: xs |> std.List.fold self.top (acc: x: acc |> self.meet x);
         joinAll = xs: xs |> std.List.fold self.bottom (acc: x: acc |> self.join x);
 

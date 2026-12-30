@@ -22,17 +22,17 @@
                 self.values
                 |> std.test.forAllTriples "std.Fallback.associativity" (
                   a: b: c:
-                  ((a |> F.or b) |> F.or c) == (a |> F.or (b |> F.or c))
+                  ((a |> F.or b) |> F.or c) |> std.cmp.eq (a |> F.or (b |> F.or c))
                 );
               distributivity =
                 self.values
                 |> std.test.forAllPairs "std.Fallback.distributivity" (
                   a: b:
-                  ((a |> F.or b) |> F.map self.f) == ((a |> F.map self.f) |> F.or (b |> F.map self.f))
+                  ((a |> F.or b) |> F.map self.f) |> std.cmp.eq ((a |> F.map self.f) |> F.or (b |> F.map self.f))
                 );
               leftCatch =
                 self.values
-                |> std.test.forAll "std.Fallback.leftCatch" (y: (F.pure self.x |> F.or y) == F.pure self.x);
+                |> std.test.forAll "std.Fallback.leftCatch" (y: (F.pure self.x |> F.or y) |> std.cmp.eq (F.pure self.x));
             };
           }
         )

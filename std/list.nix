@@ -31,19 +31,19 @@
           ]
         ];
         x = 3;
-        f = x: x + 1;
-        g = x: x * 2;
-        pred = x: x > 1;
+        f = std.Int.add 1;
+        g = std.Int.mul 2;
+        pred = std.Int.gt 1;
         u = [
-          (x: x + 1)
-          (x: x * 2)
+          (std.Int.add 1)
+          (std.Int.mul 2)
         ];
-        v = [ (x: x - 3) ];
+        v = [ (std.Int.sub 3) ];
         bindF = x: [
           x
-          (x + 1)
+          (x |> std.Int.add 1)
         ];
-        bindG = x: [ (x * 10) ];
+        bindG = x: [ (x |> std.Int.mul 10) ];
 
         cases = {
           dualReducible = {

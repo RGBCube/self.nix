@@ -29,27 +29,27 @@
               };
               addComm =
                 self.values
-                |> std.test.forAllPairs "std.Numeric.addComm" (a: b: (a |> N.add b) == (b |> N.add a));
+                |> std.test.forAllPairs "std.Numeric.addComm" (a: b: (a |> N.add b) |> std.cmp.eq (b |> N.add a));
               mulComm =
                 self.values
-                |> std.test.forAllPairs "std.Numeric.mulComm" (a: b: (a |> N.mul b) == (b |> N.mul a));
+                |> std.test.forAllPairs "std.Numeric.mulComm" (a: b: (a |> N.mul b) |> std.cmp.eq (b |> N.mul a));
               addInverse =
                 self.values
-                |> std.test.forAll "std.Numeric.addInverse" (a: (a |> N.add (N.neg a)) == N.zero);
+                |> std.test.forAll "std.Numeric.addInverse" (a: (a |> N.add (N.neg a)) |> std.cmp.eq N.zero);
               subConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Numeric.subConsistency" (
-                  a: b: (a |> N.sub b) == (a |> N.add (N.neg b))
+                  a: b: (a |> N.sub b) |> std.cmp.eq (a |> N.add (N.neg b))
                 );
               distributive =
                 self.values
                 |> std.test.forAllTriples "std.Numeric.distributive" (
                   a: b: c:
-                  (a |> N.mul (b |> N.add c)) == ((a |> N.mul b) |> N.add (a |> N.mul c))
+                  (a |> N.mul (b |> N.add c)) |> std.cmp.eq ((a |> N.mul b) |> N.add (a |> N.mul c))
                 );
               absSignum =
                 self.values
-                |> std.test.forAll "std.Numeric.absSignum" (a: (N.abs a |> N.mul (N.signum a)) == a);
+                |> std.test.forAll "std.Numeric.absSignum" (a: (N.abs a |> N.mul (N.signum a)) |> std.cmp.eq a);
             };
           }
         )

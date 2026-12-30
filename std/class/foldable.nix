@@ -21,15 +21,15 @@
               foldMapConsistency =
                 self.values
                 |> std.test.forAll "std.Foldable.foldMap" (
-                  ta: (ta |> F.foldMap std.List (x: [ (self.f x) ])) == (ta |> F.toList |> std.List.map self.f)
+                  ta: (ta |> F.foldMap std.List (x: [ (self.f x) ])) |> std.cmp.eq (ta |> F.toList |> std.List.map self.f)
                 );
               lengthConsistency =
                 self.values
-                |> std.test.forAll "std.Foldable.length" (ta: (ta |> F.length) == (ta |> F.toList |> std.List.length));
+                |> std.test.forAll "std.Foldable.length" (ta: (ta |> F.length) |> std.cmp.eq (ta |> F.toList |> std.List.length));
               isEmptyConsistency =
                 self.values
                 |> std.test.forAll "std.Foldable.isEmpty" (
-                  ta: (ta |> F.isEmpty) == (ta |> F.toList |> std.List.isEmpty)
+                  ta: (ta |> F.isEmpty) |> std.cmp.eq (ta |> F.toList |> std.List.isEmpty)
                 );
             };
           }

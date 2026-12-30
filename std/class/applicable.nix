@@ -22,23 +22,23 @@
               conforms = A |> std.test.implements std.Applicable;
               identity =
                 self.values
-                |> std.test.forAll "std.Applicable.identity" (w: (A.pure std.Function.id |> A.apply w) == w);
+                |> std.test.forAll "std.Applicable.identity" (w: (A.pure std.Function.id |> A.apply w) |> std.cmp.eq w);
               homomorphism =
-                ((A.pure self.f |> A.apply (A.pure self.x)) == A.pure (self.f self.x)) |> std.test.ok;
+                ((A.pure self.f |> A.apply (A.pure self.x)) |> std.cmp.eq (A.pure (self.f self.x))) |> std.test.ok;
               interchange =
-                ((self.u |> A.apply (A.pure self.x)) == (A.pure (fn: fn self.x) |> A.apply self.u))
+                ((self.u |> A.apply (A.pure self.x)) |> std.cmp.eq (A.pure (fn: fn self.x) |> A.apply self.u))
                 |> std.test.ok;
               composition =
                 self.values
                 |> std.test.forAll "std.Applicable.composition" (
                   w:
                   (A.pure std.Function.compose |> A.apply self.u |> A.apply self.v |> A.apply w)
-                  == (self.u |> A.apply (self.v |> A.apply w))
+                  |> std.cmp.eq (self.u |> A.apply (self.v |> A.apply w))
                 );
               producerConsistency =
                 self.values
                 |> std.test.forAll "std.Applicable.producerConsistency" (
-                  w: (w |> A.map self.f) == (A.pure self.f |> A.apply w)
+                  w: (w |> A.map self.f) |> std.cmp.eq (A.pure self.f |> A.apply w)
                 );
             };
           }

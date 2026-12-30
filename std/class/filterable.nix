@@ -22,27 +22,28 @@
               conforms = F |> std.test.implements std.Filterable;
               identity =
                 self.values
-                |> std.test.forAll "std.Filterable.identity" (v: (v |> F.filterMap std.Option.Some) == v);
+                |> std.test.forAll "std.Filterable.identity" (v: (v |> F.filterMap std.Option.Some) |> std.cmp.eq v);
               mapConsistency =
                 self.values
                 |> std.test.forAll "std.Filterable.mapConsistency" (
-                  v: (v |> F.filterMap (x: std.Option.Some (self.f x))) == (v |> F.map self.f)
+                  v: (v |> F.filterMap (x: std.Option.Some (self.f x))) |> std.cmp.eq (v |> F.map self.f)
                 );
               filterConsistency =
                 self.values
                 |> std.test.forAll "std.Filterable.filterConsistency" (
-                  v: (v |> F.filter self.pred) == (v |> F.filterMap (x: self.pred x |> std.Bool.thenSome x))
+                  v: (v |> F.filter self.pred) |> std.cmp.eq (v |> F.filterMap (x: self.pred x |> std.Bool.thenSome x))
                 );
               compactConsistency =
                 self.values
                 |> std.test.forAll "std.Filterable.compactConsistency" (
-                  v: (v |> F.map std.Option.Some |> F.compact) == v
+                  v: (v |> F.map std.Option.Some |> F.compact) |> std.cmp.eq v
                 );
               composition =
                 self.values
                 |> std.test.forAll "std.Filterable.composition" (
                   v:
-                  (v |> F.filterMap (x: pg x |> std.Option.flatMap pf)) == (v |> F.filterMap pg |> F.filterMap pf)
+                  (v |> F.filterMap (x: pg x |> std.Option.flatMap pf))
+                  |> std.cmp.eq (v |> F.filterMap pg |> F.filterMap pf)
                 );
             };
           }

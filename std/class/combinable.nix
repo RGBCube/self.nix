@@ -19,7 +19,7 @@
                 |> std.test.forAllTriples "std.Combinable.associativity" (
                   a: b: c:
                   ((a |> self.target.append b) |> self.target.append c)
-                  == (a |> self.target.append (b |> self.target.append c))
+                  |> std.cmp.eq (a |> self.target.append (b |> self.target.append c))
                 );
             };
           }
@@ -30,18 +30,16 @@
 
         concat1 =
           xs:
-          if std.List.isEmpty xs then
-            std.Option.None
-          else
-            let
-              h = std.List.head' xs;
-              t = std.List.tail' xs;
-            in
-            std.Option.Some (t |> std.List.fold h (acc: x: acc |> self.append x));
+          xs
+          |> std.List.head
+          |> std.Option.map (h: xs |> std.List.tail' |> std.List.fold h (acc: x: acc |> self.append x));
 
         times1 =
           n: x:
-          if n <= 1 then x else std.List.repeat (n - 1) x |> std.List.fold x (acc: v: acc |> self.append v);
+          (n |> std.Int.lte 1)
+          |> std.Bool.branch x (
+            std.List.repeat (n |> std.Int.sub 1) x |> std.List.fold x (acc: v: acc |> self.append v)
+          );
       }
     );
 }

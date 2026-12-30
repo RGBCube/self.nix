@@ -22,25 +22,25 @@
               identity =
                 self.values
                 |> std.test.forAll "std.BiProducer.identity" (
-                  v: (v |> B.mapBoth std.Function.id std.Function.id) == v
+                  v: (v |> B.mapBoth std.Function.id std.Function.id) |> std.cmp.eq v
                 );
               firstIdentity =
                 self.values
-                |> std.test.forAll "std.BiProducer.firstIdentity" (v: (v |> B.mapFirst std.Function.id) == v);
+                |> std.test.forAll "std.BiProducer.firstIdentity" (v: (v |> B.mapFirst std.Function.id) |> std.cmp.eq v);
               secondIdentity =
                 self.values
-                |> std.test.forAll "std.BiProducer.secondIdentity" (v: (v |> B.mapSecond std.Function.id) == v);
+                |> std.test.forAll "std.BiProducer.secondIdentity" (v: (v |> B.mapSecond std.Function.id) |> std.cmp.eq v);
               composition =
                 self.values
                 |> std.test.forAll "std.BiProducer.composition" (
                   v:
                   (v |> B.mapBoth (std.Function.compose self.f self.g) (std.Function.compose self.secondF self.secondG))
-                  == (v |> B.mapBoth self.g self.secondG |> B.mapBoth self.f self.secondF)
+                  |> std.cmp.eq (v |> B.mapBoth self.g self.secondG |> B.mapBoth self.f self.secondF)
                 );
               mapBothConsistency =
                 self.values
                 |> std.test.forAll "std.BiProducer.mapBothConsistency" (
-                  v: (v |> B.mapBoth self.f self.secondF) == (v |> B.mapFirst self.f |> B.mapSecond self.secondF)
+                  v: (v |> B.mapBoth self.f self.secondF) |> std.cmp.eq (v |> B.mapFirst self.f |> B.mapSecond self.secondF)
                 );
             };
           }

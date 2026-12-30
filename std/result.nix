@@ -18,14 +18,14 @@
           (self.Err "e")
         ];
         x = 5;
-        f = x: x + 1;
-        g = x: x * 2;
-        secondF = s: "${s}!";
-        secondG = s: "${s}?";
-        u = self.Ok (x: x + 10);
-        v = self.Ok (x: x * 2);
-        bindF = x: if x > 0 then self.Ok (x + 1) else self.Err "neg";
-        bindG = x: self.Ok (x * 2);
+        f = std.Int.add 1;
+        g = std.Int.mul 2;
+        secondF = std.String.append "!";
+        secondG = std.String.append "?";
+        u = self.Ok (std.Int.add 10);
+        v = self.Ok (std.Int.mul 2);
+        bindF = x: (x |> std.Int.gt 0) |> std.Bool.branch (self.Ok (x |> std.Int.add 1)) (self.Err "neg");
+        bindG = x: self.Ok (x |> std.Int.mul 2);
 
         cases = {
           sequenceOk =

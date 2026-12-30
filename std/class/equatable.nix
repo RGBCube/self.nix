@@ -19,18 +19,19 @@
               symmetry =
                 self.values
                 |> std.test.forAllPairs "std.Equatable.symmetry" (
-                  a: b: (a |> self.target.eq b) == (b |> self.target.eq a)
+                  a: b: (a |> self.target.eq b) |> std.cmp.eq (b |> self.target.eq a)
                 );
               transitivity =
                 self.values
                 |> std.test.forAllTriples "std.Equatable.transitivity" (
                   a: b: c:
-                  !((a |> self.target.eq b) && (b |> self.target.eq c)) || (a |> self.target.eq c)
+                  ((a |> self.target.eq b) |> std.Bool.and (b |> self.target.eq c) |> std.Bool.not)
+                  |> std.Bool.or (a |> self.target.eq c)
                 );
               negation =
                 self.values
                 |> std.test.forAllPairs "std.Equatable.negation" (
-                  a: b: (a |> self.target.ne b) == !(a |> self.target.eq b)
+                  a: b: (a |> self.target.ne b) |> std.cmp.eq (a |> self.target.eq b |> std.Bool.not)
                 );
             };
           }

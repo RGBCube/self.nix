@@ -17,17 +17,17 @@
               leftIdentity =
                 self.values
                 |> std.test.forAll "std.Reducible.leftIdentity" (
-                  x: (self.target.empty |> self.target.append x) == x
+                  x: (self.target.empty |> self.target.append x) |> std.cmp.eq x
                 );
               rightIdentity =
                 self.values
                 |> std.test.forAll "std.Reducible.rightIdentity" (
-                  x: (x |> self.target.append self.target.empty) == x
+                  x: (x |> self.target.append self.target.empty) |> std.cmp.eq x
                 );
               concatConsistency =
                 (
                   self.target.concat self.values
-                  == (self.values |> std.List.fold self.target.empty (acc: x: acc |> self.target.append x))
+                  |> std.cmp.eq (self.values |> std.List.fold self.target.empty (acc: x: acc |> self.target.append x))
                 )
                 |> std.test.ok;
             };

@@ -18,16 +18,16 @@
             cases.std.FallbackEmpty = {
               conforms = A |> std.test.implements std.FallbackEmpty;
               leftIdentity =
-                self.values |> std.test.forAll "std.FallbackEmpty.leftIdentity" (x: (A.empty |> A.or x) == x);
+                self.values |> std.test.forAll "std.FallbackEmpty.leftIdentity" (x: (A.empty |> A.or x) |> std.cmp.eq x);
               rightIdentity =
-                self.values |> std.test.forAll "std.FallbackEmpty.rightIdentity" (x: (x |> A.or A.empty) == x);
+                self.values |> std.test.forAll "std.FallbackEmpty.rightIdentity" (x: (x |> A.or A.empty) |> std.cmp.eq x);
               leftZero =
                 self.values
-                |> std.test.forAll "std.FallbackEmpty.leftZero" (w: (A.empty |> A.apply w) == A.empty);
+                |> std.test.forAll "std.FallbackEmpty.leftZero" (w: (A.empty |> A.apply w) |> std.cmp.eq A.empty);
               leftDistributivity =
                 self.values
                 |> std.test.forAll "std.FallbackEmpty.leftDistributivity" (
-                  w: ((self.u |> A.or self.v) |> A.apply w) == ((self.u |> A.apply w) |> A.or (self.v |> A.apply w))
+                  w: ((self.u |> A.or self.v) |> A.apply w) |> std.cmp.eq ((self.u |> A.apply w) |> A.or (self.v |> A.apply w))
                 );
             };
           }
