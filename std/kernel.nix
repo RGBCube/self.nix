@@ -100,9 +100,11 @@
               }
             )
           );
-        forkedOverlay = sandbox |> std.fork {
-          test.forkedChild.x = std.resend (prev: prev * 2);
-        };
+        forkedOverlay =
+          sandbox
+          |> std.fork {
+            test.forkedChild.x = std.resend (prev: prev * 2);
+          };
       in
       std.test.suite {
         throwIfFalse = (42 |> self.throwIf false "boom") |> std.test.eq 42;
@@ -123,8 +125,10 @@
         atomicTaggedReplacement = sandbox.test.child.maybePort |> std.test.eq std.Option.None;
         ambiguousSiblingThrows = std.test.throws sandbox.test.ambiguousSibling.a;
         dictNotLattice = !(std.Value.isLattice std.Int.Sum) |> std.test.ok;
-        incompleteReducibleFails = !(sandbox.test.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
-        incompleteChainableFails = !(sandbox.test.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
+        incompleteReducibleFails =
+          !(sandbox.test.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
+        incompleteChainableFails =
+          !(sandbox.test.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
         implicitAtomFrozen =
           (
             !std.isObject std.atom.implicit

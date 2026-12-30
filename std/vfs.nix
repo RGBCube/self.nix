@@ -14,7 +14,9 @@
         memTree = self.dir {
           "mod.nix" = self.file {
             read = "{ root = 1; }\n";
-            load = { root = 1; };
+            load = {
+              root = 1;
+            };
           };
           "sub.mod.nix" = self.file {
             read = "{ std, ... }: { x = 42; }";
@@ -23,13 +25,17 @@
           nested = self.dir {
             "leaf.mod.nix" = self.file {
               read = "{ v = 7; }";
-              load = { v = 7; };
+              load = {
+                v = 7;
+              };
             };
           };
           emptyDir = self.dir { };
           ".hidden.mod.nix" = self.file {
             read = "{ secret = true; }";
-            load = { secret = true; };
+            load = {
+              secret = true;
+            };
           };
           "notes.txt" = self.file {
             read = "hello\nworld\n";
@@ -49,14 +55,14 @@
         fileReadHelpers =
           (
             memTree."notes.txt".readTrimmed == "hello\nworld"
-            && memTree."notes.txt".readLines == [
-              "hello"
-              "world"
-            ]
+            &&
+              memTree."notes.txt".readLines == [
+                "hello"
+                "world"
+              ]
           )
           |> std.test.ok;
-        keysExcludeDunder =
-          (std.keysOf memTree.nested) |> std.test.eq [ "leaf.mod.nix" ];
+        keysExcludeDunder = (std.keysOf memTree.nested) |> std.test.eq [ "leaf.mod.nix" ];
         discoverInMemory =
           let
             mounted = std.lobby |> std.fork { mem = self.discover memTree; };
@@ -98,9 +104,9 @@
           spec: self.File |> std.fork (spec |> std.Attrs.map std.atom)
         );
 
-        dir = std.doc "Constructs a lazy, anchored `std.Vfs.Dir` object from `{ <name> = <File | Dir>; }`." (
-          entries: self.Dir |> std.fork (entries |> std.Attrs.map std.atom)
-        );
+        dir =
+          std.doc "Constructs a lazy, anchored `std.Vfs.Dir` object from `{ <name> = <File | Dir>; }`."
+            (entries: self.Dir |> std.fork (entries |> std.Attrs.map std.atom));
 
         isFile = std.doc "Returns whether `node` is a `std.Vfs.File`." (
           node: (node ? __vfs__) && node.__vfs__ == "file"

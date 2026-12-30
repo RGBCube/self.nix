@@ -22,7 +22,9 @@
               conforms = A |> std.test.implements std.Applicable;
               identity =
                 self.values
-                |> std.test.forAll "std.Applicable.identity" (w: (A.pure std.Function.id |> A.apply w) |> std.cmp.eq w);
+                |> std.test.forAll "std.Applicable.identity" (
+                  w: (A.pure std.Function.id |> A.apply w) |> std.cmp.eq w
+                );
               homomorphism =
                 ((A.pure self.f |> A.apply (A.pure self.x)) |> std.cmp.eq (A.pure (self.f self.x))) |> std.test.ok;
               interchange =
@@ -32,7 +34,12 @@
                 self.values
                 |> std.test.forAll "std.Applicable.composition" (
                   w:
-                  (A.pure std.Function.compose |> A.apply self.u |> A.apply self.v |> A.apply w)
+                  (
+                    A.pure std.Function.compose
+                    |> A.apply self.u
+                    |> A.apply self.v
+                    |> A.apply w
+                  )
                   |> std.cmp.eq (self.u |> A.apply (self.v |> A.apply w))
                 );
               producerConsistency =

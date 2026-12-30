@@ -97,136 +97,136 @@
               inherit (self) Err;
             };
 
-        toOption = self.match {
-          Ok = std.Option.Some;
-          Err = std.Function.const std.Option.None;
-        };
+          toOption = self.match {
+            Ok = std.Option.Some;
+            Err = std.Function.const std.Option.None;
+          };
 
-        fromOption = std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.toResult;
+          fromOption = std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Result.toOption`)." std.Option.toResult;
 
-        unwrap' = self.match {
-          Ok = std.Function.id;
-          Err = error: throw "Result.unwrap': ${toString error}";
-        };
-
-        expect' =
-          msg:
-          self.match {
+          unwrap' = self.match {
             Ok = std.Function.id;
-            Err = error: throw "${msg}: ${toString error}";
+            Err = error: throw "Result.unwrap': ${toString error}";
           };
 
-        unwrapErr' = self.match {
-          Ok = std.Function.const (throw "Result.unwrapErr': called on Ok");
-          Err = std.Function.id;
-        };
+          expect' =
+            msg:
+            self.match {
+              Ok = std.Function.id;
+              Err = error: throw "${msg}: ${toString error}";
+            };
 
-        unwrapOr =
-          default:
-          self.match {
-            Ok = std.Function.id;
-            Err = std.Function.const default;
-          };
-
-        mapOr =
-          default: f:
-          self.match {
-            Ok = f;
-            Err = std.Function.const default;
-          };
-
-        fold =
-          init: f:
-          self.match {
-            Ok = x: f init x;
-            Err = std.Function.const init;
-          };
-
-        traverse =
-          A: f:
-          self.match {
-            Ok = x: f x |> A.map self.Ok;
-            Err = e: A.pure (self.Err e);
-          };
-
-        anyErr =
-          pred:
-          self.match {
-            Ok = std.Function.const false;
-            Err = pred;
-          };
-
-        allErr =
-          pred:
-          self.match {
-            Ok = std.Function.const true;
-            Err = pred;
-          };
-
-        toOptionErr = self.match {
-          Ok = std.Function.const std.Option.None;
-          Err = std.Option.Some;
-        };
-
-        expectErr' =
-          msg:
-          self.match {
-            Ok = std.Function.const (throw msg);
+          unwrapErr' = self.match {
+            Ok = std.Function.const (throw "Result.unwrapErr': called on Ok");
             Err = std.Function.id;
           };
 
-        unwrapErrOr =
-          default:
-          self.match {
-            Ok = std.Function.const default;
+          unwrapOr =
+            default:
+            self.match {
+              Ok = std.Function.id;
+              Err = std.Function.const default;
+            };
+
+          mapOr =
+            default: f:
+            self.match {
+              Ok = f;
+              Err = std.Function.const default;
+            };
+
+          fold =
+            init: f:
+            self.match {
+              Ok = x: f init x;
+              Err = std.Function.const init;
+            };
+
+          traverse =
+            A: f:
+            self.match {
+              Ok = x: f x |> A.map self.Ok;
+              Err = e: A.pure (self.Err e);
+            };
+
+          anyErr =
+            pred:
+            self.match {
+              Ok = std.Function.const false;
+              Err = pred;
+            };
+
+          allErr =
+            pred:
+            self.match {
+              Ok = std.Function.const true;
+              Err = pred;
+            };
+
+          toOptionErr = self.match {
+            Ok = std.Function.const std.Option.None;
+            Err = std.Option.Some;
+          };
+
+          expectErr' =
+            msg:
+            self.match {
+              Ok = std.Function.const (throw msg);
+              Err = std.Function.id;
+            };
+
+          unwrapErrOr =
+            default:
+            self.match {
+              Ok = std.Function.const default;
+              Err = std.Function.id;
+            };
+
+          unwrapOkOrErr = self.match {
+            Ok = std.Function.id;
             Err = std.Function.id;
           };
 
-        unwrapOkOrErr = self.match {
-          Ok = std.Function.id;
-          Err = std.Function.id;
-        };
+          mapErrOr =
+            default: f:
+            self.match {
+              Ok = std.Function.const default;
+              Err = f;
+            };
 
-        mapErrOr =
-          default: f:
-          self.match {
-            Ok = std.Function.const default;
-            Err = f;
+          flatMapErr =
+            f:
+            self.match {
+              inherit (self) Ok;
+              Err = f;
+            };
+
+          flattenErr = self.flatMapErr (std.Value.check' self);
+
+          and =
+            other:
+            self.match {
+              Ok = std.Function.const other;
+              inherit (self) Err;
+            };
+
+          or =
+            other:
+            self.match {
+              Ok = self.Ok;
+              Err = std.Function.const other;
+            };
+
+          swap = self.match {
+            Ok = self.Err;
+            Err = self.Ok;
           };
 
-        flatMapErr =
-          f:
-          self.match {
-            inherit (self) Ok;
-            Err = f;
+          toListErr = self.match {
+            Ok = std.Function.const std.List.empty;
+            Err = std.List.pure;
           };
-
-        flattenErr = self.flatMapErr (std.Value.check' self);
-
-        and =
-          other:
-          self.match {
-            Ok = std.Function.const other;
-            inherit (self) Err;
-          };
-
-        or =
-          other:
-          self.match {
-            Ok = self.Ok;
-            Err = std.Function.const other;
-          };
-
-        swap = self.match {
-          Ok = self.Err;
-          Err = self.Ok;
-        };
-
-        toListErr = self.match {
-          Ok = std.Function.const std.List.empty;
-          Err = std.List.pure;
-        };
-      }
+        }
       )
     );
 }

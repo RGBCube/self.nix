@@ -18,7 +18,9 @@
       neverNode = mkLattice { kind = "never"; };
       anyNode = mkLattice { kind = "any"; };
       callableNode = mkLattice { kind = "callable"; };
-      abstractUnit = { __tag__ = "std.Value.Abstract"; };
+      abstractUnit = {
+        __tag__ = "std.Value.Abstract";
+      };
 
       # Strict value equality preserving Nix `Int` vs `Float` distinction (`1 != 1.0`).
       sameScalar = a: b: builtins.typeOf a == builtins.typeOf b && a == b;
@@ -203,12 +205,7 @@
             let
               parts =
                 (node.elems |> std.List.map (e: e |> nodeOf |> describeNode))
-                ++ (
-                  if !isNeverNode node.tail then
-                    [ "...${node.tail |> nodeOf |> describeNode}" ]
-                  else
-                    [ ]
-                );
+                ++ (if !isNeverNode node.tail then [ "...${node.tail |> nodeOf |> describeNode}" ] else [ ]);
             in
             "[ ${parts |> std.String.join ", "} ]"
         else if node.kind == "attrs" then
@@ -298,8 +295,7 @@
         else if b.kind == "never" then
           false
         else if b.kind == "or" then
-          (b.items |> std.List.any (item: sub seen rawA item))
-          || (a.kind == "named" && sub seen a.inner rawB)
+          (b.items |> std.List.any (item: sub seen rawA item)) || (a.kind == "named" && sub seen a.inner rawB)
         else if a.kind == "and" then
           a.items |> std.List.any (item: sub seen item rawB)
         else if a.kind == "named" then
@@ -323,7 +319,13 @@
           a.name == b.name
         else if a.kind == "bound" && b.kind == "atom" then
           valueKindOf a.value == b.name
-        else if a.kind == "bound" && a.op == "ne" && b.kind == "list" && std.List.isEmpty b.elems && isAnyNode b.tail then
+        else if
+          a.kind == "bound"
+          && a.op == "ne"
+          && b.kind == "list"
+          && std.List.isEmpty b.elems
+          && isAnyNode b.tail
+        then
           builtins.isList a.value
         else if
           a.kind == "bound"
@@ -489,7 +491,9 @@
             arg = join a.arg b.arg;
             ret = meet a.ret b.ret;
           })
-        else if (a.kind == "callable" && canBeCallable b.kind) || (b.kind == "callable" && canBeCallable a.kind) then
+        else if
+          (a.kind == "callable" && canBeCallable b.kind) || (b.kind == "callable" && canBeCallable a.kind)
+        then
           std.Option.None
         else if a.kind == "list" && b.kind == "list" then
           let
@@ -734,8 +738,22 @@
             cases = {
               meetJoinReducibles =
                 (
-                  (V.Meet.concat [ std.Any std.Int (B.gt 0) ] |> V.eq (B.gt 0))
-                  && (V.Join.concat [ std.Never 1 2 ] |> V.eq (1 |> V.join 2))
+                  (
+                    V.Meet.concat [
+                      std.Any
+                      std.Int
+                      (B.gt 0)
+                    ]
+                    |> V.eq (B.gt 0)
+                  )
+                  && (
+                    V.Join.concat [
+                      std.Never
+                      1
+                      2
+                    ]
+                    |> V.eq (1 |> V.join 2)
+                  )
                 )
                 |> std.test.ok;
               validatePath =
@@ -790,7 +808,14 @@
                 isNeverFalse = !(V.isNever std.Int) |> std.test.ok;
                 isAnyTrue = (V.isAny std.Any) |> std.test.ok;
                 isAnyFalse = !(V.isAny std.Int) |> std.test.ok;
-                isConcreteTrue = (V.isConcrete { a = [ 1 "hi" ]; }) |> std.test.ok;
+                isConcreteTrue =
+                  (V.isConcrete {
+                    a = [
+                      1
+                      "hi"
+                    ];
+                  })
+                  |> std.test.ok;
                 isConcreteFalse = !(V.isConcrete { a = std.Int; }) |> std.test.ok;
                 isLatticeTrue = (V.isLattice std.Int) |> std.test.ok;
                 isLatticeFalse = !(V.isLattice 42) |> std.test.ok;
@@ -802,14 +827,44 @@
                 unwrapThrows = std.test.throws (std.Option.None |> V.unwrap' std.Option.Some);
                 openCloseAttrs =
                   (
-                    ({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open))
-                    && !({ a = 1; b = 2; } |> V.lte ({ a = std.Int; } |> V.open |> V.close))
+                    (
+                      {
+                        a = 1;
+                        b = 2;
+                      }
+                      |> V.lte ({ a = std.Int; } |> V.open)
+                    )
+                    && !(
+                      {
+                        a = 1;
+                        b = 2;
+                      }
+                      |> V.lte ({ a = std.Int; } |> V.open |> V.close)
+                    )
                   )
                   |> std.test.ok;
                 openCloseList =
                   (
-                    ([ 1 "x" ] |> V.lte ([ std.Int ] |> V.open))
-                    && !([ 1 2 ] |> V.lte (V.List { elems = [ std.Int ]; tail = std.Int; } |> V.close))
+                    (
+                      [
+                        1
+                        "x"
+                      ]
+                      |> V.lte ([ std.Int ] |> V.open)
+                    )
+                    && !(
+                      [
+                        1
+                        2
+                      ]
+                      |> V.lte (
+                        V.List {
+                          elems = [ std.Int ];
+                          tail = std.Int;
+                        }
+                        |> V.close
+                      )
+                    )
                   )
                   |> std.test.ok;
               };
@@ -842,16 +897,20 @@
                     kind = "bound";
                     inherit op value;
                   }
-                  |> std.kernel.throwIf (!isOrderable value)
-                    "Value.Bound.${op}: expected orderable Int, Float, or String, got ${value |> nodeOf |> describeNode}";
+                  |>
+                    std.kernel.throwIf (!isOrderable value)
+                      "Value.Bound.${op}: expected orderable Int, Float, or String, got ${
+                        value |> nodeOf |> describeNode
+                      }";
                 mkRegex =
                   op: value:
                   mkLattice {
                     kind = "bound";
                     inherit op value;
                   }
-                  |> std.kernel.throwIf (!builtins.isString value)
-                    "Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
+                  |>
+                    std.kernel.throwIf (!builtins.isString value)
+                      "Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
               in
               {
                 lt = mkOrder "lt";
@@ -865,8 +924,9 @@
                     op = "ne";
                     inherit value;
                   }
-                  |> std.kernel.throwIf (!isConcrete value || builtins.isFunction value)
-                    "Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
+                  |> std.kernel.throwIf (
+                    !isConcrete value || builtins.isFunction value
+                  ) "Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
                 match = mkRegex "match";
                 notMatch = mkRegex "notMatch";
               };
@@ -1120,8 +1180,7 @@
                                 reason = "missing required field '${k}'";
                               }
                             else
-                              validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k}
-                              |> std.Result.map (std.Function.const value)
+                              validateAt (path ++ [ k ]) b.fields.${k} a.fields.${k} |> std.Result.map (std.Function.const value)
                           )
                         );
                       checkOpt =
@@ -1158,8 +1217,7 @@
                                 reason = "unexpected field '${k}' in closed attrs";
                               }
                             else
-                              validateAt (path ++ [ k ]) b.rest a.fields.${k}
-                              |> std.Result.map (std.Function.const value)
+                              validateAt (path ++ [ k ]) b.rest a.fields.${k} |> std.Result.map (std.Function.const value)
                           )
                         );
                     in
@@ -1211,7 +1269,9 @@
         std.doc ''
           Single-inhabitant unit value (used by `Producer.void` and `FallbackEmpty.guard` instead of `null`).
         ''
-        <| { __tag__ = "std.Unit"; };
+        <| {
+          __tag__ = "std.Unit";
+        };
 
       Callable =
         std.doc ''

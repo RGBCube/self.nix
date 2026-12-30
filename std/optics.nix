@@ -7,14 +7,18 @@
     <| std.object (
       { self, std, ... }:
       let
-        addOne = self |> std.fork {
-          to = x: x + 1;
-          from = x: x - 1;
-        };
-        negate = self |> std.fork {
-          to = x: -x;
-          from = x: -x;
-        };
+        addOne =
+          self
+          |> std.fork {
+            to = x: x + 1;
+            from = x: x - 1;
+          };
+        negate =
+          self
+          |> std.fork {
+            to = x: -x;
+            from = x: -x;
+          };
         composed = addOne |> self.pipe negate;
       in
       std.test.spec (
@@ -29,10 +33,8 @@
 
             cases.std.Bijection = {
               conforms = B |> std.test.implements std.Bijection;
-              fromTo =
-                self.values |> std.test.forAll "std.Bijection.fromTo" (s: (s |> B.to |> B.from) == s);
-              toFrom =
-                self.targets |> std.test.forAll "std.Bijection.toFrom" (a: (a |> B.from |> B.to) == a);
+              fromTo = self.values |> std.test.forAll "std.Bijection.fromTo" (s: (s |> B.to |> B.from) == s);
+              toFrom = self.targets |> std.test.forAll "std.Bijection.toFrom" (a: (a |> B.from |> B.to) == a);
             };
           }
         )
@@ -41,21 +43,33 @@
         addOne = {
           bijection- = std.test.specOf self;
           target = addOne;
-          values = [ (-1) 0 5 ];
-          targets = [ 0 1 6 ];
+          values = [
+            (-1)
+            0
+            5
+          ];
+          targets = [
+            0
+            1
+            6
+          ];
         };
         composed = {
           bijection- = std.test.specOf self;
           target = composed;
-          values = [ (-2) 0 3 ];
-          targets = [ 1 0 (-4) ];
+          values = [
+            (-2)
+            0
+            3
+          ];
+          targets = [
+            1
+            0
+            (-4)
+          ];
         };
         invertAndModify =
-          (
-            (5 |> addOne.invert.to) == 4
-            && (5 |> addOne.modify (x: x * 2)) == 11
-            && (5 |> self.id.to) == 5
-          )
+          ((5 |> addOne.invert.to) == 4 && (5 |> addOne.modify (x: x * 2)) == 11 && (5 |> self.id.to) == 5)
           |> std.test.ok;
         asProjectionAndInjection =
           let
@@ -74,7 +88,12 @@
         to = std.Value.abstract std.Callable;
         from = std.Value.abstract std.Callable;
 
-        modify = f: s: s |> self.to |> f |> self.from;
+        modify =
+          f: s:
+          s
+          |> self.to
+          |> f
+          |> self.from;
 
         invert = std.atom (
           std.Bijection
@@ -125,10 +144,7 @@
     <| std.object (
       { self, std, ... }:
       let
-        tlsPort =
-          self.field "server"
-          |> self.pipe (self.field "tls")
-          |> self.pipe (self.field "port");
+        tlsPort = self.field "server" |> self.pipe (self.field "tls") |> self.pipe (self.field "port");
         sampleCfg = {
           server = {
             host = "localhost";
@@ -156,9 +172,7 @@
                 |> std.test.forAll "std.Projection.getSet" (
                   s: self.parts |> std.List.all (a: (s |> P.set a |> P.get) == a)
                 );
-              setGet =
-                self.values
-                |> std.test.forAll "std.Projection.setGet" (s: (s |> P.set (s |> P.get)) == s);
+              setGet = self.values |> std.test.forAll "std.Projection.setGet" (s: (s |> P.set (s |> P.get)) == s);
               setSet =
                 self.values
                 |> std.test.forAll "std.Projection.setSet" (
@@ -176,7 +190,11 @@
           projection- = std.test.specOf self;
           target = tlsPort;
           values = [ sampleCfg ];
-          parts = [ 80 443 8443 ];
+          parts = [
+            80
+            443
+            8443
+          ];
         };
         modifyPreservesSiblings =
           (sampleCfg |> tlsPort.modify (p: p + 1))
@@ -246,9 +264,7 @@
               conforms = I |> std.test.implements std.Injection;
               tryGetBuild =
                 self.parts
-                |> std.test.forAll "std.Injection.tryGetBuild" (
-                  a: (a |> I.build |> I.tryGet) == std.Option.Some a
-                );
+                |> std.test.forAll "std.Injection.tryGetBuild" (a: (a |> I.build |> I.tryGet) == std.Option.Some a);
               buildTryGet =
                 self.values
                 |> std.test.forAll "std.Injection.buildTryGet" (
@@ -267,7 +283,11 @@
             (std.Option.Some 1)
             (std.Option.Some 42)
           ];
-          parts = [ 0 1 42 ];
+          parts = [
+            0
+            1
+            42
+          ];
         };
         nestedOption = {
           injection- = std.test.specOf self;
@@ -277,7 +297,10 @@
             (std.Option.Some std.Option.None)
             (std.Option.Some (std.Option.Some 7))
           ];
-          parts = [ 7 9 ];
+          parts = [
+            7
+            9
+          ];
         };
         modifyOnlyMatchingBranch =
           (

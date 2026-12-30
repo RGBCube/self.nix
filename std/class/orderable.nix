@@ -120,7 +120,9 @@
               eqConsistency =
                 self.values
                 |> std.test.forAllPairs "std.Orderable.eqConsistency" (
-                  a: b: (a |> self.target.eq b) |> std.cmp.eq ((a |> self.target.compare b) |> std.cmp.eq std.Ordering.Equal)
+                  a: b:
+                  (a |> self.target.eq b)
+                  |> std.cmp.eq ((a |> self.target.compare b) |> std.cmp.eq std.Ordering.Equal)
                 );
               totality =
                 self.values
@@ -134,7 +136,11 @@
                   ((a |> self.target.lte b) |> std.Bool.and (b |> self.target.lte c) |> std.Bool.not)
                   |> std.Bool.or (a |> self.target.lte c)
                 );
-              sortIsSorted = self.values |> self.target.sort |> self.target.isSorted |> std.test.ok;
+              sortIsSorted =
+                self.values
+                |> self.target.sort
+                |> self.target.isSorted
+                |> std.test.ok;
             };
           }
         )

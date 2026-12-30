@@ -101,7 +101,8 @@
     def.collectMeta = defs: defs |> std.List.flatMap ({ meta, ... }: meta);
 
     def.lessDepth =
-      a: b: a.parentDepth < b.parentDepth || (a.parentDepth == b.parentDepth && a.forkDepth < b.forkDepth);
+      a: b:
+      a.parentDepth < b.parentDepth || (a.parentDepth == b.parentDepth && a.forkDepth < b.forkDepth);
 
     def.sameDepth = a: b: a.parentDepth == b.parentDepth && a.forkDepth == b.forkDepth;
 
@@ -426,7 +427,9 @@
         isChildSlot =
           name:
           classifiedBySlot.${name}
-          |> std.Option.mapOr false ({ resends, ... }: std.List.isEmpty resends || std.isObject slots.${name});
+          |> std.Option.mapOr false (
+            { resends, ... }: std.List.isEmpty resends || std.isObject slots.${name}
+          );
 
         parentViews =
           collected.resolvedParents

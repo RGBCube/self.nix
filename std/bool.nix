@@ -37,8 +37,24 @@
           toStringFalse = (false |> self.toString) |> std.test.eq "false";
           branchTrue = (true |> self.branch "yes" "no") |> std.test.eq "yes";
           branchFalse = (false |> self.branch "yes" "no") |> std.test.eq "no";
-          matchTrue = (true |> self.match { true = "yes"; false = throw "lazy"; }) |> std.test.eq "yes";
-          matchFalse = (false |> self.match { true = throw "lazy"; false = "no"; }) |> std.test.eq "no";
+          matchTrue =
+            (
+              true
+              |> self.match {
+                true = "yes";
+                false = throw "lazy";
+              }
+            )
+            |> std.test.eq "yes";
+          matchFalse =
+            (
+              false
+              |> self.match {
+                true = throw "lazy";
+                false = "no";
+              }
+            )
+            |> std.test.eq "no";
           andOr = ((true |> self.and false) == false && (false |> self.or true) == true) |> std.test.ok;
           thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
           thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
@@ -70,11 +86,9 @@
         next = b: b |> self.not |> self.thenSome true;
         prev = b: b |> self.thenSome false;
 
-        match = std.doc "Exhaustive named-arm conditional (`cond |> Bool.match { true = ...; false = ...; }`)." (
-          { true, false }@cases:
-          cond:
-          cond |> self.branch cases."true" cases."false"
-        );
+        match =
+          std.doc "Exhaustive named-arm conditional (`cond |> Bool.match { true = ...; false = ...; }`)."
+            ({ true, false }@cases: cond: cond |> self.branch cases."true" cases."false");
 
         meet = b: a: a |> self.branch b false;
         join = b: a: a |> self.branch true b;

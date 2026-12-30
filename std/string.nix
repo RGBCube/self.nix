@@ -138,9 +138,7 @@
 
         chars = s: std.List.generate (i: s |> self.slice i (i |> std.Int.add 1)) (self.length s);
 
-        contains =
-          sub: s:
-          self.isEmpty sub |> std.Bool.or ((s |> self.replace sub "") |> self.ne s);
+        contains = sub: s: self.isEmpty sub |> std.Bool.or ((s |> self.replace sub "") |> self.ne s);
 
         split =
           let
@@ -211,8 +209,7 @@
           in
           std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
             std.Function.fix (
-              go: s:
-              nonEmpty |> std.List.findMap (p: s |> self.stripStart p) |> std.Option.mapOr s go
+              go: s: nonEmpty |> std.List.findMap (p: s |> self.stripStart p) |> std.Option.mapOr s go
             )
           )
         );
@@ -225,8 +222,7 @@
           in
           std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
             std.Function.fix (
-              go: s:
-              nonEmpty |> std.List.findMap (p: s |> self.stripEnd p) |> std.Option.mapOr s go
+              go: s: nonEmpty |> std.List.findMap (p: s |> self.stripEnd p) |> std.Option.mapOr s go
             )
           )
         );

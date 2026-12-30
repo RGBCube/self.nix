@@ -29,8 +29,18 @@
             |> std.test.eq 24;
           sumProduct =
             (
-              (self.sum [ 1 2 3 4 ]) == 10
-              && (self.product [ 2 3 4 ]) == 24
+              (self.sum [
+                1
+                2
+                3
+                4
+              ]) == 10
+              &&
+                (self.product [
+                  2
+                  3
+                  4
+                ]) == 24
             )
             |> std.test.ok;
           divSafe = (7 |> self.div 2) |> std.test.eq (std.Option.Some 3);
@@ -68,13 +78,33 @@
                 |> std.Orderable.thenBy (std.String |> std.Orderable.by (u: u.name))
                 |> std.Orderable.thenBy (self |> std.Orderable.by (u: u.id));
               users = [
-                { age = 30; name = "b"; id = 1; }
-                { age = 20; name = "a"; id = 2; }
-                { age = 30; name = "a"; id = 3; }
-                { age = 30; name = "a"; id = 1; }
+                {
+                  age = 30;
+                  name = "b";
+                  id = 1;
+                }
+                {
+                  age = 20;
+                  name = "a";
+                  id = 2;
+                }
+                {
+                  age = 30;
+                  name = "a";
+                  id = 3;
+                }
+                {
+                  age = 30;
+                  name = "a";
+                  id = 1;
+                }
               ];
             in
-            (users |> byAgeThenNameThenId.sort |> std.List.map (u: "${toString u.age}:${u.name}:${toString u.id}"))
+            (
+              users
+              |> byAgeThenNameThenId.sort
+              |> std.List.map (u: "${toString u.age}:${u.name}:${toString u.id}")
+            )
             |> std.test.eq [
               "20:a:2"
               "30:a:1"
@@ -109,7 +139,9 @@
         isEven = x: x |> self.mod' 2 |> self.eq 0;
         isOdd = x: x |> self.mod' 2 |> self.ne 0;
         toString = builtins.toString;
-        toFloat = std.doc "Converts an `Int` to a `Float` explicitly (`42 |> Int.toFloat == 42.0`)." (x: x + 0.0);
+        toFloat = std.doc "Converts an `Int` to a `Float` explicitly (`42 |> Int.toFloat == 42.0`)." (
+          x: x + 0.0
+        );
         parse = std.doc "Parses a base-10 integer string into `Option<Int>`." (
           s:
           (s |> std.Value.lte std.String)

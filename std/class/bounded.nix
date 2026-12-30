@@ -17,8 +17,7 @@
 
             cases.std.Bounded = {
               conforms = B |> std.test.implements std.Bounded;
-              minIsLeast =
-                self.values |> std.test.forAll "std.Bounded.minIsLeast" (a: B.minBound |> B.lte a);
+              minIsLeast = self.values |> std.test.forAll "std.Bounded.minIsLeast" (a: B.minBound |> B.lte a);
               maxIsGreatest =
                 self.values |> std.test.forAll "std.Bounded.maxIsGreatest" (a: a |> B.lte B.maxBound);
               boundsOrdered = (B.minBound |> B.lte B.maxBound) |> std.test.ok;

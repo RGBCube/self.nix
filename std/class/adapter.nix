@@ -53,9 +53,9 @@
                 self.values
                 |> std.test.forAll "std.Adapter.composition" (
                   p:
-                  sameOn self.inputs
-                    (p |> A.adapt (std.Function.compose self.pre1 self.pre2) (std.Function.compose self.post1 self.post2))
-                    (p |> A.adapt self.pre1 self.post2 |> A.adapt self.pre2 self.post1)
+                  sameOn self.inputs (
+                    p |> A.adapt (std.Function.compose self.pre1 self.pre2) (std.Function.compose self.post1 self.post2)
+                  ) (p |> A.adapt self.pre1 self.post2 |> A.adapt self.pre2 self.post1)
                 );
             };
           }

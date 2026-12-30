@@ -28,15 +28,9 @@ in
     implicit = { };
   };
 
-  std.meta =
-    rawDoc
-      "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.meta` Self tree) to any value or Self object."
-      rawMeta;
+  std.meta = rawDoc "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.meta` Self tree) to any value or Self object." rawMeta;
 
-  std.doc =
-    rawDoc
-      "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object."
-      rawDoc;
+  std.doc = rawDoc "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object." rawDoc;
 
   std.isObject =
     rawDoc "Returns whether `value` is an evaluated Self object (carries `__mirror__`)."
@@ -45,13 +39,11 @@ in
   std.reflect =
     rawDoc
       "Returns the Self mirror (`{ baseStd; defs; origin; parent; path; root; meta; slots; }`) of an object."
-      (
-        value:
-        value.__mirror__ |> std.kernel.throwIf (!std.isObject value) "reflect: expected an object"
-      );
+      (value: value.__mirror__ |> std.kernel.throwIf (!std.isObject value) "reflect: expected an object");
 
   std.keysOf =
-    rawDoc "Returns the regular slot names of a Self object, or the attribute keys of a plain Nix attrset."
+    rawDoc
+      "Returns the regular slot names of a Self object, or the attribute keys of a plain Nix attrset."
       (value: if std.isObject value then (std.reflect value).slots.all else value |> std.Attrs.keys);
 
   std.pathOf = rawDoc "Renders an object's dotted lobby path (e.g. `.example.Color`)." (

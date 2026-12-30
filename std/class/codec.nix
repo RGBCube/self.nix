@@ -16,8 +16,7 @@
             cases.std.Codec = {
               conforms = self.target |> std.test.implements std.Codec;
               roundtrip =
-                self.values
-                |> std.test.forAll "std.Codec.roundtrip" (x: (x |> self.target.roundtrip) == x);
+                self.values |> std.test.forAll "std.Codec.roundtrip" (x: (x |> self.target.roundtrip) == x);
             };
           }
         )

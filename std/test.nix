@@ -42,8 +42,7 @@
             getTests = meta: (meta ? org.self.tests) |> std.Bool.thenSome meta.org.self.tests;
             m = std.reflect obj;
             path = std.pathOf obj;
-            ownTests =
-              getTests m.meta |> std.Option.mapOr std.List.empty (collectSuite path std.List.empty);
+            ownTests = getTests m.meta |> std.Option.mapOr std.List.empty (collectSuite path std.List.empty);
             slotTests =
               m.slots.meta
               |> std.Attrs.entries
@@ -85,8 +84,7 @@
             notOkPass = (false |> self.notOk) |> self.eq self.Outcome.Pass;
             notOkFail = (true |> self.notOk) |> self.fits self.Outcome.Fail;
             okWithMsg = (false |> self.okWith "boom") |> self.eq (self.Outcome.Fail "boom");
-            eqNe =
-              ((1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass) |> self.ok;
+            eqNe = ((1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass) |> self.ok;
             throwsNotThrows =
               (
                 (self.throws (throw "boom")) == self.Outcome.Pass
@@ -95,7 +93,9 @@
               )
               |> self.ok;
             fitsNotFits =
-              ((1 |> self.fits std.Int) == self.Outcome.Pass && ("a" |> self.notFits std.Int) == self.Outcome.Pass)
+              (
+                (1 |> self.fits std.Int) == self.Outcome.Pass && ("a" |> self.notFits std.Int) == self.Outcome.Pass
+              )
               |> self.ok;
             equivNotEquiv =
               (
@@ -125,10 +125,12 @@
               sample =
                 std.lobby
                 |> std.fork {
-                  probe = self.suite {
-                    good = true |> self.ok;
-                    bad = false |> self.okWith "nope";
-                  } <| { };
+                  probe =
+                    self.suite {
+                      good = true |> self.ok;
+                      bad = false |> self.okWith "nope";
+                    }
+                    <| { };
                 };
               report = self.run sample.probe;
             in
@@ -136,10 +138,11 @@
               !report.ok
               && report.passed == 1
               && report.failed == 1
-              && (std.List.head' report.failures) == {
-                name = ".probe:bad";
-                message = "nope";
-              }
+              &&
+                (std.List.head' report.failures) == {
+                  name = ".probe:bad";
+                  message = "nope";
+                }
             )
             |> self.ok;
           runThrowsOnFailure =
@@ -180,19 +183,22 @@
             }
           );
 
-        spec = std.doc "Attaches a reusable Self test specification prototype to an object mirror under `org.self.spec`." (
-          s: std.meta { org.self.spec = s; }
-        );
+        spec =
+          std.doc
+            "Attaches a reusable Self test specification prototype to an object mirror under `org.self.spec`."
+            (s: std.meta { org.self.spec = s; });
 
-        specOf = std.doc "Retrieves the reusable Self test specification prototype (`org.self.spec`) of `obj`." (
-          obj:
-          let
-            m = (std.reflect obj).meta;
-          in
-          (m ? org.self.spec)
-          |> std.Bool.thenSome m.org.self.spec
-          |> std.Option.expect' "test.specOf: ${std.pathOf obj} has no org.self.spec"
-        );
+        specOf =
+          std.doc "Retrieves the reusable Self test specification prototype (`org.self.spec`) of `obj`."
+            (
+              obj:
+              let
+                m = (std.reflect obj).meta;
+              in
+              (m ? org.self.spec)
+              |> std.Bool.thenSome m.org.self.spec
+              |> std.Option.expect' "test.specOf: ${std.pathOf obj} has no org.self.spec"
+            );
 
         okWith = std.doc "Asserts that a boolean is `true` with a custom failure message." (
           msg: cond: if cond then self.Outcome.Pass else self.Outcome.Fail msg
@@ -211,8 +217,7 @@
 
         ne = std.doc "Asserts `actual != unexpected` (`actual |> test.ne unexpected`)." (
           unexpected: actual:
-          actual != unexpected
-          |> self.okWith "expected value different from ${std.Value.describe unexpected}"
+          actual != unexpected |> self.okWith "expected value different from ${std.Value.describe unexpected}"
         );
 
         throws = std.doc "Asserts that forcing `expr` throws an evaluation error." (
@@ -225,7 +230,8 @@
 
         fits = std.doc "Asserts `a ⊑ b` in the value lattice (`a |> test.fits b`)." (
           super: sub:
-          sub |> std.Value.lte super
+          sub
+          |> std.Value.lte super
           |> self.okWith "expected ${std.Value.describe sub} ⊑ ${std.Value.describe super}"
         );
 
@@ -240,7 +246,8 @@
             "Asserts that object/module `obj` implements structural interface `iface` (`obj |> test.implements iface`)."
             (
               iface: obj:
-              obj |> std.Value.implements iface
+              obj
+              |> std.Value.implements iface
               |> self.okWith "expected ${std.Value.describe obj} to implement ${std.Value.describe iface}"
             );
 
@@ -255,7 +262,8 @@
 
         equiv = std.doc "Asserts `a ≡ b` in the value lattice (`a |> test.equiv b`)." (
           other: a:
-          a |> std.Value.eq other
+          a
+          |> std.Value.eq other
           |> self.okWith "expected ${std.Value.describe a} ≡ ${std.Value.describe other}"
         );
 
@@ -265,14 +273,16 @@
           |> self.okWith "expected ${std.Value.describe a} ≢ ${std.Value.describe other}"
         );
 
-        forAll = std.doc "Checks predicate `pred` across every element of `xs` (short-circuiting on first failure)." (
-          label: pred: xs:
-          xs
-          |> std.List.find (x: !pred x)
-          |> std.Option.mapOr self.Outcome.Pass (
-            x: self.Outcome.Fail "${label}: failed for ${std.Value.describe x}"
-          )
-        );
+        forAll =
+          std.doc "Checks predicate `pred` across every element of `xs` (short-circuiting on first failure)."
+            (
+              label: pred: xs:
+              xs
+              |> std.List.find (x: !pred x)
+              |> std.Option.mapOr self.Outcome.Pass (
+                x: self.Outcome.Fail "${label}: failed for ${std.Value.describe x}"
+              )
+            );
 
         forAllPairs = std.doc "Checks binary predicate `pred a b` across all pairs in `xs × xs`." (
           label: pred: xs:

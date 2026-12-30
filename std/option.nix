@@ -93,117 +93,117 @@
           filterable- = std.Filterable;
           traversable- = std.Traversable;
 
-        pure = self.Some;
-        empty = self.None;
-        filterMap = self.flatMap;
+          pure = self.Some;
+          empty = self.None;
+          filterMap = self.flatMap;
 
-        takeIf = std.doc "Returns `Some x` if `pred x` is true, else `None`." (
-          pred: x: pred x |> std.Bool.thenSome x
-        );
+          takeIf = std.doc "Returns `Some x` if `pred x` is true, else `None`." (
+            pred: x: pred x |> std.Bool.thenSome x
+          );
 
-        takeIfNot = std.doc "Returns `Some x` if `pred x` is false, else `None`." (
-          pred: x: pred x |> std.Bool.not |> std.Bool.thenSome x
-        );
+          takeIfNot = std.doc "Returns `Some x` if `pred x` is false, else `None`." (
+            pred: x: pred x |> std.Bool.not |> std.Bool.thenSome x
+          );
 
-        or =
-          other:
-          self.match {
-            Some = self.Some;
-            None = std.Function.const other;
-          };
-
-        fold =
-          init: f:
-          self.match {
-            Some = x: f init x;
-            None = std.Function.const init;
-          };
-
-        traverse =
-          A: f:
-          self.match {
-            Some = x: f x |> A.map self.Some;
-            None = std.Function.const (A.pure self.None);
-          };
-
-        and =
-          other:
-          self.match {
-            Some = std.Function.const other;
-            None = std.Function.const self.None;
-          };
-
-        xor =
-          other:
-          self.match {
-            Some =
-              value:
-              other
-              |> self.match {
-                Some = std.Function.const self.None;
-                None = std.Function.const (self.Some value);
-              };
-            None = std.Function.const other;
-          };
-
-        toResult =
-          std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Option.fromResult`)."
-          <| (
-            err:
+          or =
+            other:
             self.match {
-              Some = std.Result.Ok;
-              None = std.Function.const (std.Result.Err err);
-            }
-          );
+              Some = self.Some;
+              None = std.Function.const other;
+            };
 
-        fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.toResult`)." std.Result.toOption;
+          fold =
+            init: f:
+            self.match {
+              Some = x: f init x;
+              None = std.Function.const init;
+            };
 
-        First =
-          std.doc "Left-biased `Option` Reducible (keeps the first `Some`)."
-          <| std.object (
-            { self, std, ... }:
-            std.test.suite {
-              reducible- = std.test.specOf std.Reducible;
-              target = self;
-              values = [
-                std.Option.None
-                (std.Option.Some 1)
-                (std.Option.Some 2)
-              ];
-            }
-            <| {
-              reducible- = std.Reducible;
-              empty = std.Option.None;
-              append = std.Option.or;
-            }
-          );
+          traverse =
+            A: f:
+            self.match {
+              Some = x: f x |> A.map self.Some;
+              None = std.Function.const (A.pure self.None);
+            };
 
-        Last =
-          std.doc "Right-biased `Option` Reducible (keeps the last `Some`)."
-          <| std.object (
-            { self, std, ... }:
-            std.test.suite {
-              reducible- = std.test.specOf std.Reducible;
-              target = self;
-              values = [
-                std.Option.None
-                (std.Option.Some 1)
-                (std.Option.Some 2)
-              ];
-            }
-            <| {
-              reducible- = std.Reducible;
-              empty = std.Option.None;
-              append =
-                b: a:
-                b
-                |> std.Option.match {
-                  Some = std.Function.const b;
-                  None = std.Function.const a;
+          and =
+            other:
+            self.match {
+              Some = std.Function.const other;
+              None = std.Function.const self.None;
+            };
+
+          xor =
+            other:
+            self.match {
+              Some =
+                value:
+                other
+                |> self.match {
+                  Some = std.Function.const self.None;
+                  None = std.Function.const (self.Some value);
                 };
-            }
-          );
-      }
+              None = std.Function.const other;
+            };
+
+          toResult =
+            std.doc "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `Option.fromResult`)."
+            <| (
+              err:
+              self.match {
+                Some = std.Result.Ok;
+                None = std.Function.const (std.Result.Err err);
+              }
+            );
+
+          fromResult = std.doc "Converts `Result<T, E>` into `Option<T>`, discarding `Err` (dual of `Option.toResult`)." std.Result.toOption;
+
+          First =
+            std.doc "Left-biased `Option` Reducible (keeps the first `Some`)."
+            <| std.object (
+              { self, std, ... }:
+              std.test.suite {
+                reducible- = std.test.specOf std.Reducible;
+                target = self;
+                values = [
+                  std.Option.None
+                  (std.Option.Some 1)
+                  (std.Option.Some 2)
+                ];
+              }
+              <| {
+                reducible- = std.Reducible;
+                empty = std.Option.None;
+                append = std.Option.or;
+              }
+            );
+
+          Last =
+            std.doc "Right-biased `Option` Reducible (keeps the last `Some`)."
+            <| std.object (
+              { self, std, ... }:
+              std.test.suite {
+                reducible- = std.test.specOf std.Reducible;
+                target = self;
+                values = [
+                  std.Option.None
+                  (std.Option.Some 1)
+                  (std.Option.Some 2)
+                ];
+              }
+              <| {
+                reducible- = std.Reducible;
+                empty = std.Option.None;
+                append =
+                  b: a:
+                  b
+                  |> std.Option.match {
+                    Some = std.Function.const b;
+                    None = std.Function.const a;
+                  };
+              }
+            );
+        }
       )
     );
 }

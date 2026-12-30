@@ -18,7 +18,9 @@
               conforms = self.target |> std.test.implements std.Producer;
               identity =
                 self.values
-                |> std.test.forAll "std.Producer.identity" (v: (v |> self.target.map std.Function.id) |> std.cmp.eq v);
+                |> std.test.forAll "std.Producer.identity" (
+                  v: (v |> self.target.map std.Function.id) |> std.cmp.eq v
+                );
               composition =
                 self.values
                 |> std.test.forAll "std.Producer.composition" (

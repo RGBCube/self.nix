@@ -3,7 +3,8 @@
   std = std.object (
     { self, ... }:
     let
-      docOfMeta = meta: (meta ? org.markdown.documentation) |> self.Bool.thenSome meta.org.markdown.documentation;
+      docOfMeta =
+        meta: (meta ? org.markdown.documentation) |> self.Bool.thenSome meta.org.markdown.documentation;
     in
     {
       merge =
@@ -64,7 +65,8 @@
           (obj: (self.reflect obj).meta |> docOfMeta);
 
       aggregate =
-        std.doc "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), built on `std.reflect`."
+        std.doc
+          "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), built on `std.reflect`."
           (
             {
               select,
@@ -163,7 +165,8 @@
                 materialize =
                   keyPath: node:
                   let
-                    subNodes = node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> t.materialize (keyPath ++ [ key ]));
+                    subNodes =
+                      node.sub |> self.Attrs.mapWithKey (key: subTree: subTree |> t.materialize (keyPath ++ [ key ]));
                     items =
                       node.direct ++ (subNodes |> self.Attrs.values |> self.List.flatMap (subNode: subNode._items))
                       |> self.List.unique;

@@ -22,7 +22,9 @@
               conforms = F |> std.test.implements std.Filterable;
               identity =
                 self.values
-                |> std.test.forAll "std.Filterable.identity" (v: (v |> F.filterMap std.Option.Some) |> std.cmp.eq v);
+                |> std.test.forAll "std.Filterable.identity" (
+                  v: (v |> F.filterMap std.Option.Some) |> std.cmp.eq v
+                );
               mapConsistency =
                 self.values
                 |> std.test.forAll "std.Filterable.mapConsistency" (
@@ -31,7 +33,8 @@
               filterConsistency =
                 self.values
                 |> std.test.forAll "std.Filterable.filterConsistency" (
-                  v: (v |> F.filter self.pred) |> std.cmp.eq (v |> F.filterMap (x: self.pred x |> std.Bool.thenSome x))
+                  v:
+                  (v |> F.filter self.pred) |> std.cmp.eq (v |> F.filterMap (x: self.pred x |> std.Bool.thenSome x))
                 );
               compactConsistency =
                 self.values
@@ -58,19 +61,15 @@
 
         filter = pred: xs: xs |> self.filterMap (x: pred x |> std.Bool.thenSome x);
 
-        partition =
-          pred: xs:
-          {
-            matched = xs |> self.filter pred;
-            rest = xs |> self.filter (x: pred x |> std.Bool.not);
-          };
+        partition = pred: xs: {
+          matched = xs |> self.filter pred;
+          rest = xs |> self.filter (x: pred x |> std.Bool.not);
+        };
 
-        partitionMap =
-          f: xs:
-          {
-            ok = xs |> self.filterMap (x: f x |> std.Result.toOption);
-            err = xs |> self.filterMap (x: f x |> std.Result.toOptionErr);
-          };
+        partitionMap = f: xs: {
+          ok = xs |> self.filterMap (x: f x |> std.Result.toOption);
+          err = xs |> self.filterMap (x: f x |> std.Result.toOptionErr);
+        };
       }
     );
 }

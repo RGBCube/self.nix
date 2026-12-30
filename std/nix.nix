@@ -28,7 +28,8 @@
         pathBaseNameOf = (./nix.nix |> self.Path.baseNameOf) |> std.test.eq "nix.nix";
         pathJoin = ((./. |> self.Path.join "/nix.nix") == ./nix.nix) |> std.test.ok;
         pathReadLines =
-          (./nix.nix |> self.Path.readLines |> std.List.head) |> std.test.eq (std.Option.Some "{ std, ... }:");
+          (./nix.nix |> self.Path.readLines |> std.List.head)
+          |> std.test.eq (std.Option.Some "{ std, ... }:");
         pathToVfs =
           let
             dir = self.Path.toVfs ./.;
@@ -104,10 +105,7 @@
               readLines = std.doc "Reads `path` and splits into lines." (
                 path: builtins.readFile path |> std.String.lines
               );
-              readDir =
-                std.doc
-                  "Returns the directory entries of `path` as `{ <name> = \"regular\" | \"directory\" | \"symlink\" | \"unknown\"; }`."
-                  builtins.readDir;
+              readDir = std.doc "Returns the directory entries of `path` as `{ <name> = \"regular\" | \"directory\" | \"symlink\" | \"unknown\"; }`." builtins.readDir;
               dirOf = builtins.dirOf;
               baseNameOf = builtins.baseNameOf;
               join = std.doc "Joins a relative subpath onto `path` without copying to the store." (

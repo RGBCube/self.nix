@@ -9,10 +9,12 @@ let
   T = std.test;
   Number = std.Int |> V.join std.Float;
   open = fields: fields |> V.open;
-  opt = optional: V.Attrs {
-    inherit optional;
-    rest = std.Any;
-  };
+  opt =
+    optional:
+    V.Attrs {
+      inherit optional;
+      rest = std.Any;
+    };
   closedOpt = optional: V.Attrs { inherit optional; };
   prefix = elems: tail: V.List { inherit elems tail; };
 in
@@ -125,7 +127,13 @@ std.test.suite {
       (
         (1 |> V.join std.Int |> V.describe) == "std.Int"
         && (std.Int |> V.join 1 |> V.describe) == "std.Int"
-        && (1 |> V.join 2 |> V.join std.Int |> V.describe) == "std.Int"
+        &&
+          (
+            1
+            |> V.join 2
+            |> V.join std.Int
+            |> V.describe
+          ) == "std.Int"
       )
       |> T.ok;
   };
@@ -187,9 +195,34 @@ std.test.suite {
     boolNeBothNever = (B.ne true |> V.meet (B.ne false)) |> T.equiv std.Never;
 
     # Structural != bounds (`bounds.txtar:equals.cue`):
-    listNeAcceptsOther = [ 1 3 ] |> T.fits (B.ne [ 1 2 ]);
-    listNeRejectsSame = [ 1 2 ] |> T.notFits (B.ne [ 1 2 ]);
-    listNeInList = B.ne [ 1 2 ] |> T.fits std.List;
+    listNeAcceptsOther =
+      [
+        1
+        3
+      ]
+      |> T.fits (
+        B.ne [
+          1
+          2
+        ]
+      );
+    listNeRejectsSame =
+      [
+        1
+        2
+      ]
+      |> T.notFits (
+        B.ne [
+          1
+          2
+        ]
+      );
+    listNeInList =
+      B.ne [
+        1
+        2
+      ]
+      |> T.fits std.List;
     attrsNeAcceptsOther = { a = 2; } |> T.fits (B.ne { a = 1; });
     attrsNeRejectsSame = { a = 1; } |> T.notFits (B.ne { a = 1; });
     attrsNeInAttrs = B.ne { a = 1; } |> T.fits std.Attrs;
@@ -294,47 +327,195 @@ std.test.suite {
   attrs = {
     openEmpty = open { } |> T.fits (open { });
     openAllowsExtra1 = open { a = 1; } |> T.fits (open { });
-    openAllowsExtra2 = open { a = 1; b = 1; } |> T.fits (open { a = 1; });
-    openNested = open { s = open { a = 1; b = 2; }; } |> T.fits (open { s = open { a = 1; }; });
-    openMissingReq = open { } |> T.notFits (open { a = 1; });
-    openMissingReq2 = open { a = 1; } |> T.notFits (open { a = 1; b = 1; });
-    openMissingNested = open { s = open { }; } |> T.notFits (open { s = open { a = 1; }; });
+    openAllowsExtra2 =
+      open {
+        a = 1;
+        b = 1;
+      }
+      |> T.fits (open {
+        a = 1;
+      });
+    openNested =
+      open {
+        s = open {
+          a = 1;
+          b = 2;
+        };
+      }
+      |> T.fits (open {
+        s = open { a = 1; };
+      });
+    openMissingReq =
+      open { }
+      |> T.notFits (open {
+        a = 1;
+      });
+    openMissingReq2 =
+      open { a = 1; }
+      |> T.notFits (open {
+        a = 1;
+        b = 1;
+      });
+    openMissingNested =
+      open { s = open { }; }
+      |> T.notFits (open {
+        s = open { a = 1; };
+      });
 
     # Optional fields:
-    optNotSubsumedByOpenEmpty = open { } |> T.notFits (opt { foo = 1; });
+    optNotSubsumedByOpenEmpty =
+      open { }
+      |> T.notFits (opt {
+        foo = 1;
+      });
     openEmptySubsumesOpt = opt { foo = 1; } |> T.fits (open { });
-    reqSubsumesReq = open { foo = 1; } |> T.fits (open { foo = 1; });
-    optSubsumesReq = open { foo = 1; } |> T.fits (opt { foo = 1; });
-    optSubsumesOpt = opt { foo = 1; } |> T.fits (opt { foo = 1; });
-    reqNotSubsumesOpt = opt { foo = 1; } |> T.notFits (open { foo = 1; });
-    reqConflict = open { foo = 2; } |> T.notFits (open { foo = 1; });
-    optConflictReq = open { foo = 2; } |> T.notFits (opt { foo = 1; });
-    optConflictOpt = opt { foo = 2; } |> T.notFits (opt { foo = 1; });
-    reqConflictOpt = opt { foo = 2; } |> T.notFits (open { foo = 1; });
-    reqNumberSubsumes2 = open { foo = 2; } |> T.fits (open { foo = Number; });
-    optNumberSubsumes2 = open { foo = 2; } |> T.fits (opt { foo = Number; });
-    optNumberSubsumesOpt2 = opt { foo = 2; } |> T.fits (opt { foo = Number; });
-    reqNumberNotSubsumesOpt2 = opt { foo = 2; } |> T.notFits (open { foo = Number; });
-    req1NotSubsumesNumber = open { foo = Number; } |> T.notFits (open { foo = 1; });
-    opt1NotSubsumesNumber = open { foo = Number; } |> T.notFits (opt { foo = 1; });
-    opt1NotSubsumesOptNumber = opt { foo = Number; } |> T.notFits (opt { foo = 1; });
-    optTopEquivEmpty = open { } |> T.fits (opt { foo = std.Any; });
+    reqSubsumesReq =
+      open { foo = 1; }
+      |> T.fits (open {
+        foo = 1;
+      });
+    optSubsumesReq =
+      open { foo = 1; }
+      |> T.fits (opt {
+        foo = 1;
+      });
+    optSubsumesOpt =
+      opt { foo = 1; }
+      |> T.fits (opt {
+        foo = 1;
+      });
+    reqNotSubsumesOpt =
+      opt { foo = 1; }
+      |> T.notFits (open {
+        foo = 1;
+      });
+    reqConflict =
+      open { foo = 2; }
+      |> T.notFits (open {
+        foo = 1;
+      });
+    optConflictReq =
+      open { foo = 2; }
+      |> T.notFits (opt {
+        foo = 1;
+      });
+    optConflictOpt =
+      opt { foo = 2; }
+      |> T.notFits (opt {
+        foo = 1;
+      });
+    reqConflictOpt =
+      opt { foo = 2; }
+      |> T.notFits (open {
+        foo = 1;
+      });
+    reqNumberSubsumes2 =
+      open { foo = 2; }
+      |> T.fits (open {
+        foo = Number;
+      });
+    optNumberSubsumes2 =
+      open { foo = 2; }
+      |> T.fits (opt {
+        foo = Number;
+      });
+    optNumberSubsumesOpt2 =
+      opt { foo = 2; }
+      |> T.fits (opt {
+        foo = Number;
+      });
+    reqNumberNotSubsumesOpt2 =
+      opt { foo = 2; }
+      |> T.notFits (open {
+        foo = Number;
+      });
+    req1NotSubsumesNumber =
+      open { foo = Number; }
+      |> T.notFits (open {
+        foo = 1;
+      });
+    opt1NotSubsumesNumber =
+      open { foo = Number; }
+      |> T.notFits (opt {
+        foo = 1;
+      });
+    opt1NotSubsumesOptNumber =
+      opt { foo = Number; }
+      |> T.notFits (opt {
+        foo = 1;
+      });
+    optTopEquivEmpty =
+      open { }
+      |> T.fits (opt {
+        foo = std.Any;
+      });
 
     # Closed attrs (`value_test.go:1235-1315`):
     closedRejectsOpen = open { a = 1; } |> T.notFits { };
-    closedRejectsExtra = { a = 1; b = 2; } |> T.notFits { a = std.Int; };
-    closedInOpen = { a = 1; } |> T.fits (open { a = 1; });
-    closedExtraInOpen = { a = 1; b = 1; } |> T.fits (open { a = 1; });
-    closedEmptyNotInReq = { } |> T.notFits (open { a = 1; });
-    closedOptSubsumesClosedReq = { b = 1; } |> T.fits (closedOpt { b = 1; });
+    closedRejectsExtra =
+      {
+        a = 1;
+        b = 2;
+      }
+      |> T.notFits { a = std.Int; };
+    closedInOpen =
+      {
+        a = 1;
+      }
+      |> T.fits (open {
+        a = 1;
+      });
+    closedExtraInOpen =
+      {
+        a = 1;
+        b = 1;
+      }
+      |> T.fits (open {
+        a = 1;
+      });
+    closedEmptyNotInReq =
+      { }
+      |> T.notFits (open {
+        a = 1;
+      });
+    closedOptSubsumesClosedReq =
+      {
+        b = 1;
+      }
+      |> T.fits (closedOpt {
+        b = 1;
+      });
     closedReqNotSubsumesClosedOpt = closedOpt { b = 1; } |> T.notFits { b = 1; };
     openEmptySubsumesClosedEmpty = { } |> T.fits (open { });
     openEmptySubsumesClosedOpt = closedOpt { foo = 1; } |> T.fits (open { });
-    openOptSubsumesClosedEmpty = { } |> T.fits (opt { foo = 1; });
-    closedOptRejectsOtherClosedOpt = closedOpt { bar = 1; } |> T.notFits (closedOpt { foo = 1; });
-    openOptSubsumesOtherClosedOpt = closedOpt { bar = 1; } |> T.fits (opt { foo = 1; });
-    openOptSubsumesOtherClosedReq = { bar = 1; } |> T.fits (opt { foo = 1; });
-    disjClosedStruct = { a = 1; b = 2; } |> T.notFits ({ a = std.Int; } |> V.join std.String);
+    openOptSubsumesClosedEmpty =
+      { }
+      |> T.fits (opt {
+        foo = 1;
+      });
+    closedOptRejectsOtherClosedOpt =
+      closedOpt { bar = 1; }
+      |> T.notFits (closedOpt {
+        foo = 1;
+      });
+    openOptSubsumesOtherClosedOpt =
+      closedOpt { bar = 1; }
+      |> T.fits (opt {
+        foo = 1;
+      });
+    openOptSubsumesOtherClosedReq =
+      {
+        bar = 1;
+      }
+      |> T.fits (opt {
+        foo = 1;
+      });
+    disjClosedStruct =
+      {
+        a = 1;
+        b = 2;
+      }
+      |> T.notFits ({ a = std.Int; } |> V.join std.String);
 
     # Rest / homogeneous `std.Attrs T`:
     attrs4NotSubsumesInt = std.Attrs std.Int |> T.notFits (std.Attrs 4);
@@ -347,23 +528,40 @@ std.test.suite {
     closedEmptyRejectsAttrsInt = std.Attrs std.Int |> T.notFits { };
     closedARejectsAttrsInt =
       V.Attrs {
-        fields = { a = 1; };
+        fields = {
+          a = 1;
+        };
         rest = std.Int;
       }
       |> T.notFits { a = 1; };
     meetOpenAttrs =
-      (open { a = std.Int; } |> V.meet (open { b = std.String; }))
+      (
+        open { a = std.Int; }
+        |> V.meet (open {
+          b = std.String;
+        })
+      )
       |> T.equiv (open {
         a = std.Int;
         b = std.String;
       });
     meetClosedAndOpenCloses =
-      ({ a = std.Int; } |> V.meet (open { a = B.gt 0; })) |> T.equiv { a = B.gt 0; };
+      (
+        {
+          a = std.Int;
+        }
+        |> V.meet (open {
+          a = B.gt 0;
+        })
+      )
+      |> T.equiv { a = B.gt 0; };
     meetClosedMissingFieldNever = ({ a = std.Int; } |> V.meet { b = std.Int; }) |> T.equiv std.Never;
     meetOptionalDropsNever =
       (
         V.Attrs {
-          optional = { a = std.Int; };
+          optional = {
+            a = std.Int;
+          };
           rest = std.Any;
         }
         |> V.meet { }
@@ -376,7 +574,12 @@ std.test.suite {
     emptyEmpty = [ ] |> T.fits [ ];
     oneOne = [ 1 ] |> T.fits [ 1 ];
     twoNotOne = [ 2 ] |> T.notFits [ 1 ];
-    lenMismatch = [ 2 3 ] |> T.notFits [ 1 ];
+    lenMismatch =
+      [
+        2
+        3
+      ]
+      |> T.notFits [ 1 ];
     structElem = [ { b = "foo"; } ] |> T.fits [ { b = std.String; } ];
     listStructElem = [ { b = "foo"; } ] |> T.fits (std.List { b = std.String; });
     structElemReverse = [ { b = std.String; } ] |> T.notFits [ { b = "foo"; } ];
@@ -411,13 +614,34 @@ std.test.suite {
     listIntSubsumesPrefixInt = prefix [ 2 ] std.Int |> T.fits (std.List std.Int);
     listIntRejectsPrefixStr = prefix [ 2 ] std.String |> T.notFits (std.List std.Int);
     disjLists = std.List std.Int |> T.fits (std.List std.String |> V.join (std.List std.Int));
-    prefixHeterogeneous = [ "head" 1 2 ] |> T.fits (prefix [ std.String ] std.Int);
+    prefixHeterogeneous =
+      [
+        "head"
+        1
+        2
+      ]
+      |> T.fits (prefix [ std.String ] std.Int);
 
     nonEmptyRejectsEmpty = [ ] |> T.notFits (std.List.NonEmpty std.Int);
-    nonEmptyAccepts = [ 1 2 ] |> T.fits (std.List.NonEmpty std.Int);
+    nonEmptyAccepts =
+      [
+        1
+        2
+      ]
+      |> T.fits (std.List.NonEmpty std.Int);
     nonEmptyInList = std.List.NonEmpty std.Int |> T.fits (std.List std.Int);
     meetListAndTuple =
-      (std.List std.Int |> V.meet [ Number (B.gt 0) ]) |> T.equiv [ std.Int (B.gt 0) ];
+      (
+        std.List std.Int
+        |> V.meet [
+          Number
+          (B.gt 0)
+        ]
+      )
+      |> T.equiv [
+        std.Int
+        (B.gt 0)
+      ];
   };
 
   # --- Recursive / Coinductive Named Types (`value_test.go:1517-1575`) ---
@@ -431,8 +655,9 @@ std.test.suite {
       # #A: [...{ x: #A }], #B: [...{ x: #B }]
       TreeA = std.Function.fix (A: V.Named "test.TreeA" (std.List { x = A; }));
       TreeB = std.Function.fix (B': V.Named "test.TreeB" (std.List { x = B'; }));
-      TreeBOrInt =
-        std.Function.fix (B': V.Named "test.TreeBOrInt" (std.List ({ x = B'; } |> V.join std.Int)));
+      TreeBOrInt = std.Function.fix (
+        B': V.Named "test.TreeBOrInt" (std.List ({ x = B'; } |> V.join std.Int))
+      );
 
       # #A: { [string]: #A }, #B: { [string]: #B }
       MapA = std.Function.fix (A: V.Named "test.MapA" (std.Attrs A));
@@ -440,15 +665,24 @@ std.test.suite {
       MapBOrInt = std.Function.fix (B': V.Named "test.MapBOrInt" (std.Attrs (B' |> V.join std.Int)));
 
       # Mutual recursion: Even -> Odd -> Even
-      Mutual = std.Function.fix (
-        m:
-        {
-          A1 = V.Named "test.Mutual.A1" { next = m.A2; };
-          A2 = V.Named "test.Mutual.A2" (V.Attrs { optional = { next = m.A1; }; });
-          B1 = V.Named "test.Mutual.B1" { next = m.B2; };
-          B2 = V.Named "test.Mutual.B2" (V.Attrs { optional = { next = m.B1; }; });
-        }
-      );
+      Mutual = std.Function.fix (m: {
+        A1 = V.Named "test.Mutual.A1" { next = m.A2; };
+        A2 = V.Named "test.Mutual.A2" (
+          V.Attrs {
+            optional = {
+              next = m.A1;
+            };
+          }
+        );
+        B1 = V.Named "test.Mutual.B1" { next = m.B2; };
+        B2 = V.Named "test.Mutual.B2" (
+          V.Attrs {
+            optional = {
+              next = m.B1;
+            };
+          }
+        );
+      });
     in
     {
       recListEquiv = ListA |> T.equiv ListB;
@@ -461,10 +695,16 @@ std.test.suite {
       recMapSubWide = MapA |> T.fits MapBOrInt;
       recMapWideNotSub = MapBOrInt |> T.notFits MapA;
       mutualEquiv = Mutual.A1 |> T.equiv Mutual.B1;
-      recListConcrete = [ [ ] [ [ ] ] ] |> T.fits ListA;
+      recListConcrete =
+        [
+          [ ]
+          [ [ ] ]
+        ]
+        |> T.fits ListA;
       recListConcreteRejectsInt = [ [ 1 ] ] |> T.notFits ListA;
       recListWideAcceptsInt = [ [ 1 ] ] |> T.fits ListBOrInt;
-      namedOrInOr = V.Named "test.IntOrStr" (std.Int |> V.join std.String) |> T.fits (std.Int |> V.join std.String);
+      namedOrInOr =
+        V.Named "test.IntOrStr" (std.Int |> V.join std.String) |> T.fits (std.Int |> V.join std.String);
       recWideNotInNarrowOrBool = ListBOrInt |> T.notFits (ListA |> V.join std.Bool);
     };
 }

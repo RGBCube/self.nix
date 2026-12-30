@@ -61,7 +61,8 @@
               absorption =
                 self.values
                 |> std.test.forAllPairs "std.Lattice.absorption" (
-                  a: b: (a |> L.meet (a |> L.join b) |> L.eq a) |> std.Bool.and (a |> L.join (a |> L.meet b) |> L.eq a)
+                  a: b:
+                  (a |> L.meet (a |> L.join b) |> L.eq a) |> std.Bool.and (a |> L.join (a |> L.meet b) |> L.eq a)
                 );
             };
           }

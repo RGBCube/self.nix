@@ -14,8 +14,7 @@
 
             cases.std.Equatable = {
               conforms = self.target |> std.test.implements std.Equatable;
-              reflexivity =
-                self.values |> std.test.forAll "std.Equatable.reflexivity" (a: a |> self.target.eq a);
+              reflexivity = self.values |> std.test.forAll "std.Equatable.reflexivity" (a: a |> self.target.eq a);
               symmetry =
                 self.values
                 |> std.test.forAllPairs "std.Equatable.symmetry" (

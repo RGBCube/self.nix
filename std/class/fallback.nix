@@ -32,7 +32,9 @@
                 );
               leftCatch =
                 self.values
-                |> std.test.forAll "std.Fallback.leftCatch" (y: (F.pure self.x |> F.or y) |> std.cmp.eq (F.pure self.x));
+                |> std.test.forAll "std.Fallback.leftCatch" (
+                  y: (F.pure self.x |> F.or y) |> std.cmp.eq (F.pure self.x)
+                );
             };
           }
         )
