@@ -48,6 +48,11 @@
         cases = {
           rejectsFunction = std.test.throws ((x: x) |> self.encode);
           rejectsPath = std.test.throws (./json.nix |> self.encode);
+          encoderMapInput =
+            let
+              encOpt = self.mapInput org.nixos.nix.Null.fromOption;
+            in
+            (std.Option.None |> encOpt.encode) |> std.test.eq "null";
         };
       }
       <| {

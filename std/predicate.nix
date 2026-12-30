@@ -2,7 +2,7 @@
 {
   std.Predicate =
     std.doc ''
-      First-class predicates (`a -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Boolean `Lattice` (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
+      First-class predicates (`a -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Boolean algebra (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
     ''
     <| std.object (
       { self, std, ... }:
