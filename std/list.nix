@@ -13,6 +13,7 @@
           |> self.enumerate
           |> self.find ({ value, ... }: pred value |> std.Bool.not)
           |> std.Option.map ({ index, ... }: index);
+        ltCmp = a: b: a |> std.cmp.lt b;
       in
       std.test.suite {
         reducible- = std.test.specOf std.Reducible;
@@ -174,7 +175,7 @@
             2
             1
           ];
-        uniqueByKey =
+        uniqueBy =
           (
             [
               {
@@ -190,7 +191,7 @@
                 v = "c";
               }
             ]
-            |> self.uniqueByKey (x: x.k)
+            |> self.uniqueBy (std.Int |> std.Equatable.by (x: x.k)).eq
             |> self.map (x: x.v)
           )
           |> std.test.eq [
@@ -325,22 +326,26 @@
           <| self.length xs;
 
         findMap = f: self.fold std.Option.None (acc: x: acc |> std.Option.or (f x));
-        find = pred: self.findMap (x: pred x |> std.Bool.thenSome x);
+        find = pred: self.findMap (std.Option.takeIf pred);
 
         reverse =
           xs:
           let
-            lastIndex = self.length xs - 1;
+            len = self.length xs;
+            lastIndex = len |> std.Int.sub 1;
           in
-          self.generate (i: xs |> self.get' (lastIndex - i)) (lastIndex + 1);
+          self.generate (i: xs |> self.get' (lastIndex |> std.Int.sub i)) len;
 
         traverse =
-          A: f: self.fold (A.pure self.empty) (acc: x: A.pure (xs: v: xs ++ [ v ]) |> A.apply acc |> A.apply (f x));
+          A: f:
+          self.fold (A.pure self.empty) (
+            acc: x: A.pure (xs: v: xs |> self.append [ v ]) |> A.apply acc |> A.apply (f x)
+          );
 
         sortBy = std.doc "Sorts a list using a strict `<` comparator (`a: b: Bool`)." builtins.sort;
-        sort = std.doc "Sorts a list in ascending order using `<`." (self.sortBy (a: b: a < b));
+        sort = std.doc "Sorts a list in ascending order using `<`." (self.sortBy ltCmp);
 
-        last = xs: xs |> self.get (self.length xs - 1);
+        last = xs: xs |> self.get (self.length xs |> std.Int.sub 1);
         last' = xs: xs |> self.last |> std.Option.expect' "List.last': empty list";
 
         get' =
@@ -371,22 +376,16 @@
             lo = start |> std.Int.clamp 0 (self.length xs);
             hi = end |> std.Int.clamp lo (self.length xs);
           in
-          self.generate (i: xs |> self.get' (lo + i)) (hi - lo);
+          self.generate (i: xs |> self.get' (lo |> std.Int.add i)) (hi |> std.Int.sub lo);
 
-        take = n: xs: self.generate (i: xs |> self.get' i) (n |> std.Int.clamp 0 (self.length xs));
-        drop =
-          n: xs:
-          let
-            len = self.length xs;
-            k = n |> std.Int.clamp 0 len;
-          in
-          self.generate (i: xs |> self.get' (k + i)) (len - k);
+        take = n: self.slice 0 n;
+        drop = n: xs: xs |> self.slice n (self.length xs);
 
         init =
           xs:
-          self.isEmpty xs
-          |> std.Bool.not
-          |> std.Bool.thenSome (self.generate (i: xs |> self.get' i) (self.length xs |> std.Int.sub 1));
+          xs
+          |> std.Option.takeIfNot self.isEmpty
+          |> std.Option.map (self.slice 0 (self.length xs |> std.Int.sub 1));
         init' = xs: xs |> self.init |> std.Option.expect' "List.init': empty list";
 
         takeWhile = pred: xs: xs |> firstMismatch pred |> std.Option.mapOr xs (stop: xs |> self.take stop);
@@ -396,8 +395,8 @@
           start: end:
           self.generate (i: start |> std.Int.add i) ((end |> std.Int.sub start) |> std.Int.max 0);
 
-        pushFront = x: xs: [ x ] ++ xs;
-        pushBack = x: xs: xs ++ [ x ];
+        pushFront = x: xs: [ x ] |> self.append xs;
+        pushBack = x: self.append [ x ];
 
         update =
           index: f: xs:
@@ -423,55 +422,19 @@
             in
             acc |> std.Attrs.upsert k (existing |> self.append [ x ])
           );
-        sortByKey =
-          std.doc "Sorts a list in ascending order by extracted key (evaluated once per element)."
-            (
-              key: xs:
-              xs
-              |> self.map (value: {
-                key = key value;
-                inherit value;
-              })
-              |> self.sortBy (a: b: a.key < b.key)
-              |> self.map ({ value, ... }: value)
-            );
-
         isSortedBy =
           std.doc
             "Returns whether `xs` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt b a`)."
             (
               lt: xs:
-              let
-                len = self.length xs;
-              in
-              (len |> std.Int.lte 1)
-              |> std.Bool.or (
-                self.generate (i: lt (xs |> self.get' (i |> std.Int.add 1)) (xs |> self.get' i) |> std.Bool.not) (
-                  len |> std.Int.sub 1
-                )
-                |> self.all std.Function.id
-              )
+              xs
+              |> self.tail
+              |> std.Option.mapOr true (t: xs |> self.zip t |> self.all ({ fst, snd }: lt snd fst |> std.Bool.not))
             );
-        isSorted = std.doc "Returns whether `xs` is sorted in ascending order." (
-          self.isSortedBy (a: b: a < b)
-        );
-        isSortedByKey = std.doc "Returns whether `xs` is sorted in ascending order by extracted key." (
-          key: xs: xs |> self.map key |> self.isSorted
-        );
+        isSorted = std.doc "Returns whether `xs` is sorted in ascending order." (self.isSortedBy ltCmp);
 
         minBy' = lt: xs: xs |> self.minBy lt |> std.Option.expect' "List.minBy': empty list";
         min' = xs: xs |> self.min |> std.Option.expect' "List.min': empty list";
-        minByKey = std.doc "Returns the first element with the minimum extracted key as `Option`." (
-          key: xs:
-          xs
-          |> self.map (value: {
-            key = key value;
-            inherit value;
-          })
-          |> self.minBy (a: b: a.key < b.key)
-          |> std.Option.map ({ value, ... }: value)
-        );
-        minByKey' = key: xs: xs |> self.minByKey key |> std.Option.expect' "List.minByKey': empty list";
 
         maxBy = std.doc "Returns the first maximum element under strict `<` comparator `lt` as `Option`." (
           lt: xs:
@@ -482,19 +445,8 @@
           )
         );
         maxBy' = lt: xs: xs |> self.maxBy lt |> std.Option.expect' "List.maxBy': empty list";
-        max = std.doc "Returns the maximum element using `<` as `Option`." (self.maxBy (a: b: a < b));
+        max = std.doc "Returns the maximum element using `<` as `Option`." (self.maxBy ltCmp);
         max' = xs: xs |> self.max |> std.Option.expect' "List.max': empty list";
-        maxByKey = std.doc "Returns the first element with the maximum extracted key as `Option`." (
-          key: xs:
-          xs
-          |> self.map (value: {
-            key = key value;
-            inherit value;
-          })
-          |> self.maxBy (a: b: a.key < b.key)
-          |> std.Option.map ({ value, ... }: value)
-        );
-        maxByKey' = key: xs: xs |> self.maxByKey key |> std.Option.expect' "List.maxByKey': empty list";
 
         dedupBy =
           std.doc
@@ -528,18 +480,6 @@
         dedup = std.doc "Removes consecutive equal elements (`==`), keeping the first of each run." (
           self.dedupBy std.cmp.eq
         );
-        dedupByKey =
-          std.doc "Removes consecutive elements with equal extracted keys, keeping the first of each run."
-            (
-              key: xs:
-              xs
-              |> self.map (value: {
-                key = key value;
-                inherit value;
-              })
-              |> self.dedupBy (a: b: a.key |> std.cmp.eq b.key)
-              |> self.map ({ value, ... }: value)
-            );
 
         uniqueBy =
           std.doc
@@ -549,33 +489,6 @@
               self.fold self.empty (
                 acc: x: acc |> std.Function.applyIfNot (acc |> self.any (y: eq y x)) (self.append [ x ])
               )
-            );
-
-        uniqueByKey =
-          std.doc
-            "Removes duplicate elements anywhere in the list with equal extracted keys, keeping first occurrences."
-            (
-              key: xs:
-              (
-                xs
-                |>
-                  self.fold
-                    {
-                      seen = self.empty;
-                      out = self.empty;
-                    }
-                    (
-                      acc: x:
-                      let
-                        k = key x;
-                      in
-                      acc
-                      |> std.Function.applyIfNot (acc.seen |> self.contains k) (a: {
-                        seen = a.seen |> self.append [ k ];
-                        out = a.out |> self.append [ x ];
-                      })
-                    )
-              ).out
             );
 
         count = pred: self.fold 0 (c: x: c |> std.Function.applyIf (pred x) (std.Int.add 1));
@@ -596,23 +509,27 @@
           size: xs:
           (size |> std.Int.lte 0)
           |> std.Bool.branch self.empty (
-            self.generate (i: xs |> self.slice (i * size) ((i + 1) * size)) (
-              (self.length xs + size - 1) |> std.Int.div' size
+            self.generate (i: xs |> self.slice (i |> std.Int.mul size) ((i |> std.Int.add 1) |> std.Int.mul size)) (
+              (self.length xs |> std.Int.add size |> std.Int.sub 1) |> std.Int.div' size
             )
           );
 
         chunk' =
-          size: xs: xs |> self.chunk size |> std.kernel.throwIf (size <= 0) "List.chunk': size must be > 0";
+          size: xs:
+          xs |> self.chunk size |> std.kernel.throwIf (size |> std.Int.lte 0) "List.chunk': size must be > 0";
 
         window =
           size: xs:
           ((size |> std.Int.lte 0) |> std.Bool.or (self.length xs |> std.Int.lt size))
           |> std.Bool.branch self.empty (
-            self.generate (i: xs |> self.slice i (i + size)) (self.length xs - size + 1)
+            self.generate (i: xs |> self.slice i (i |> std.Int.add size)) (
+              self.length xs |> std.Int.sub size |> std.Int.add 1
+            )
           );
 
         window' =
-          size: xs: xs |> self.window size |> std.kernel.throwIf (size <= 0) "List.window': size must be > 0";
+          size: xs:
+          xs |> self.window size |> std.kernel.throwIf (size |> std.Int.lte 0) "List.window': size must be > 0";
       }
       )
     );

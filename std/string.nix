@@ -99,13 +99,34 @@
           in
           builtins.substring lo len s;
 
+        startsWith =
+          prefix: s:
+          let
+            lenP = self.length prefix;
+          in
+          (self.length s |> std.Int.gte lenP) |> std.Bool.and ((s |> self.slice 0 lenP) |> self.eq prefix);
+
+        endsWith =
+          suffix: s:
+          let
+            lenS = self.length s;
+            lenP = self.length suffix;
+          in
+          (lenS |> std.Int.gte lenP)
+          |> std.Bool.and ((s |> self.slice (lenS |> std.Int.sub lenP) lenS) |> self.eq suffix);
+
         stripStart =
           prefix: s:
-          (s |> self.startsWith prefix) |> std.Bool.thenSome (builtins.substring (self.length prefix) (-1) s);
+          (s |> self.startsWith prefix)
+          |> std.Bool.thenSome (s |> self.slice (self.length prefix) (self.length s));
         stripStart' =
           prefix: s:
           s |> self.stripStart prefix |> std.Option.expect' "String.stripStart': missing prefix '${prefix}'";
 
+        stripEnd =
+          suffix: s:
+          (s |> self.endsWith suffix)
+          |> std.Bool.thenSome (s |> self.slice 0 (self.length s |> std.Int.sub (self.length suffix)));
         stripEnd' =
           suffix: s:
           s |> self.stripEnd suffix |> std.Option.expect' "String.stripEnd': missing suffix '${suffix}'";
@@ -115,7 +136,7 @@
         toUpper = self.replaceMany lowerChars upperChars;
         toLower = self.replaceMany upperChars lowerChars;
 
-        chars = s: std.List.generate (i: builtins.substring i 1 s) (self.length s);
+        chars = s: std.List.generate (i: s |> self.slice i (i |> std.Int.add 1)) (self.length s);
 
         contains =
           sub: s:
@@ -127,12 +148,12 @@
             escapeRegex = self.replaceMany special (special |> std.List.map (c: "\\${c}"));
           in
           sep: s:
-          if self.isEmpty sep then
-            self.chars s
-          else
+          self.isEmpty sep
+          |> std.Bool.branch (self.chars s) (
             builtins.split (escapeRegex sep) s
             |> std.List.filter (std.Value.lte self)
-            |> std.List.map (org.nixos.nix.String.copyContextFrom s);
+            |> std.List.map (org.nixos.nix.String.copyContextFrom s)
+          );
 
         lines =
           std.doc
@@ -157,7 +178,7 @@
         words =
           s:
           builtins.split "[ \t\n\r]+" s
-          |> std.List.filter (x: (x |> std.Value.lte self) && !self.isEmpty x)
+          |> std.List.filter (x: (x |> std.Value.lte self) |> std.Bool.and (self.isEmpty x |> std.Bool.not))
           |> std.List.map (org.nixos.nix.String.copyContextFrom s);
 
         trimStart = trimMatch "[ \t\r\n]*(.*)";
