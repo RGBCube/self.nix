@@ -97,15 +97,11 @@
         Dual =
           std.document "Dual Reducible of `self` with flipped `combine` order."
           <| std.atom (
-            if self ? __dualOf__ then
-              self.__dualOf__
-            else
-              std.evaluate {
-                reducible- = std.Reducible;
-                __dualOf__ = std.atom self;
-                inherit (self) empty;
-                combine = right: left: right |> self.combine left;
-              }
+            std.evaluate {
+              reducible- = std.Reducible;
+              inherit (self) empty;
+              combine = right: left: right |> self.combine left;
+            }
           );
       }
     );

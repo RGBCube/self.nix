@@ -788,22 +788,18 @@ std.document ''
         from = self.build;
 
         invert = std.atom (
-          if self ? __invertOf__ then
-            self.__invertOf__
-          else
-            let
-              exchanged = self.run (_: {
-                to = std.Function.id;
-                from = std.Function.id;
-              }) adapters.Exchange;
-            in
-            builtins.seq exchanged (
-              std.evaluate {
-                optic- = std.Optic.prototype-;
-                __invertOf__ = std.atom self;
-                run = inner: adapter: adapter.adapt exchanged.from exchanged.to (inner adapter);
-              }
-            )
+          let
+            exchanged = self.run (_: {
+              to = std.Function.id;
+              from = std.Function.id;
+            }) adapters.Exchange;
+          in
+          builtins.seq exchanged (
+            std.evaluate {
+              optic- = std.Optic.prototype-;
+              run = inner: adapter: adapter.adapt exchanged.from exchanged.to (inner adapter);
+            }
+          )
         );
 
         # Unindexed update / read / traverse operations
