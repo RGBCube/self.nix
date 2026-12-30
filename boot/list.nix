@@ -12,6 +12,7 @@
       map = builtins.map;
 
       empty = [ ];
+      append = ys: xs: xs ++ ys;
       isEmpty = std.cmp.eq self.empty;
       pure = x: [ x ];
 
@@ -39,7 +40,7 @@
         };
 
       unique = self.fold self.empty (
-        acc: x: (acc |> self.contains x) |> std.Bool.branch acc (acc ++ [ x ])
+        acc: x: (acc |> self.contains x) |> std.Bool.branch acc (acc |> self.append [ x ])
       );
 
       minBy = std.doc "Returns the first minimum element under strict `<` comparator `lt` as `Option`." (
