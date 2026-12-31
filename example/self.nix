@@ -1,6 +1,6 @@
 # Pure Self delegation, Variants, and CUE-style value validation showcase (`example.*`, RFC 2606).
 { std }:
-std.object (
+std.define (
   example:
   std.test.suite {
     alice = example.alice.greeting |> std.test.eq "HELLO, ALICE!";
@@ -17,12 +17,12 @@ std.object (
     serviceEndpoint = example.service.endpoint.host |> std.test.eq "localhost";
   }
   <| {
-    traits.greeter = std.object (self: {
+    traits.greeter = std.define (self: {
       name = "world";
       greeting = "hello, ${self.name}";
     });
 
-    traits.french = std.object (self: {
+    traits.french = std.define (self: {
       name = "monde";
       greeting = "bonjour, ${self.name}";
     });
@@ -43,7 +43,7 @@ std.object (
       greeting = std.resend (prev: ">>> ${prev} <<<");
     };
 
-    charlie = std.object (self: {
+    charlie = std.define (self: {
       english- = example.traits.greeter;
       french- = example.traits.french;
       name = "charlie";
@@ -56,7 +56,7 @@ std.object (
       name = "ambiguous";
     };
 
-    http.Error = std.object (self: {
+    http.Error = std.define (self: {
       variant- = std.Value.Variant {
         inherit (self) NotFound Server;
       };
@@ -65,7 +65,7 @@ std.object (
       Server = std.Value.Data "example.http.Error.Server" std.String;
     });
 
-    app.Error = std.object (self: {
+    app.Error = std.define (self: {
       variant- = std.Value.Variant {
         http = example.http.Error;
         inherit (self) Io Cancelled;
@@ -79,7 +79,7 @@ std.object (
       std.document ''
         RGB or transparent color value.
       ''
-      <| std.object (self: {
+      <| std.define (self: {
         variant- = std.Value.Variant {
           inherit (self) Rgb Transparent;
         };

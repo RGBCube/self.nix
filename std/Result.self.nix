@@ -2,12 +2,12 @@
 std.document ''
   Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Chainable`, `Fallback`, `Traversable`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    chainable- = (std.metadataOf' std.Chainable).std.test.spec;
-    fallback- = (std.metadataOf' std.Fallback).std.test.spec;
-    traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
+    fallback- = (std.metadata.of' std.Fallback).std.test.spec;
+    traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
     target = self;
     values = [

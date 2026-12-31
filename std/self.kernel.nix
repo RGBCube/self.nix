@@ -1,8 +1,8 @@
 { std }:
 let
-  sandbox = std.evaluate (
-    std.object (sandbox: {
-      base = std.object (self: {
+  sandbox = std.object (
+    std.define (sandbox: {
+      base = std.define (self: {
         x = 1;
         rawY = 0;
         y = self.rawY |> std.Value.check' std.Integer;
@@ -19,7 +19,7 @@ let
         { maybePort = std.Option.None; }
         # Object overriding a leaf parent slot must evaluate as a real Self object:
         {
-          leafToObject = std.object (self: {
+          leafToObject = std.define (self: {
             a = 10;
             b = self.a + 5;
           });
@@ -64,14 +64,14 @@ let
         };
     })
   );
-  overlaid = std.evaluate {
+  overlaid = std.object {
     base- = sandbox;
     overlaidChild.x = std.resend (std.Integer.mul 2);
   };
 in
 {
-  evaluate =
-    std.document "Evaluates a standalone local Self root object from `definition` (zero implicit globals)."
+  object =
+    std.document "Instantiates a standalone local Self root object from `definition` (zero implicit globals); provides `is`, `mirror`, and `mirror'`."
     <| std.test.suite {
       resendChild = sandbox.child.x |> std.test.eq 11;
       overlayResend = overlaid.overlaidChild.x |> std.test.eq 22;
@@ -79,10 +79,10 @@ in
       templateMethodRejects = std.test.throws sandbox.badValue.y;
       unguardedParentOverride = sandbox.child.openSlot |> std.test.eq "anything-goes-in-self";
       objectOverridesLeafParent =
-        std.isObject sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15 |> std.test.ok;
+        std.object.is sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15 |> std.test.ok;
       resendUnwrapsChildOutOfChildren =
         let
-          mirror = std.mirrorOf' sandbox.unwrappedChild;
+          mirror = std.object.mirror' sandbox.unwrappedChild;
         in
         sandbox.unwrappedChild.sub == 5 && !mirror.slots.sub.child or false |> std.test.ok;
       atomicTaggedReplacement = sandbox.child.maybePort |> std.test.eq std.Option.None;
@@ -93,28 +93,28 @@ in
       incompleteChainableFails =
         !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
       implicitAtomsPresent =
-        std.isObject std.atom.implicit
+        std.object.is std.atom.implicit
         && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
         && (std.atom.implicit |> std.Attrs.containsKey "tag")
         && (std.atom.implicit |> std.Attrs.containsKey "derivation")
         |> std.test.ok;
       metadataTree =
         let
-          mirror = std.mirrorOf' sandbox.metadataDoc;
+          mirror = std.object.mirror' sandbox.metadataDoc;
         in
-        std.documentOf sandbox.metadataDoc == std.Option.Some "Custom doc"
+        std.document.of sandbox.metadataDoc == std.Option.Some "Custom doc"
         && mirror.metadata.org.example.tag == "v1"
         && mirror.slots.slot.metadata.org.markdown.documentation == "Slot A"
         && !mirror.slots.pruned ? metadata
         # Child object metadata lives only on `child.__mirror`, not duplicated on the parent's slot entry:
         && !mirror.slots.nested ? metadata
         && mirror.slots.nested.child or false
-        && std.documentOf sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
+        && std.document.of sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
         |> std.test.ok;
       mirrorSlotsShape =
         let
-          sample = std.evaluate (
-            std.object (root: {
+          sample = std.object (
+            std.define (root: {
               base = {
                 greeting = "hi";
                 label = "base";
@@ -143,7 +143,7 @@ in
               };
               fromOtherRoot = {
                 sub- =
-                  (std.evaluate {
+                  (std.object {
                     sub = {
                       foreign = 1;
                     };
@@ -154,10 +154,10 @@ in
               };
             })
           );
-          mirror = std.mirrorOf' sample.child;
-          grandchildMirror = std.mirrorOf' sample.grandchild;
-          foreignMirror = std.mirrorOf' sample.fromOtherRoot;
-          sameRootMirror = std.mirrorOf' sample.fromSameRoot;
+          mirror = std.object.mirror' sample.child;
+          grandchildMirror = std.object.mirror' sample.grandchild;
+          foreignMirror = std.object.mirror' sample.fromOtherRoot;
+          sameRootMirror = std.object.mirror' sample.fromSameRoot;
         in
         (mirror.slots |> std.debug.inspect) == {
           base- = {
@@ -222,14 +222,14 @@ in
             "name"
             "nested"
           ]
-        && std.isObject sample.child.__internal
+        && std.object.is sample.child.__internal
         && sample.child.__internal.value == 7
-        && !std.isObject sample.child.__raw
+        && !std.object.is sample.child.__raw
         && sample.child.__raw.raw
         |> std.test.ok;
       mirrorIsLocal =
         let
-          mirror = std.mirrorOf' sandbox.metadataDoc;
+          mirror = std.object.mirror' sandbox.metadataDoc;
         in
         (mirror |> std.Attrs.keys) == [
           "metadata"
@@ -240,16 +240,16 @@ in
         |> std.test.ok;
       pathOfIsRootRelativeAndCycleFree =
         let
-          sample = std.evaluate (
-            std.object (root: {
+          sample = std.object (
+            std.define (root: {
               base = {
                 value = 1;
               };
-              probe = std.object (self: {
+              probe = std.define (self: {
                 base- = root.base;
                 ownPath = std.Path.of' self;
                 conditional = std.when (std.Path.of' self == [ "probe" ]) 42;
-                nested = std.object (nestedSelf: {
+                nested = std.define (nestedSelf: {
                   ownPath = std.Path.of' nestedSelf;
                 });
               });
@@ -267,7 +267,7 @@ in
           ]
         && std.Path.of' sample.probe.base- == [ "probe" ]
         &&
-          std.Path.of' (std.metadataOf' sample.probe) == [
+          std.Path.of' (std.metadata.of' sample.probe) == [
             "probe"
             "__metadata"
           ]
@@ -279,7 +279,7 @@ in
         |> std.test.ok;
       mirrorIsSealedAndDeepSeqSafe =
         let
-          isolated = std.evaluate {
+          isolated = std.object {
             boom = throw "must not force sibling";
             child = {
               value = 42;
@@ -290,37 +290,37 @@ in
           mirrorIsFunction = isolated.child.__mirror |> std.test.fits std.Function;
           rejectsEmptyKey = std.test.throws (isolated.child.__mirror { });
           rejectsForgedKey = std.test.throws (isolated.child.__mirror { _ = _: null; });
-          rejectsFakeMirrorLambda = !std.isObject { __mirror = value: value; } |> std.test.ok;
+          rejectsFakeMirrorLambda = !std.object.is { __mirror = value: value; } |> std.test.ok;
           rejectsEchoMirrorLambda =
-            !std.isObject {
+            !std.object.is {
               __mirror = candidate: {
                 token = candidate;
                 payload = { };
               };
             }
             |> std.test.ok;
-          rejectsThrowingMirrorLambda = !std.isObject { __mirror = _: throw "boom"; } |> std.test.ok;
-          mirrorOfNonObjectReturnsNone = std.mirrorOf 42 |> std.test.eq std.Option.None;
-          mirrorOfBangRejectsNonObject = std.test.throws (std.mirrorOf' 42);
-          metadataOfNonObjectReturnsNone = std.metadataOf 42 |> std.test.eq std.Option.None;
-          documentOfNonObjectReturnsNone = std.documentOf 42 |> std.test.eq std.Option.None;
+          rejectsThrowingMirrorLambda = !std.object.is { __mirror = _: throw "boom"; } |> std.test.ok;
+          mirrorOfNonObjectReturnsNone = std.object.mirror 42 |> std.test.eq std.Option.None;
+          mirrorOfBangRejectsNonObject = std.test.throws (std.object.mirror' 42);
+          metadataOfNonObjectReturnsNone = std.metadata.of 42 |> std.test.eq std.Option.None;
+          documentOfNonObjectReturnsNone = std.document.of 42 |> std.test.eq std.Option.None;
           deepSeqSafe = isolated.child.value |> std.seq.deep isolated.child |> std.test.eq 42;
         };
       overlayReRootsScope =
         let
-          base = std.evaluate (
-            std.object (root: {
+          base = std.object (
+            std.define (root: {
               num = 1;
               read = {
                 value = root.num;
               };
             })
           );
-          layer1 = std.evaluate {
+          layer1 = std.object {
             base- = base;
             num = 10;
           };
-          layer2 = std.evaluate {
+          layer2 = std.object {
             base- = layer1;
             num = std.resend (prev: prev + 89);
           };
@@ -328,11 +328,11 @@ in
         base.read.value == 1 && layer1.read.value == 10 && layer2.read.value == 99 |> std.test.ok;
       atomAndObjectIdempotent =
         let
-          local = std.evaluate {
+          local = std.object {
             atomValue = std.atom (std.atom 42);
             lazyAtom = std.atom (throw "lazy");
-            obj = std.object (
-              std.object (_: {
+            obj = std.define (
+              std.define (_: {
                 value = 7;
               })
             );
@@ -342,9 +342,9 @@ in
         |> std.test.ok;
       moduleScopeConfinesAmbientBuiltinsAndOperators = {
         builtinsHiddenAndAtomic =
-          !std.isObject std.__builtins
+          !std.object.is std.__builtins
           && !(std |> std.Attrs.containsKey "__builtins")
-          && !(std.mirrorOf' std).slots ? __builtins
+          && !(std.object.mirror' std).slots ? __builtins
           |> std.test.ok;
         ambientBuiltinsDenied = std.test.throws builtins.isInt;
         ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });
@@ -359,5 +359,11 @@ in
         unaryNegAllowed = -5 |> std.test.eq (std.Integer.neg 5);
       };
     }
-    <| std.kernel.evaluate;
+    <|
+      std.callable std.kernel.object
+      // {
+        is = std.document "Returns whether `value` is an evaluated Self object (carries a valid sealed `__mirror`)." std.kernel.isObject;
+        mirror = std.document "Returns the local Self mirror (`Option { metadata; path; slots; }`) of `value` (`None` for non-objects)." std.kernel.mirrorOf;
+        mirror' = std.document "Returns the local Self mirror (`{ metadata; path; slots; }`) of an object, throwing on non-objects." std.kernel.mirrorOf';
+      };
 }

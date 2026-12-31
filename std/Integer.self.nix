@@ -2,11 +2,11 @@
 std.document ''
   Signed integer type (`Numeric`, `Steppable`, `Orderable`, `Sum`/`Product` Reducibles) and integer operations.
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    numeric- = (std.metadataOf' std.Numeric).std.test.spec;
-    steppable- = (std.metadataOf' std.Steppable).std.test.spec;
+    numeric- = (std.metadata.of' std.Numeric).std.test.spec;
+    steppable- = (std.metadata.of' std.Steppable).std.test.spec;
     target = self;
     values = [
       (-5)

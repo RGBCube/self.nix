@@ -2,12 +2,12 @@
 std.document ''
   Self-aware debugging, provenance-annotated inspection, tracing, and warning helpers (`inspect`, `trace*`, `warn*`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
     inspectAnnotatesProvenance =
-      (std.evaluate (
-        std.object (root: {
+      (std.object (
+        std.define (root: {
           base = {
             inherited = 1;
             overridden = 10;
@@ -34,8 +34,8 @@ std.document ''
       };
 
     inspectShowsAmbiguousParents =
-      (std.evaluate (
-        std.object (root: {
+      (std.object (
+        std.define (root: {
           first = {
             value = 1;
           };
@@ -54,8 +54,8 @@ std.document ''
       };
 
     inspectFallsBackToParentSlotNameForLocalRoot =
-      std.evaluate {
-        base- = std.evaluate {
+      std.object {
+        base- = std.object {
           inherited = 1;
         };
         own = 2;
@@ -141,7 +141,7 @@ std.document ''
       std.document ''
         Unwraps Self objects into plain `:p`-safe Nix data with slot provenance annotations (`inherited from`, `resent from`, `overrides`), stripping `__mirror` and `parent-` views, catching throwing slots, and capping recursion at depth 4; call `std.debug.inspect.withDepth <depth>` to override.
       ''
-      <| std.object (
+      <| std.define (
         inspectSelf:
         std.callable (inspectSelf.withDepth 4)
         // {
@@ -193,7 +193,7 @@ std.document ''
                     |> std.Option.mapOr "<error>" (
                       raw:
                       raw
-                      |> std.mirrorOf
+                      |> std.object.mirror
                       |>
                         std.Option.mapOr
                           (
@@ -281,7 +281,7 @@ std.document ''
       std.document ''
         Deep-forces and traces `std.debug.inspect value` to stderr and returns `value`; call `std.debug.traceInspect.withDepth <depth>` to override depth.
       ''
-      <| std.object (
+      <| std.define (
         traceSelf:
         std.callable (traceSelf.withDepth 4)
         // {
@@ -302,7 +302,7 @@ std.document ''
       std.document ''
         Wraps `fn` to trace `{ fn = label; input; output; }` (inspected to depth 4) on each call; call `std.debug.traceCall.withDepth <depth> label fn` to override.
       ''
-      <| std.object (
+      <| std.define (
         traceSelf:
         std.callable (traceSelf.withDepth 4)
         // {

@@ -6,7 +6,7 @@ std.document ''
   no string path joining, and no upward `..`/`dirOf` escape. Host Nix directories mount into `std.Filesystem`
   via `org.nixos.nix.Path.toFilesystem`.
 ''
-<| std.object (
+<| std.define (
   self:
   let
     memTree = self.dir {
@@ -77,7 +77,7 @@ std.document ''
     keysExcludeInternal = memTree.nested |> std.Attrs.keys |> std.test.eq [ "a.b.self.nix" ];
     discoverInMemory =
       let
-        mounted = std.evaluate { mem = self.discover memTree; };
+        mounted = std.object { mem = self.discover memTree; };
       in
       mounted.mem.root == 1
       && mounted.mem.extra == 2
@@ -95,7 +95,7 @@ std.document ''
     File =
       std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
       <| std.metadata { std.Filesystem.kind = "file"; }
-      <| std.object (self: {
+      <| std.define (self: {
         read = std.Value.abstract std.String;
         readTrimmed = std.atom (
           let
@@ -116,7 +116,7 @@ std.document ''
         (
           std.Function.applyIfNotBy self.isFile (
             spec:
-            std.evaluate (
+            std.object (
               std.metadata { std.Filesystem.kind = "file"; }
               <| ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
             )
@@ -129,7 +129,7 @@ std.document ''
         (
           std.Function.applyIfNotBy self.isDir (
             entries:
-            std.evaluate (
+            std.object (
               std.metadata { std.Filesystem.kind = "dir"; }
               <| ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
             )
@@ -139,14 +139,14 @@ std.document ''
     isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
       node:
       node
-      |> std.metadataOf
+      |> std.metadata.of
       |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "file")
     );
 
     isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
       node:
       node
-      |> std.metadataOf
+      |> std.metadata.of
       |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "dir")
     );
 

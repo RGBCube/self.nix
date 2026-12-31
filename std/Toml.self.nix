@@ -2,10 +2,10 @@
 std.document ''
   TOML document value (top-level table of `Toml.Value`s, no `null`) and `Decoder` (`decode'`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    decoder- = (std.metadataOf' std.Decoder).std.test.spec;
+    decoder- = (std.metadata.of' std.Decoder).std.test.spec;
     target = self;
     values = [ ];
 

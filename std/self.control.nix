@@ -4,11 +4,11 @@
     std.document ''
       Applicable producer trait (`producer-`): `pure` + `apply` (`wrappedFn |> apply wrapped`), deriving `map`, `lift2`, `product`, `keepLeft`, `keepRight`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          producer- = (std.metadataOf' std.Producer).std.test.spec;
+        std.define (self: {
+          producer- = (std.metadata.of' std.Producer).std.test.spec;
           sample = std.Value.abstract std.Any;
           lifted1 = std.Value.abstract std.Any;
           lifted2 = std.Value.abstract std.Any;
@@ -72,11 +72,11 @@
       Left-biased fallback on applicable producers (`applicable-`): `or` (`left |> or right`), deriving `firstOf`.
       Obeys Left Catch (`pure value |> or fallback == pure value`): a direct success short-circuits and keeps the left side.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+        std.define (self: {
+          applicable- = (std.metadata.of' std.Applicable).std.test.spec;
 
           cases.std.Fallback = {
             conforms = self.target |> std.test.implements std.Fallback;
@@ -128,11 +128,11 @@
     std.document ''
       Left-biased fallback with an empty identity (`fallback-`): `empty` + `or` (`left |> or right`), deriving `guard` and `anyOf`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          fallback- = (std.metadataOf' std.Fallback).std.test.spec;
+        std.define (self: {
+          fallback- = (std.metadata.of' std.Fallback).std.test.spec;
 
           cases.std.FallbackEmpty = {
             conforms = self.target |> std.test.implements std.FallbackEmpty;
@@ -181,11 +181,11 @@
     std.document ''
       Sequential chaining trait (`applicable-`): `pure` + `flatMap` (`wrapped |> flatMap fn`), deriving `apply`, `flatten`, `composeChain`, `pipeChain`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+        std.define (self: {
+          applicable- = (std.metadata.of' std.Applicable).std.test.spec;
           bind1 = std.Value.abstract std.Function;
           bind2 = std.Value.abstract std.Function;
 
@@ -238,11 +238,11 @@
     std.document ''
       Transparent identity functor (`Chainable`, `Traversable`): no wrapper or effect (`pure`, `map`, `flatMap`, `fold`, `traverse`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.suite {
-        chainable- = (std.metadataOf' std.Chainable).std.test.spec;
-        traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        chainable- = (std.metadata.of' std.Chainable).std.test.spec;
+        traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
         target = self;
         values = [
@@ -276,11 +276,11 @@
     std.document ''
       Constant functor (`Applicable`, `Traversable`) carrying a `Reducible` accumulator while ignoring value transformations (`std.Const reducible`, defaulting to `std.List`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.suite {
-        applicable- = (std.metadataOf' std.Applicable).std.test.spec;
-        traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        applicable- = (std.metadata.of' std.Applicable).std.test.spec;
+        traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
         target = self;
         values = [
@@ -320,7 +320,7 @@
         std.merge
           (std.callable (
             reducible:
-            std.evaluate {
+            std.object {
               const- = self;
               inherit reducible;
             }

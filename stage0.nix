@@ -4,7 +4,7 @@ directory:
   let
     lobby' = lobby (builtins.functionArgs lobby |> builtins.mapAttrs (key: _: lobby'.${key}));
   in
-  lobby'.std.kernel.evaluate (
+  lobby'.std.kernel.object (
     lobby'.std.kernel.discover directory |> lobby'.std.kernel.expression.merge { stage0- = lobby'; }
   )
 )
@@ -310,11 +310,8 @@ directory:
             kindOf = value: value.__self;
             isKind = kind: value: std.kernel.expression.is value && std.kernel.expression.kindOf value == kind;
             empty = std.kernel.expression.make "empty" { };
-            object = std.Function.applyIfNotBy (std.kernel.expression.isKind "object") (
-              fn: std.kernel.expression.make "object" { inherit fn; }
-            );
-            module = std.Function.applyIfNotBy (std.kernel.expression.isKind "module") (
-              fn: std.kernel.expression.make "module" { inherit fn; }
+            define = std.Function.applyIfNotBy (std.kernel.expression.isKind "define") (
+              fn: std.kernel.expression.make "define" { inherit fn; }
             );
             merge =
               right: left:
@@ -374,12 +371,8 @@ directory:
                 kind = "attrs";
                 inherit value;
               };
-              object = fn: {
-                kind = "object";
-                inherit fn;
-              };
-              module = fn: {
-                kind = "module";
+              define = fn: {
+                kind = "define";
                 inherit fn;
               };
               resend = fn: {
@@ -392,7 +385,7 @@ directory:
               };
             };
 
-            isObject = { body, ... }: body.kind == "attrs" || body.kind == "object" || body.kind == "module";
+            isObject = { body, ... }: body.kind == "attrs" || body.kind == "define";
             isResend = { body, ... }: body.kind == "resend";
 
             lessDepth = left: right: left.parentDepth < right.parentDepth;
@@ -477,8 +470,7 @@ directory:
                   (
                     std.Attrs.get (std.kernel.expression.kindOf value) {
                       empty = std.List.empty;
-                      object = [ (entry (std.kernel.definition.body.object value.fn)) ];
-                      module = [ (entry (std.kernel.definition.body.module value.fn)) ];
+                      define = [ (entry (std.kernel.definition.body.define value.fn)) ];
                       resend = [ (entry (std.kernel.definition.body.resend value.fn)) ];
                       atom = [
                         (entry (
@@ -551,11 +543,8 @@ directory:
                         (
                           std.Option.Some {
                             value =
-                              std.Attrs.get winner.body.kind {
-                                object = std.kernel.expression.object winner.body.fn;
-                                module = std.kernel.expression.module winner.body.fn;
-                              }
-                              |> std.Option.unwrapOr winner.body.value;
+                              winner.body.kind == "define"
+                              |> std.Bool.branch (std.kernel.expression.define winner.body.fn) winner.body.value;
                             inherit (winner) parentDepth;
                           }
                         )
@@ -579,348 +568,316 @@ directory:
           mirrorOf' =
             value: std.kernel.mirrorOf value |> std.Option.expect' "std.kernel.mirrorOf': expected an object";
 
-          evaluate =
+          object =
             definition:
             let
               rootIdentity = freshIdentity null;
-            in
-            std.Function.fix (
-              rootObject:
-              let
-                root = {
-                  object = rootObject;
-                  identity = rootIdentity;
+
+              parentPath =
+                ownerPath: slotName: target:
+                mirror.private target
+                |> std.Option.filter (private: private.root.identity == rootIdentity)
+                |> std.Option.flatMap (std.Function.const (std.Path.of target))
+                |> std.Option.unwrapOr (ownerPath ++ [ slotName ]);
+
+              collectLayers =
+                self: path: definitions:
+                let
+                  expand = std.List.flatMap (
+                    entry:
+                    entry.body.kind == "define"
+                    |> std.Bool.branch (
+                      entry.body.fn self
+                      |> std.kernel.definition.flatten {
+                        inherit (entry) parentDepth source;
+                      }
+                      |> expand
+                      |> std.kernel.definition.attachMetadata entry.metadata
+                    ) [ entry ]
+                  );
+
+                  # Self 3.0 diamond rule: walk the parent DAG and deduplicate visits to the same evaluated
+                  # ancestor object (by per-object identity token), keeping its deepest topological depth so
+                  # descendants always override their ancestors.
+                  collectTree =
+                    baseParentDepth: currentPath: currentDefinitions:
+                    let
+                      expanded = currentDefinitions |> expand;
+                      resolvedParents =
+                        expanded
+                        |> std.kernel.slot.names
+                        |> std.List.filter std.kernel.slot.isParent
+                        |> std.List.filterMap (
+                          slotName:
+                          expanded
+                          |> std.kernel.slot.definitions slotName
+                          |> std.kernel.definition.resolveWith (currentPath ++ [ slotName ])
+                          |> std.Option.map (resolved: {
+                            name = slotName;
+                            value = {
+                              inherit (resolved) parentDepth;
+                              target = resolved.value;
+                            };
+                          })
+                        )
+                        |> std.Attrs.fromEntries;
+
+                      parentNodes =
+                        resolvedParents
+                        |> std.Attrs.entries
+                        |> std.List.flatMap (
+                          { name, value }:
+                          let
+                            childParentDepth = baseParentDepth + value.parentDepth + 1;
+                            targetPath = value.target |> parentPath currentPath name;
+                            subtree = collectTree childParentDepth targetPath (std.kernel.definition.ofParent value);
+                            ownDepth =
+                              subtree.expanded
+                              |> std.List.map ({ parentDepth, ... }: parentDepth)
+                              |> std.List.min
+                              |> std.Option.unwrapOr 0;
+                          in
+                          [
+                            {
+                              identity = mirror.private value.target |> std.Option.map ({ identity, ... }: identity);
+                              parentDepth = childParentDepth;
+                              entries =
+                                subtree.expanded
+                                |> std.List.map (
+                                  entry:
+                                  entry
+                                  // {
+                                    source = std.Option.Some (
+                                      entry.parentDepth == ownDepth
+                                      |> std.Bool.branch targetPath (entry.source |> std.Option.unwrapOr targetPath)
+                                    );
+                                  }
+                                );
+                            }
+                          ]
+                          ++ subtree.parentNodes
+                        );
+                    in
+                    {
+                      inherit expanded resolvedParents parentNodes;
+                    };
+
+                  deduplicateParents = std.List.fold std.List.empty (
+                    acc: node:
+                    node.identity != std.Option.None
+                    && (acc |> std.List.any (existing: existing.identity == node.identity))
+                    |> std.Bool.branch (
+                      acc
+                      |> std.List.map (
+                        existing:
+                        existing.identity == node.identity && existing.parentDepth < node.parentDepth
+                        |> std.Bool.branch node existing
+                      )
+                    ) (acc ++ [ node ])
+                  );
+
+                  tree = collectTree 0 path definitions;
+                  parentLayers =
+                    tree.parentNodes
+                    |> deduplicateParents
+                    |> std.List.flatMap (
+                      node:
+                      node.entries
+                      |> std.List.map (entry: entry // { parentDepth = entry.parentDepth + node.parentDepth; })
+                    );
+                in
+                {
+                  inherit (tree) expanded resolvedParents;
+                  layers = tree.expanded ++ parentLayers;
                 };
 
-                expandModule =
-                  entry:
-                  entry.body.kind == "module"
-                  |> std.Bool.branch (
-                    entry.body.fn
-                    |> std.Function.callWith root.object
-                    |> std.kernel.definition.flatten {
-                      inherit (entry) parentDepth metadata source;
-                    }
-                  ) [ entry ];
+              instantiate =
+                {
+                  self,
+                  path,
+                  identity,
+                  definitions,
+                }:
+                let
+                  collected = definitions |> collectLayers self path;
+                  inherit (collected) layers;
 
-                parentPath =
-                  ownerPath: slotName: target:
-                  mirror.private target
-                  |> std.Option.filter (private: private.root.identity == root.identity)
-                  |> std.Option.flatMap (std.Function.const (std.Path.of target))
-                  |> std.Option.unwrapOr (ownerPath ++ [ slotName ]);
+                  definedSlotNames =
+                    layers
+                    |> std.kernel.slot.names
+                    |> std.List.filter std.kernel.slot.isDefined
+                    |> std.throwIf (
+                      std.List.isEmpty path && (layers |> std.kernel.slot.names |> std.List.contains "self")
+                    ) "std.kernel: root cannot define a slot named 'self' (reserved for object receiver)";
 
-                collectLayers =
-                  self: path: definitions:
-                  let
-                    expand = std.List.flatMap (
-                      entry:
-                      std.Attrs.get entry.body.kind {
-                        module = expandModule entry |> expand;
-                        object =
-                          entry.body.fn self
-                          |> std.kernel.definition.flatten {
-                            inherit (entry) parentDepth source;
-                          }
-                          |> expand
-                          |> std.kernel.definition.attachMetadata entry.metadata;
-                      }
-                      |> std.Option.unwrapOr [ entry ]
-                    );
+                  allSlotNames = definedSlotNames |> std.List.filter std.kernel.slot.isRegular;
 
-                    # Self 3.0 diamond rule: walk the parent DAG and deduplicate visits to the same evaluated
-                    # ancestor object (by per-object identity token), keeping its deepest topological depth so
-                    # descendants always override their ancestors.
-                    collectTree =
-                      baseParentDepth: currentPath: currentDefinitions:
-                      let
-                        expanded = currentDefinitions |> expand;
-                        resolvedParents =
-                          expanded
-                          |> std.kernel.slot.names
-                          |> std.List.filter std.kernel.slot.isParent
-                          |> std.List.filterMap (
-                            slotName:
-                            expanded
-                            |> std.kernel.slot.definitions slotName
-                            |> std.kernel.definition.resolveWith (currentPath ++ [ slotName ])
-                            |> std.Option.map (resolved: {
-                              name = slotName;
-                              value = {
-                                inherit (resolved) parentDepth;
-                                target = resolved.value;
-                              };
-                            })
-                          )
-                          |> std.Attrs.fromEntries;
+                  definitionsBySlot =
+                    definedSlotNames |> std.Attrs.fromKeys (name: layers |> std.kernel.slot.definitions name);
 
-                        parentNodes =
-                          resolvedParents
-                          |> std.Attrs.entries
-                          |> std.List.flatMap (
-                            { name, value }:
-                            let
-                              childParentDepth = baseParentDepth + value.parentDepth + 1;
-                              targetPath = value.target |> parentPath currentPath name;
-                              subtree = collectTree childParentDepth targetPath (std.kernel.definition.ofParent value);
-                              ownDepth =
-                                subtree.expanded
-                                |> std.List.map ({ parentDepth, ... }: parentDepth)
-                                |> std.List.min
-                                |> std.Option.unwrapOr 0;
-                            in
-                            [
-                              {
-                                identity = mirror.private value.target |> std.Option.map ({ identity, ... }: identity);
-                                parentDepth = childParentDepth;
-                                entries =
-                                  subtree.expanded
-                                  |> std.List.map (
-                                    entry:
-                                    entry
-                                    // {
-                                      source = std.Option.Some (
-                                        entry.parentDepth == ownDepth
-                                        |> std.Bool.branch targetPath (entry.source |> std.Option.unwrapOr targetPath)
-                                      );
-                                    }
-                                  );
-                              }
-                            ]
-                            ++ subtree.parentNodes
-                          );
-                      in
-                      {
-                        inherit expanded resolvedParents parentNodes;
-                      };
+                  classifiedBySlot =
+                    definedSlotNames
+                    |> std.Attrs.fromKeys (name: std.kernel.definition.classifyObject definitionsBySlot.${name});
 
-                    deduplicateParents = std.List.fold std.List.empty (
-                      acc: node:
-                      node.identity != std.Option.None
-                      && (acc |> std.List.any (existing: existing.identity == node.identity))
-                      |> std.Bool.branch (
-                        acc
-                        |> std.List.map (
-                          existing:
-                          existing.identity == node.identity && existing.parentDepth < node.parentDepth
-                          |> std.Bool.branch node existing
-                        )
-                      ) (acc ++ [ node ])
-                    );
-
-                    tree = collectTree 0 path definitions;
-                    parentLayers =
-                      tree.parentNodes
-                      |> deduplicateParents
-                      |> std.List.flatMap (
-                        node:
-                        node.entries
-                        |> std.List.map (entry: entry // { parentDepth = entry.parentDepth + node.parentDepth; })
-                      );
-                  in
-                  {
-                    inherit (tree) expanded resolvedParents;
-                    layers = tree.expanded ++ parentLayers;
-                  };
-
-                instantiate =
-                  {
-                    self,
-                    path,
-                    identity,
-                    definitions,
-                  }:
-                  let
-                    boundDefinitions = definitions |> std.List.flatMap expandModule;
-                    collected = boundDefinitions |> collectLayers self path;
-                    inherit (collected) layers;
-
-                    definedSlotNames =
-                      layers
-                      |> std.kernel.slot.names
-                      |> std.List.filter std.kernel.slot.isDefined
-                      |> std.throwIf (
-                        std.List.isEmpty path && (layers |> std.kernel.slot.names |> std.List.contains "self")
-                      ) "std.kernel: root cannot define a slot named 'self' (reserved for object receiver)";
-
-                    allSlotNames = definedSlotNames |> std.List.filter std.kernel.slot.isRegular;
-
-                    definitionsBySlot =
-                      definedSlotNames |> std.Attrs.fromKeys (name: layers |> std.kernel.slot.definitions name);
-
-                    classifiedBySlot =
-                      definedSlotNames
-                      |> std.Attrs.fromKeys (name: std.kernel.definition.classifyObject definitionsBySlot.${name});
-
-                    slots =
-                      definedSlotNames
-                      |> std.Attrs.fromKeys (
-                        slotName:
-                        let
-                          slotPath = path ++ [ slotName ];
-                          slotDefinitions = definitionsBySlot.${slotName};
-                        in
-                        classifiedBySlot.${slotName}
-                        |> std.Option.mapOr (std.kernel.definition.resolve slotPath slotDefinitions) (
-                          { objectDefinitions, resends }:
-                          let
-                            childObject = evaluateObject slotPath objectDefinitions;
-                          in
-                          std.List.isEmpty resends
-                          |> std.Bool.branch childObject (
-                            std.kernel.definition.resolve slotPath (
-                              [
-                                {
-                                  inherit (objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap')
-                                    parentDepth
-                                    source
-                                    ;
-                                  metadata = std.List.empty;
-                                  body = std.kernel.definition.body.atom childObject;
-                                }
-                              ]
-                              ++ resends
-                            )
-                          )
-                        )
-                      );
-
-                    parentViews =
-                      collected.resolvedParents
-                      |> std.Attrs.map (
-                        resolved:
-                        instantiate {
-                          inherit path self;
-                          identity =
-                            mirror.private resolved.target
-                            |> std.Option.mapOr (freshIdentity null) ({ identity, ... }: identity);
-                          definitions = std.kernel.definition.ofParent resolved;
-                        }
-                      );
-
-                    ownDepth =
-                      collected.expanded
-                      |> std.List.map ({ parentDepth, ... }: parentDepth)
-                      |> std.List.min
-                      |> std.Option.unwrapOr 0;
-
-                    evaluateMetadata = ownerPath: evaluateObject (ownerPath ++ [ "__metadata" ]);
-
-                    regularSlotInfo =
+                  slots =
+                    definedSlotNames
+                    |> std.Attrs.fromKeys (
                       slotName:
                       let
-                        rawDefinitions = definitionsBySlot.${slotName};
-                        hasDefinitions =
-                          org.nixos.nix.eval.try (std.List.length rawDefinitions)
-                          |> std.Option.mapOr false (std.Function.const true);
-                        entries =
-                          hasDefinitions
-                          |> std.Bool.branch rawDefinitions (
-                            layers
-                            |> std.List.filter (
-                              entry: entry.body.kind == "attrs" && (entry.body.value |> std.Attrs.containsKey slotName)
-                            )
-                          );
-                        sourcesOf = list: list |> std.List.filterMap ({ source, ... }: source) |> std.List.unique;
-                        provenance =
-                          std.List.isEmpty entries
-                          |> std.Bool.branch { } (
-                            let
-                              shallow = std.kernel.definition.splitShallowest entries;
-                            in
-                            shallow.minLayer.parentDepth > ownDepth
-                            |> std.Bool.branch { inherited = sourcesOf shallow.top; } (
-                              std.List.isEmpty shallow.rest
-                              |> std.Bool.branch { } (
-                                let
-                                  from = sourcesOf (std.kernel.definition.splitShallowest shallow.rest).top;
-                                in
-                                hasDefinitions && (shallow.top |> std.List.any std.kernel.definition.isResend)
-                                |> std.Bool.branch { resent = from; } { overrides = from; }
-                              )
-                            )
-                          );
-                        isChild =
-                          hasDefinitions
-                          && (
-                            classifiedBySlot.${slotName}
-                            |> std.Option.mapOr false (
-                              { resends, ... }:
-                              std.List.isEmpty resends
-                              || (org.nixos.nix.eval.try slots.${slotName} |> std.Option.mapOr false std.kernel.isObject)
-                            )
-                          );
-                        # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror`.
-                        metadataDefinitions =
-                          hasDefinitions && !isChild
-                          |> std.Bool.branch (rawDefinitions |> std.kernel.definition.collectMetadata) std.List.empty;
+                        slotPath = path ++ [ slotName ];
+                        slotDefinitions = definitionsBySlot.${slotName};
                       in
-                      provenance
-                      // (isChild |> std.Bool.thenAttrs { child = true; })
-                      // (
-                        !std.List.isEmpty metadataDefinitions
-                        |> std.Bool.thenAttrs {
-                          metadata = evaluateMetadata (path ++ [ slotName ]) metadataDefinitions;
-                        }
-                      );
+                      classifiedBySlot.${slotName}
+                      |> std.Option.mapOr (std.kernel.definition.resolve slotPath slotDefinitions) (
+                        { objectDefinitions, resends }:
+                        let
+                          childObject = evaluateObject (freshIdentity null) slotPath objectDefinitions;
+                        in
+                        std.List.isEmpty resends
+                        |> std.Bool.branch childObject (
+                          std.kernel.definition.resolve slotPath (
+                            [
+                              {
+                                inherit (objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap')
+                                  parentDepth
+                                  source
+                                  ;
+                                metadata = std.List.empty;
+                                body = std.kernel.definition.body.atom childObject;
+                              }
+                            ]
+                            ++ resends
+                          )
+                        )
+                      )
+                    );
 
-                    parentSlotInfo =
-                      slotName: resolved:
-                      let
-                        metadataDefinitions =
-                          collected.expanded |> std.kernel.slot.definitions slotName |> std.kernel.definition.collectMetadata;
-                      in
-                      {
-                        target = resolved.target |> parentPath path slotName;
+                  parentViews =
+                    collected.resolvedParents
+                    |> std.Attrs.map (
+                      resolved:
+                      instantiate {
+                        inherit path self;
+                        identity =
+                          mirror.private resolved.target
+                          |> std.Option.mapOr (freshIdentity null) ({ identity, ... }: identity);
+                        definitions = std.kernel.definition.ofParent resolved;
                       }
-                      // (
-                        !std.List.isEmpty metadataDefinitions
-                        |> std.Bool.thenAttrs {
-                          metadata = evaluateMetadata (path ++ [ slotName ]) metadataDefinitions;
-                        }
-                      );
-                  in
-                  slots
-                  // parentViews
-                  // mirror.attach {
-                    private = {
-                      inherit identity;
-                      root.identity = root.identity;
-                      definitions = boundDefinitions;
-                    };
-                    public = {
-                      inherit path;
-                      metadata = evaluateMetadata path (std.kernel.definition.collectMetadata collected.expanded);
-                      slots =
-                        (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
-                        // (collected.resolvedParents |> std.Attrs.imap parentSlotInfo);
-                    };
-                  };
+                    );
 
-                evaluateObject =
-                  path: definitions:
-                  let
-                    identity = freshIdentity null;
-                  in
-                  std.Function.fix (
-                    self:
-                    instantiate {
-                      inherit
-                        definitions
-                        identity
-                        path
-                        self
-                        ;
+                  ownDepth =
+                    collected.expanded
+                    |> std.List.map ({ parentDepth, ... }: parentDepth)
+                    |> std.List.min
+                    |> std.Option.unwrapOr 0;
+
+                  evaluateMetadata = ownerPath: evaluateObject (freshIdentity null) (ownerPath ++ [ "__metadata" ]);
+
+                  regularSlotInfo =
+                    slotName:
+                    let
+                      rawDefinitions = definitionsBySlot.${slotName};
+                      hasDefinitions =
+                        org.nixos.nix.eval.try (std.List.length rawDefinitions)
+                        |> std.Option.mapOr false (std.Function.const true);
+                      entries =
+                        hasDefinitions
+                        |> std.Bool.branch rawDefinitions (
+                          layers
+                          |> std.List.filter (
+                            entry: entry.body.kind == "attrs" && (entry.body.value |> std.Attrs.containsKey slotName)
+                          )
+                        );
+                      sourcesOf = list: list |> std.List.filterMap ({ source, ... }: source) |> std.List.unique;
+                      provenance =
+                        std.List.isEmpty entries
+                        |> std.Bool.branch { } (
+                          let
+                            shallow = std.kernel.definition.splitShallowest entries;
+                          in
+                          shallow.minLayer.parentDepth > ownDepth
+                          |> std.Bool.branch { inherited = sourcesOf shallow.top; } (
+                            std.List.isEmpty shallow.rest
+                            |> std.Bool.branch { } (
+                              let
+                                from = sourcesOf (std.kernel.definition.splitShallowest shallow.rest).top;
+                              in
+                              hasDefinitions && (shallow.top |> std.List.any std.kernel.definition.isResend)
+                              |> std.Bool.branch { resent = from; } { overrides = from; }
+                            )
+                          )
+                        );
+                      isChild =
+                        hasDefinitions
+                        && (
+                          classifiedBySlot.${slotName}
+                          |> std.Option.mapOr false (
+                            { resends, ... }:
+                            std.List.isEmpty resends
+                            || (org.nixos.nix.eval.try slots.${slotName} |> std.Option.mapOr false std.kernel.isObject)
+                          )
+                        );
+                      # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror`.
+                      metadataDefinitions =
+                        hasDefinitions && !isChild
+                        |> std.Bool.branch (rawDefinitions |> std.kernel.definition.collectMetadata) std.List.empty;
+                    in
+                    provenance
+                    // (isChild |> std.Bool.thenAttrs { child = true; })
+                    // (
+                      !std.List.isEmpty metadataDefinitions
+                      |> std.Bool.thenAttrs {
+                        metadata = evaluateMetadata (path ++ [ slotName ]) metadataDefinitions;
+                      }
+                    );
+
+                  parentSlotInfo =
+                    slotName: resolved:
+                    let
+                      metadataDefinitions =
+                        collected.expanded |> std.kernel.slot.definitions slotName |> std.kernel.definition.collectMetadata;
+                    in
+                    {
+                      target = resolved.target |> parentPath path slotName;
                     }
-                  );
-              in
-              instantiate {
-                self = root.object;
-                path = std.Path.root;
-                identity = root.identity;
-                definitions = definition |> std.kernel.definition.flatten { };
-              }
-            );
+                    // (
+                      !std.List.isEmpty metadataDefinitions
+                      |> std.Bool.thenAttrs {
+                        metadata = evaluateMetadata (path ++ [ slotName ]) metadataDefinitions;
+                      }
+                    );
+                in
+                slots
+                // parentViews
+                // mirror.attach {
+                  private = {
+                    inherit identity definitions;
+                    root.identity = rootIdentity;
+                  };
+                  public = {
+                    inherit path;
+                    metadata = evaluateMetadata path (std.kernel.definition.collectMetadata collected.expanded);
+                    slots =
+                      (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
+                      // (collected.resolvedParents |> std.Attrs.imap parentSlotInfo);
+                  };
+                };
+
+              evaluateObject =
+                identity: path: definitions:
+                std.Function.fix (
+                  self:
+                  instantiate {
+                    inherit
+                      definitions
+                      identity
+                      path
+                      self
+                      ;
+                  }
+                );
+            in
+            evaluateObject rootIdentity std.Path.root (definition |> std.kernel.definition.flatten { });
 
           moduleScope = std.kernel.expression.atom (
             let
@@ -1014,53 +971,65 @@ directory:
                   onDirectory ? _: std.Function.id,
                   onFile ? _: std.Function.id,
                 }:
-                std.Function.fix (
-                  walk: prefix: directory:
-                  entries directory
-                  |> std.List.filterMap (
-                    {
-                      name,
-                      kind,
-                      value,
-                    }:
-                    let
-                      entryPath = prefix == "" |> std.Bool.branch name "${prefix}/${name}";
-                    in
-                    !std.String.startsWith "." name
-                    |> std.Bool.thenSome kind
-                    |> std.Option.flatMap (
-                      entryKind:
-                      std.Attrs.get entryKind {
-                        directory =
-                          walk entryPath value
-                          |> onDirectory entryPath
-                          |> std.Option.map (subtree: {
-                            ${name} = subtree;
-                          });
-                        file =
-                          std.kernel.discover.parseSelfFile name
-                          |> std.Option.map (
-                            relativePath:
-                            std.kernel.discover.nestPath relativePath (
-                              load value
-                              |> std.Function.applyIfBy builtins.isFunction std.kernel.expression.module
-                              |> onFile entryPath
-                            )
-                          );
-                      }
-                      |> std.Option.flatMap std.Function.id
+                let
+                  walk = std.Function.fix (
+                    walk: prefix: directory:
+                    entries directory
+                    |> std.List.filterMap (
+                      {
+                        name,
+                        kind,
+                        value,
+                      }:
+                      let
+                        entryPath = prefix == "" |> std.Bool.branch name "${prefix}/${name}";
+                      in
+                      !std.String.startsWith "." name
+                      |> std.Bool.thenSome kind
+                      |> std.Option.flatMap (
+                        entryKind:
+                        std.Attrs.get entryKind {
+                          directory =
+                            walk entryPath value
+                            |> onDirectory entryPath
+                            |> std.Option.map (
+                              buildSubtree: root: {
+                                ${name} = buildSubtree root;
+                              }
+                            );
+                          file =
+                            std.kernel.discover.parseSelfFile name
+                            |> std.Option.map (
+                              relativePath:
+                              let
+                                loaded = load value;
+                              in
+                              root:
+                              std.kernel.discover.nestPath relativePath (
+                                loaded
+                                |> std.Function.applyIfBy builtins.isFunction (std.Function.callWith root)
+                                |> onFile entryPath
+                              )
+                            );
+                        }
+                        |> std.Option.flatMap std.Function.id
+                      )
                     )
-                  )
-                  |> (
-                    definitions:
-                    !std.List.isEmpty definitions
-                    |> std.Bool.thenSome (
-                      definitions
-                      |> std.List.fold std.kernel.expression.empty (acc: item: acc |> std.kernel.expression.merge item)
+                    |> (
+                      builders:
+                      !std.List.isEmpty builders
+                      |> std.Bool.thenSome (
+                        root:
+                        builders
+                        |> std.List.fold std.kernel.expression.empty (
+                          acc: build: acc |> std.kernel.expression.merge (build root)
+                        )
+                      )
                     )
-                  )
-                ) ""
-                |> (walkRoot: directory: walkRoot directory |> std.Option.unwrapOr std.kernel.expression.empty);
+                  ) "";
+                in
+                directory:
+                walk directory |> std.Option.mapOr std.kernel.expression.empty std.kernel.expression.define;
             };
         };
     }

@@ -4,10 +4,10 @@
     std.document ''
       Covariant producer trait (`wrapped |> map fn`), deriving `as`, `void`, `feed`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           fn1 = std.Value.abstract std.Function;
           fn2 = std.Value.abstract std.Function;
@@ -43,10 +43,10 @@
     std.document ''
       Contravariant consumer trait (`consumer |> mapInput fn`): adapts inputs before feeding them into `consumer`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           inputs = std.Value.abstract std.List;
           observe = std.Function.id;
@@ -83,10 +83,10 @@
     std.document ''
       Profunctor / input-output adapter trait (`adapter |> adapt pre post`), deriving `mapInput` and `mapOutput`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           inputs = std.Value.abstract std.List;
           observe = std.Function.id;
@@ -149,10 +149,10 @@
     std.document ''
       Category / composable morphism trait (`id`, `pipe`), deriving `compose` and `chain`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           same = left: right: left == right;
 

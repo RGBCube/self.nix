@@ -2,7 +2,7 @@
 std.document ''
   Pipe-last comparison predicates (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`): `value |> cmp.gt 2` checks `value > 2`.
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
     eq = 3 |> self.eq 3 |> std.test.ok;

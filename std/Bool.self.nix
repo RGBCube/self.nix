@@ -2,12 +2,12 @@
 std.document ''
   Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `cond`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    lattice- = (std.metadataOf' std.Lattice).std.test.spec;
-    bounded- = (std.metadataOf' std.Bounded).std.test.spec;
-    steppable- = (std.metadataOf' std.Steppable).std.test.spec;
+    lattice- = (std.metadata.of' std.Lattice).std.test.spec;
+    bounded- = (std.metadata.of' std.Bounded).std.test.spec;
+    steppable- = (std.metadata.of' std.Steppable).std.test.spec;
     target = self;
     values = [
       false
@@ -16,7 +16,7 @@ std.document ''
 
     cases = {
       allReducible = {
-        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
         target = self.All;
         values = [
           false
@@ -24,7 +24,7 @@ std.document ''
         ];
       };
       anyReducible = {
-        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
         target = self.Any;
         values = [
           false

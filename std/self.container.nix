@@ -4,11 +4,11 @@
     std.document ''
       Filterable producer trait (`producer-`): `filterMap` (`container |> filterMap fn` where `fn : value -> Option result`), deriving `compact`, `filter`, `partition`, and `partitionMap`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          producer- = (std.metadataOf' std.Producer).std.test.spec;
+        std.define (self: {
+          producer- = (std.metadata.of' std.Producer).std.test.spec;
           pred = std.Value.abstract std.Function;
           __filterFn1 = value: self.pred value |> std.Bool.thenSome (self.fn1 value);
           __filterFn2 = value: self.pred value |> std.Bool.thenSome (self.fn2 value);
@@ -83,10 +83,10 @@
     std.document ''
       Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldReducible`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           fn1 = std.Value.abstract std.Function;
 
@@ -146,12 +146,12 @@
     std.document ''
       Traversable container trait (`producer-`, `foldable-`): `traverse` (`container |> traverse applicable transform`), deriving `sequence` and `forEach`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          producer- = (std.metadataOf' std.Producer).std.test.spec;
-          foldable- = (std.metadataOf' std.Foldable).std.test.spec;
+        std.define (self: {
+          producer- = (std.metadata.of' std.Producer).std.test.spec;
+          foldable- = (std.metadata.of' std.Foldable).std.test.spec;
 
           cases.std.Traversable = {
             conforms = self.target |> std.test.implements std.Traversable;
@@ -180,11 +180,11 @@
     std.document ''
       Indexed traversable container trait (`traversable-`): `itraverse` (`container |> itraverse applicable transform`), deriving `traverse`, `imap`, `ifoldMap`, `ifold`, and `itoList`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        std.define (self: {
+          traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
           cases.std.IndexedTraversable = {
             conforms = self.target |> std.test.implements std.IndexedTraversable;

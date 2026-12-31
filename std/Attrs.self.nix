@@ -2,12 +2,12 @@
 std.document ''
   Attribute set type (`Reducible`, `Filterable`, `IndexedTraversable`, callable as `std.Attrs Value`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `imap`/`ifilter`/`ifilterMap` and `kmap`/`kfilter`/`kfilterMap` pass keys).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
-    filterable- = (std.metadataOf' std.Filterable).std.test.spec;
-    traversable- = (std.metadataOf' std.IndexedTraversable).std.test.spec;
+    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
+    traversable- = (std.metadata.of' std.IndexedTraversable).std.test.spec;
     target = self;
     values = [
       { }
@@ -158,7 +158,7 @@ std.document ''
             lazyOverridden = "safe";
           };
           merged = base |> self.combineRecursive overrides;
-          selfBase = std.evaluate {
+          selfBase = std.object {
             nested = {
               base- = {
                 a = 1;
@@ -167,7 +167,7 @@ std.document ''
               __hidden = 99;
             };
           };
-          selfOverrides = std.evaluate {
+          selfOverrides = std.object {
             nested = {
               b = 20;
               c = 3;
@@ -247,7 +247,7 @@ std.document ''
         };
       selfObjectProjectsRegularSlots =
         let
-          sample = std.evaluate {
+          sample = std.object {
             base- = {
               a = 1;
             };
@@ -275,14 +275,14 @@ std.document ''
             a = 10;
             b = 20;
           }
-        && !std.isObject updated
+        && !std.object.is updated
         &&
           updated == {
             a = 1;
             b = 2;
             c = 3;
           }
-        && !std.isObject removed
+        && !std.object.is removed
         && removed == { b = 2; }
         |> std.test.ok;
       plainDataPreservesAllKeys =
@@ -293,7 +293,7 @@ std.document ''
             "base-" = 2;
           };
         in
-        !std.isObject raw
+        !std.object.is raw
         &&
           (raw |> self.keys) == [
             "__hidden"
@@ -308,7 +308,7 @@ std.document ''
   }
   <| (
     let
-      toPlain = std.Function.applyIfBy std.isObject (
+      toPlain = std.Function.applyIfBy std.object.is (
         attrs: self.keys attrs |> self.fromKeys (key: attrs.${key})
       );
     in
@@ -321,22 +321,22 @@ std.document ''
       empty = std.atom { };
       keys =
         attrs:
-        std.isObject attrs
+        std.object.is attrs
         |> std.Bool.branch (
-          (std.mirrorOf' attrs).slots
+          (std.object.mirror' attrs).slots
           |> std.__builtins.attrNames
           |> std.List.filter (name: !std.kernel.slot.isParent name)
         ) (std.__builtins.attrNames attrs);
       values =
         attrs:
-        std.isObject attrs
+        std.object.is attrs
         |> std.Bool.branch (self.keys attrs |> std.List.map (key: attrs.${key})) (
           std.__builtins.attrValues attrs
         );
       fromEntries = std.__builtins.listToAttrs;
       imap =
         fn: attrs:
-        std.isObject attrs
+        std.object.is attrs
         |> std.Bool.branch (self.keys attrs |> self.fromKeys (key: fn key attrs.${key})) (
           std.__builtins.mapAttrs fn attrs
         );
@@ -356,7 +356,7 @@ std.document ''
 
       containsKey =
         key: attrs:
-        std.isObject attrs
+        std.object.is attrs
         |> std.Bool.branch (std.kernel.slot.isRegular key && attrs ? ${key}) (attrs ? ${key});
       get = key: attrs: attrs |> self.containsKey key |> std.Bool.thenSome attrs.${key};
 

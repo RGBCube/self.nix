@@ -1,5 +1,6 @@
 { std, org }:
 let
+  callable = fn: { __functor = _: fn; };
   document =
     text:
     std.kernel.expression.metadata {
@@ -10,33 +11,66 @@ let
     metadata ? org.markdown.documentation |> std.Bool.thenSome metadata.org.markdown.documentation;
 in
 {
-  object = document "Marks a lambda (`self: ...`) as a Self object definition." std.kernel.expression.object;
-  module = document "Marks a root-scoped lambda (`{ std, ... }: ...`) as a Self module definition." std.kernel.expression.module;
+  define = document "Marks a lambda (`self: ...`) as an open Self object definition." std.kernel.expression.define;
   resend = document "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition." std.kernel.expression.resend;
-  metadata = document "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object." std.kernel.expression.metadata;
-  document = document "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object." document;
 
-  isObject = document "Returns whether `value` is an evaluated Self object (carries a valid sealed `__mirror`)." std.kernel.isObject;
+  metadata =
+    document
+      "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object; provides `of` and `of'`."
+      (
+        callable std.kernel.expression.metadata
+        // {
+          of =
+            document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
+              (value: value |> std.object.mirror |> std.Option.map ({ metadata, ... }: metadata));
+          of' = document "Returns the metadata Self object of an object, throwing on non-objects." (
+            value: value |> std.metadata.of |> std.Option.expect' "std.metadata.of': expected an object"
+          );
+        }
+      );
 
-  isAtom =
-    document "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`)."
-    <| std.test.suite {
-      taggedIsAtom = std.Option.None |> std.isAtom |> std.test.ok;
-      objectIsAtom = std.Option |> std.isAtom |> std.test.ok;
-      plainAttrsNotAtom = !({ a = 1; } |> std.isAtom) |> std.test.ok;
-    }
-    <| std.kernel.isAtom;
+  document =
+    document
+      "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object; provides `of` and `tree`."
+      (
+        callable document
+        // {
+          of =
+            document
+              "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>` (`None` for non-objects)."
+              (object: object |> std.metadata.of |> std.Option.flatMap documentOfMetadata);
 
-  mirrorOf = document "Returns the local Self mirror (`Option { metadata; path; slots; }`) of `value` (`None` for non-objects)." std.kernel.mirrorOf;
-  mirrorOf' = document "Returns the local Self mirror (`{ metadata; path; slots; }`) of an object, throwing on non-objects." std.kernel.mirrorOf';
-
-  metadataOf =
-    document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
-      (value: value |> std.mirrorOf |> std.Option.map ({ metadata, ... }: metadata));
-
-  metadataOf' = document "Returns the metadata Self object of an object, throwing on non-objects." (
-    value: value |> std.metadataOf |> std.Option.expect' "std.metadataOf': expected an object"
-  );
+          tree =
+            document ''
+              Extracts a JSON-safe documentation tree (`{ path; document; slots; children; }`) with paths relative to `node`.
+            ''
+            <| std.Function.fix (
+              walk: relativePath: node:
+              let
+                mirror = std.object.mirror' node;
+              in
+              {
+                path = std.Path.render relativePath;
+                document = documentOfMetadata mirror.metadata;
+                slots =
+                  mirror.slots
+                  |> std.Attrs.filterMap (
+                    slot: slot ? metadata |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
+                  );
+                children =
+                  mirror.slots
+                  |> std.Attrs.filter (slot: slot.child or false)
+                  |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
+                  |> std.Attrs.filter (
+                    child:
+                    (child.document |> std.Value.lte std.Option.Some)
+                    || !std.Attrs.isEmpty child.slots
+                    || !std.Attrs.isEmpty child.children
+                  );
+              }
+            ) std.List.empty;
+        }
+      );
 
   when = document "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
     cond: content: cond |> std.Bool.branch content std.kernel.expression.empty
@@ -76,7 +110,7 @@ in
       deepReturnsSecond = 42 |> std.seq.deep { inner = 1; } |> std.test.eq 42;
     }
     <|
-      std.callable std.__builtins.seq
+      callable std.__builtins.seq
       // {
         deep = std.document "Forces `forced` deeply (`builtins.deepSeq`) before returning `value` (`value |> std.seq.deep forced`)." std.__builtins.deepSeq;
       };
@@ -96,7 +130,7 @@ in
         |> std.test.ok;
     }
     <| {
-      __functor = _: fn: { __functor = _: fn; };
+      __functor = _: callable;
       withArguments = arguments: fn: {
         __functor = _: fn;
         __functionArgs = arguments;
@@ -121,11 +155,19 @@ in
 
   atom =
     document
-      "Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object)."
+      "Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object); provides `is` and `implicit`."
       (
-        std.callable std.kernel.expression.atom
+        callable std.kernel.expression.atom
         // {
           implicit = document "Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`)." std.kernel.implicitAtoms;
+          is =
+            document "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`)."
+            <| std.test.suite {
+              taggedIsAtom = std.Option.None |> std.atom.is |> std.test.ok;
+              objectIsAtom = std.Option |> std.atom.is |> std.test.ok;
+              plainAttrsNotAtom = !({ a = 1; } |> std.atom.is) |> std.test.ok;
+            }
+            <| std.kernel.isAtom;
         }
       );
 
@@ -133,17 +175,17 @@ in
     std.document ''
       Binary pipe-last merge monoid (`left |> std.merge right`, `std.merge.empty`, `std.merge.combine`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.suite {
         conformsReducible = self |> std.test.implements std.Reducible;
         emptyIdentity =
-          (std.evaluate {
+          (std.object {
             result = self.empty |> self 42 |> self self.empty;
           }).result
           |> std.test.eq 42;
         concatCombinesLayers =
-          (std.evaluate {
+          (std.object {
             result = self.concat [
               { first = 1; }
               { second = 2; }
@@ -161,11 +203,6 @@ in
           combine = std.kernel.expression.merge;
         }
     );
-
-  documentOf =
-    std.document
-      "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>` (`None` for non-objects)."
-      (object: object |> std.metadataOf |> std.Option.flatMap documentOfMetadata);
 
   aggregate =
     std.document
@@ -237,7 +274,7 @@ in
 
           extract =
             relativePath: node:
-            (std.mirrorOf' node).slots
+            (std.object.mirror' node).slots
             |> std.Attrs.entries
             |> std.List.filterMap (
               { name, value }:
@@ -264,7 +301,7 @@ in
             relativePath: node:
             [ (trie.extract relativePath node) ]
             ++ (
-              (std.mirrorOf' node).slots
+              (std.object.mirror' node).slots
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
@@ -299,34 +336,4 @@ in
         })
         |> (trie: node: node |> trie.walk std.List.empty |> trie.materialize std.List.empty)
       );
-
-  documentsOf =
-    std.document ''
-      Extracts a JSON-safe documentation tree (`{ path; document; slots; children; }`) with paths relative to `node`.
-    ''
-    <| std.Function.fix (
-      walk: relativePath: node:
-      let
-        mirror = std.mirrorOf' node;
-      in
-      {
-        path = std.Path.render relativePath;
-        document = documentOfMetadata mirror.metadata;
-        slots =
-          mirror.slots
-          |> std.Attrs.filterMap (
-            slot: slot ? metadata |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
-          );
-        children =
-          mirror.slots
-          |> std.Attrs.filter (slot: slot.child or false)
-          |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
-          |> std.Attrs.filter (
-            child:
-            (child.document |> std.Value.lte std.Option.Some)
-            || !std.Attrs.isEmpty child.slots
-            || !std.Attrs.isEmpty child.children
-          );
-      }
-    ) std.List.empty;
 }

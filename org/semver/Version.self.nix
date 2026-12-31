@@ -2,10 +2,10 @@
 std.document ''
   Semantic version (`{ major; minor; patch; }`), implementing composed `Orderable` and `Steppable`.
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    steppable- = (std.metadataOf' std.Steppable).std.test.spec;
+    steppable- = (std.metadata.of' std.Steppable).std.test.spec;
     target = self;
     values = [
       {

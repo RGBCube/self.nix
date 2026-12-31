@@ -6,10 +6,10 @@ in
 std.document ''
   First-class predicates (`value -> Bool`): forms a `Consumer` (`mapInput`) and a pointwise Bool algebra (`always`/`never`/`and`/`or`/`not`, with `All`/`Any` Reducibles).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    consumer- = (std.metadataOf' std.Consumer).std.test.spec;
+    consumer- = (std.metadata.of' std.Consumer).std.test.spec;
     target = self;
     values = [
       isPositive

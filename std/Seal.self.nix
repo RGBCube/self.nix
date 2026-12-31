@@ -6,7 +6,7 @@ std.document ''
   - `seal payload` returns an opaque, lazy, `deepSeq`-safe sealed box.
   - `unseal box` returns `Option` (`Some payload` only for boxes sealed by this object; `None` for any other value, plain function, throwing function, or box from another seal).
 ''
-<| std.object (
+<| std.define (
   self:
   let
     challenge = {
@@ -20,13 +20,13 @@ std.document ''
     roundtrip = self.seal 42 |> self.unseal |> std.test.eq (std.Option.Some 42);
     inheritedObjectIsFreshSelfObject =
       let
-        custom = std.evaluate {
+        custom = std.object {
           seal- = self;
           label = "custom";
         };
       in
       {
-        isSelfObject = std.isObject custom |> std.test.ok;
+        isSelfObject = std.object.is custom |> std.test.ok;
         preservesLabel = custom.label |> std.test.eq "custom";
         roundtrips = custom.seal "ok" |> custom.unseal |> std.test.eq (std.Option.Some "ok");
         isolatedFromParent = self.seal 1 |> custom.unseal |> std.test.eq std.Option.None;
@@ -40,7 +40,7 @@ std.document ''
         roundtrips = first.seal "ok" |> first.unseal |> std.test.eq (std.Option.Some "ok");
         isolatedBetweenInstances = first.seal 42 |> second.unseal |> std.test.eq std.Option.None;
         isolatedFromDescendant =
-          first.seal 42 |> (std.evaluate { seal- = first; }).unseal |> std.test.eq std.Option.None;
+          first.seal 42 |> (std.object { seal- = first; }).unseal |> std.test.eq std.Option.None;
       };
     rejectsNonSealedAndForgeries = {
       nonFunction = 42 |> self.unseal |> std.test.eq std.Option.None;
@@ -80,7 +80,7 @@ std.document ''
   <|
     std.callable (
       overrides:
-      std.evaluate (
+      std.object (
         {
           seal- = self;
         }

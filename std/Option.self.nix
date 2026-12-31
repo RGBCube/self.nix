@@ -2,13 +2,13 @@
 std.document ''
   Optional value (`std.Option.Some` or `std.Option.None`, callable as `std.Option T`, `Chainable`, `FallbackEmpty`, `Filterable`, `Traversable`, `First`/`Last` Reducibles).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    chainable- = (std.metadataOf' std.Chainable).std.test.spec;
-    fallbackEmpty- = (std.metadataOf' std.FallbackEmpty).std.test.spec;
-    filterable- = (std.metadataOf' std.Filterable).std.test.spec;
-    traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
+    fallbackEmpty- = (std.metadata.of' std.FallbackEmpty).std.test.spec;
+    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
+    traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
     target = self;
     values = [
@@ -204,10 +204,10 @@ std.document ''
 
       First =
         std.document "Left-biased `Option` Reducible (keeps the first `Some`)."
-        <| std.object (
+        <| std.define (
           self:
           std.test.suite {
-            reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+            reducible- = (std.metadata.of' std.Reducible).std.test.spec;
             target = self;
             values = [
               std.Option.None
@@ -224,10 +224,10 @@ std.document ''
 
       Last =
         std.document "Right-biased `Option` Reducible (keeps the last `Some`)."
-        <| std.object (
+        <| std.define (
           self:
           std.test.suite {
-            reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+            reducible- = (std.metadata.of' std.Reducible).std.test.spec;
             target = self;
             values = [
               std.Option.None

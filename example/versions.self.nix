@@ -23,7 +23,7 @@ let
     }
   ];
 in
-std.object (
+std.define (
   self:
   std.test.suite {
     sorted =

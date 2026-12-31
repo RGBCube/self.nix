@@ -4,10 +4,10 @@
     std.document ''
       Serialization encoder trait (`encode`, deriving `preMap`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
 
           cases.std.Encoder = {
@@ -19,7 +19,7 @@
         encode = std.Value.abstract std.Function;
         preMap =
           fn:
-          std.evaluate {
+          std.object {
             encoder- = std.Encoder;
             encode = value: fn value |> self.encode;
           };
@@ -30,10 +30,10 @@
     std.document ''
       Serialization decoder trait (`decode'`, deriving `postMap`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
 
           cases.std.Decoder = {
@@ -45,7 +45,7 @@
         decode' = std.Value.abstract std.Function;
         postMap =
           fn:
-          std.evaluate {
+          std.object {
             decoder- = std.Decoder;
             decode' = encoded: encoded |> self.decode' |> fn;
           };
@@ -56,12 +56,12 @@
     std.document ''
       Serialization codec trait (`encoder-`, `decoder-`): `encode` + `decode'`, deriving `roundtrip` and `asIso`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          encoder- = (std.metadataOf' std.Encoder).std.test.spec;
-          decoder- = (std.metadataOf' std.Decoder).std.test.spec;
+        std.define (self: {
+          encoder- = (std.metadata.of' std.Encoder).std.test.spec;
+          decoder- = (std.metadata.of' std.Decoder).std.test.spec;
 
           cases.std.Codec = {
             conforms = self.target |> std.test.implements std.Codec;

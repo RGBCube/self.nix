@@ -4,10 +4,10 @@
     std.document ''
       Associative binary combination trait (`a |> combine b`), deriving `concat1` and `times1`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
 
           cases.std.Combinable = {
@@ -50,11 +50,11 @@
     std.document ''
       Combinable with identity (`combinable-`): `empty` + associative `combine`, deriving `concat`, `when`, `times`, and `Dual`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          combinable- = (std.metadataOf' std.Combinable).std.test.spec;
+        std.define (self: {
+          combinable- = (std.metadata.of' std.Combinable).std.test.spec;
 
           cases.std.Reducible = {
             conforms = self.target |> std.test.implements std.Reducible;
@@ -88,7 +88,7 @@
         Dual =
           std.document "Dual Reducible of `self` with flipped `combine` order."
           <| std.atom (
-            std.evaluate {
+            std.object {
               reducible- = std.Reducible;
               inherit (self) empty;
               combine = right: left: right |> self.combine left;
@@ -101,10 +101,10 @@
     std.document ''
       Bounded lattice trait (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` Reducible views.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
 
           cases.std.Lattice = {
@@ -224,21 +224,21 @@
     std.document ''
       Ordered commutative ring trait (`orderable-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Reducibles.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          orderable- = (std.metadataOf' std.Orderable).std.test.spec;
+        std.define (self: {
+          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
 
           cases.std.Numeric = {
             conforms = self.target |> std.test.implements std.Numeric;
             sumReducible = {
-              reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+              reducible- = (std.metadata.of' std.Reducible).std.test.spec;
               target = self.target.Sum;
               inherit (self) values;
             };
             productReducible = {
-              reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+              reducible- = (std.metadata.of' std.Reducible).std.test.spec;
               target = self.target.Product;
               inherit (self) values;
             };

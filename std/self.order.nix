@@ -4,10 +4,10 @@
     std.document ''
       Equivalence relation trait (`eq`, deriving `ne` and `by`).
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
 
           cases.std.Equatable = {
@@ -43,7 +43,7 @@
         ne = other: value: value |> self.eq other |> std.Bool.not;
         by =
           key:
-          std.evaluate {
+          std.object {
             equatable- = std.Equatable;
             eq = other: value: key value |> self.eq (key other);
           };
@@ -54,12 +54,12 @@
     std.document ''
       Three-way comparison result (`Less | Equal | Greater`), forming a lexicographic `Reducible`, `Bounded`, and `Steppable`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.suite {
-        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
-        bounded- = (std.metadataOf' std.Bounded).std.test.spec;
-        steppable- = (std.metadataOf' std.Steppable).std.test.spec;
+        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+        bounded- = (std.metadata.of' std.Bounded).std.test.spec;
+        steppable- = (std.metadata.of' std.Steppable).std.test.spec;
         target = self;
         values = [
           self.Less
@@ -155,11 +155,11 @@
     std.document ''
       Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, and `chain`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          equatable- = (std.metadataOf' std.Equatable).std.test.spec;
+        std.define (self: {
+          equatable- = (std.metadata.of' std.Equatable).std.test.spec;
 
           cases.std.Orderable = {
             conforms = self.target |> std.test.implements std.Orderable;
@@ -237,14 +237,14 @@
 
         by =
           key:
-          std.evaluate {
+          std.object {
             orderable- = std.Orderable;
             compare = other: value: key value |> self.compare (key other);
           };
 
         thenBy =
           second:
-          std.evaluate {
+          std.object {
             orderable- = std.Orderable;
             compare =
               other: value: value |> self.compare other |> std.Ordering.combine (value |> second.compare other);
@@ -252,7 +252,7 @@
 
         chain =
           orderings:
-          std.evaluate {
+          std.object {
             orderable- = std.Orderable;
             compare =
               other: value:
@@ -268,11 +268,11 @@
     std.document ''
       Bounded totally-ordered trait (`orderable-`): `minBound` and `maxBound`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          orderable- = (std.metadataOf' std.Orderable).std.test.spec;
+        std.define (self: {
+          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
 
           cases.std.Bounded = {
             conforms = self.target |> std.test.implements std.Bounded;
@@ -300,11 +300,11 @@
     std.document ''
       Discrete steppable trait (`orderable-`): `next` and `prev` (`value -> Option value`), deriving `next'`, `prev'`, `range`, and `rangeUntil`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.spec (
-        std.object (self: {
-          orderable- = (std.metadataOf' std.Orderable).std.test.spec;
+        std.define (self: {
+          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
 
           cases.std.Steppable = {
             conforms = self.target |> std.test.implements std.Steppable;

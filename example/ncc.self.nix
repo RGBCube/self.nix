@@ -20,14 +20,14 @@ let
     };
   };
 
-  # Local mini-`ncc` workspace evaluated with `std.evaluate` + parent delegation overlay.
-  baseWorkspace = std.evaluate (
-    std.object (workspace: {
+  # Local mini-`ncc` workspace evaluated with `std.object` + parent delegation overlay.
+  baseWorkspace = std.object (
+    std.define (workspace: {
       org.age-encryption.secret =
         std.document ''
           Reusable trait for age-encrypted secrets.
         ''
-        <| std.object (self: {
+        <| std.define (self: {
           name = "secret";
           enable = !std.String.isEmpty self.ciphertext;
           rawRecipients = [ "ssh-ed25519 ADMIN" ];
@@ -69,7 +69,7 @@ let
         ciphertext = "AGE-UNUSED";
       };
 
-      org.kotlinlang.ktfmt = std.object (self: {
+      org.kotlinlang.ktfmt = std.define (self: {
         release = {
           version = "0.54";
           hash = "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
@@ -101,15 +101,15 @@ let
         update.flake = std.metadata { org.nixos.run.std.update.source.flake = true; } <| "update-nixpkgs";
       };
 
-      # Self-hosted CoW `MOUNT` using an isolated `std.evaluate` root (zero host-lobby leakage!)
+      # Self-hosted CoW `MOUNT` using an isolated `std.object` root (zero host-lobby leakage!)
       computer.helium =
         let
-          ctx = std.evaluate (
-            std.object (mounted: {
+          ctx = std.object (
+            std.define (mounted: {
               org.nixos.nixpkgs = workspace.org.nixos.nixpkgs;
               # Repo-local pin that stays scoped to Helium's eval and never leaks into host:
               org.helium-internal.secretFlag = true;
-              computer.helium = std.object (self: {
+              computer.helium = std.define (self: {
                 package = "helium-browser-1.0 (nixpkgs=${mounted.org.nixos.nixpkgs.source.rev})";
                 version = "1.0";
                 check = std.metadata { org.nixos.build.std.check = true; } <| "check-helium-${self.version}";
@@ -131,7 +131,7 @@ let
     })
   );
 
-  workspace = std.evaluate {
+  workspace = std.object {
     base- = baseWorkspace;
     org.kotlinlang.ktfmt.release.version = "0.55";
   };
@@ -147,9 +147,10 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    (std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation
+    (std.object.mirror' workspace.be.rgbcu.secret.wifi)
+    .slots.recipients.metadata.org.markdown.documentation
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
-  ownDocAbsent = std.documentOf workspace.be.rgbcu.secret.wifi |> std.test.eq std.Option.None;
+  ownDocAbsent = std.document.of workspace.be.rgbcu.secret.wifi |> std.test.eq std.Option.None;
   verifyAggregated =
     (builds.org.age-encryption.verify { }).items
     |> std.test.eq [ "verify-secret(be.rgbcu.secret.wifi)" ];

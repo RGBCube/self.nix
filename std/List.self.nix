@@ -2,7 +2,7 @@
 std.document ''
   List type (`Reducible`, `Chainable`, `Filterable`, `IndexedTraversable`, callable as `std.List Element`) and pipe-last list operations.
 ''
-<| std.object (
+<| std.define (
   self:
   let
     firstMismatch =
@@ -14,10 +14,10 @@ std.document ''
     compareLess = left: right: left |> std.cmp.lt right;
   in
   std.test.suite {
-    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
-    chainable- = (std.metadataOf' std.Chainable).std.test.spec;
-    filterable- = (std.metadataOf' std.Filterable).std.test.spec;
-    traversable- = (std.metadataOf' std.IndexedTraversable).std.test.spec;
+    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
+    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
+    traversable- = (std.metadata.of' std.IndexedTraversable).std.test.spec;
 
     target = self;
     values = [
@@ -45,7 +45,7 @@ std.document ''
 
     cases = {
       dualReducible = {
-        reducible- = (std.metadataOf' std.Reducible).std.test.spec;
+        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
         target = self.Dual;
         values = [
           [ ]

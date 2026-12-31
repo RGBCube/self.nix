@@ -2,10 +2,10 @@
 std.document ''
   Unified callable value schema (`std.Function` matches raw lambdas and `__functor` objects; callable as `std.Function Arg Ret`), `Adapter`, core combinators (`id`, `const`, `flip`, `compose`, `pipe`, `chain`, `fanout`, `split`, `on`, `fix`, `adapt`, `branch*`, `applyIf*`), and composable typed function wrappers (`Typed`, `of`, `wrap`, `cast`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    adapter- = (std.metadataOf' std.Adapter).std.test.spec;
+    adapter- = (std.metadata.of' std.Adapter).std.test.spec;
     target = self;
     values = [
       (std.Integer.add 1)
@@ -181,7 +181,7 @@ std.document ''
           functor = {
             __functor = _: fn;
           };
-          selfScope = std.evaluate {
+          selfScope = std.object {
             base- = {
               a = 5;
             };
@@ -339,10 +339,10 @@ std.document ''
         std.document ''
           Prototype for a contract-checked, composable callable Self object (`composable-`, `__functor`, `input`, `output`, `raw`, `pipe`, `compose`, `chain`, `adapt`, `mapInput`, `mapOutput`).
         ''
-        <| std.object (
+        <| std.define (
           self:
           std.test.suite {
-            composable- = (std.metadataOf' std.Composable).std.test.spec;
+            composable- = (std.metadata.of' std.Composable).std.test.spec;
             target = self;
             values = [
               self.id
@@ -385,7 +385,7 @@ std.document ''
                   proven = self.output |> std.Value.lte right.input;
                   invalid = !proven && !std.Value.isAny self.output;
                 in
-                std.evaluate {
+                std.object {
                   typed- = std.Function.Typed;
                   inherit (self) input;
                   inherit (right) output;
@@ -396,7 +396,7 @@ std.document ''
 
               adapt =
                 pre: post:
-                std.evaluate {
+                std.object {
                   typed- = std.Function.Typed;
                   input = std.Any;
                   output = std.Any;
@@ -412,7 +412,7 @@ std.document ''
         std.document "Wraps `raw` into a contract-checked, composable callable Self object (`std.Function.of Input Output raw`)."
         <| (
           input: output: raw:
-          std.evaluate {
+          std.object {
             typed- = self.Typed;
             inherit input output raw;
           }

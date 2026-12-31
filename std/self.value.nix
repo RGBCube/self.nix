@@ -28,7 +28,7 @@ let
     name: pred: attrs:
     attrs ? ${name} && pred attrs.${name};
 
-  isLeafAtom = value: !std.isObject value && std.isAtom value;
+  isLeafAtom = value: !std.object.is value && std.atom.is value;
 
   isLattice = lattice.is;
 
@@ -198,7 +198,7 @@ let
         value = tag.nameOf value |> std.Option.unwrap';
       }
       {
-        when = std.isObject value;
+        when = std.object.is value;
         value = "<object>";
       }
       {
@@ -930,10 +930,10 @@ in
       Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
       Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
-    <| std.object (
+    <| std.define (
       self:
       std.test.suite {
-        lattice- = (std.metadataOf' std.Lattice).std.test.spec;
+        lattice- = (std.metadata.of' std.Lattice).std.test.spec;
         target = self;
         values = [
           std.Never
@@ -1341,7 +1341,7 @@ in
         interfaceOf =
           interface:
           interface
-          |> std.mirrorOf
+          |> std.object.mirror
           |> std.Option.mapOr interface (
             { slots, ... }:
             let
@@ -1363,7 +1363,7 @@ in
           interface: object:
           let
             schema = self.interfaceOf interface;
-            target = object |> std.Function.applyIfBy std.isObject (std.Attrs.map std.Function.id);
+            target = object |> std.Function.applyIfBy std.object.is (std.Attrs.map std.Function.id);
             node = nodeOf schema;
             noAbstract =
               node.kind != "attrs"

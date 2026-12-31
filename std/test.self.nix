@@ -5,9 +5,9 @@ std.document ''
   Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `std.test.suite`),
   stay lazy until executed, and never pollute `std.Attrs.keys` or runtime values.
   Reusable trait test prototypes are plain Self objects attached via `std.test.spec` (`std.test.spec`),
-  retrieved explicitly via `(std.metadataOf' Trait).std.test.spec` and composed via normal `parent-` inheritance.
+  retrieved explicitly via `(std.metadata.of' Trait).std.test.spec` and composed via normal `parent-` inheritance.
 ''
-<| std.object (
+<| std.define (
   self:
   let
     collectSuite =
@@ -47,7 +47,7 @@ std.document ''
       relativePath: object:
       let
         getTests = metadata: metadata ? std.test.suite |> std.Bool.thenSome metadata.std.test.suite;
-        mirror = std.mirrorOf' object;
+        mirror = std.object.mirror' object;
         slotEntries = mirror.slots |> std.Attrs.entries;
         ownTests =
           getTests mirror.metadata
@@ -128,7 +128,7 @@ std.document ''
       };
       runnerReportsFailure =
         let
-          sample = std.evaluate {
+          sample = std.object {
             probe =
               self.suite {
                 good = true |> self.ok;
@@ -150,14 +150,14 @@ std.document ''
         && (std.List.head' localReport.failures).name == "$:bad"
         |> self.ok;
       runThrowsOnFailure = self.throws (
-        self.run' (std.evaluate { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe
+        self.run' (std.object { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe
       );
     };
   }
   <| {
     Outcome =
       std.document "Result of a single test assertion (`Pass` or `Fail <message>`)."
-      <| std.object (self: {
+      <| std.define (self: {
         variant- = std.Value.Variant { inherit (self) Pass Fail; };
         Pass = std.Value.Unit "std.test.Outcome.Pass";
         Fail = std.Value.Data "std.test.Outcome.Fail" std.String;

@@ -2,7 +2,7 @@
 std.document ''
   Host Nix VM interop objects (`Null`, `Derivation`, `Path`, `String.{Pure,Contextual,Context}`, `eval`), quarantined out of platform-agnostic `std`.
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
     nullFits = null |> std.test.fits self.Null;
@@ -17,7 +17,7 @@ std.document ''
       (42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull)
       |> std.test.ok;
     nullSomePrism = {
-      prism- = (std.metadataOf' std.Optic.Prism).std.test.spec;
+      prism- = (std.metadata.of' std.Optic.Prism).std.test.spec;
       target = self.Null.some;
       values = [
         null
@@ -30,7 +30,7 @@ std.document ''
       ];
     };
     nullOptionIso = {
-      iso- = (std.metadataOf' std.Optic.Iso).std.test.spec;
+      iso- = (std.metadata.of' std.Optic.Iso).std.test.spec;
       target = self.Null.option;
       values = [
         null
@@ -44,7 +44,7 @@ std.document ''
       ];
     };
     nullOrDefaultIso = {
-      iso- = (std.metadataOf' std.Optic.Iso).std.test.spec;
+      iso- = (std.metadata.of' std.Optic.Iso).std.test.spec;
       target = self.Null.orDefault 0;
       values = [
         null
@@ -136,7 +136,7 @@ std.document ''
   <| {
     Null =
       std.document "Nix `null` value schema, `NonNull` refinement, and `Option`/optic conversions (`toOption`, `fromOption`, `some`, `option`, `orDefault`)."
-      <| std.object (self: {
+      <| std.define (self: {
         value- = std.Value.Atom "org.nixos.nix.Null";
 
         NonNull = std.Any |> std.Value.Refine "org.nixos.nix.Null.NonNull" (std.cmp.ne null);
@@ -171,7 +171,7 @@ std.document ''
       std.document ''
         Host Nix `path` atom type and filesystem FFI (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseNameOf`, `join`, `toString`, `toFilesystem`).
       ''
-      <| std.object (self: {
+      <| std.define (self: {
         value- = std.Value.Atom "org.nixos.nix.Path";
 
         exists = std.document "Returns whether `path` exists on disk." std.__builtins.pathExists;
@@ -230,7 +230,7 @@ std.document ''
       std.document ''
         Nix string context types (`Pure`, `Contextual`, `Context`) and context operations (`hasContext`, `getContext`, `copyContextFrom`, `discardContext`, `appendContext`).
       ''
-      <| std.object (self: {
+      <| std.define (self: {
         value- = std.Value.Atom "std.String";
 
         Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !self.hasContext text);

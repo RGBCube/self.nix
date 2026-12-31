@@ -2,10 +2,10 @@
 std.document ''
   JSON value type (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    codec- = (std.metadataOf' std.Codec).std.test.spec;
+    codec- = (std.metadata.of' std.Codec).std.test.spec;
     target = self;
     values = [
       null
@@ -32,7 +32,7 @@ std.document ''
       encoderPreMap =
         std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode |> std.test.eq "null";
       encodesSelfObject =
-        std.evaluate {
+        std.object {
           base- = {
             inherited = 1;
           };

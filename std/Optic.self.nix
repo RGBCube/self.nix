@@ -2,12 +2,12 @@
 std.document ''
   Profunctor-backed composable optics (`chain`, `pipe`), core constructors (`Iso`, `Lens`, `Prism`, `Affine`, `Traversal`, `Setter`), and common optics (`field`, `path`, `fieldOr`, `optionalField`, `tryField`, `index`, `filtered`, `ofData`, `each`, `eachIndexed`, `indexedTraversal`, `ifiltered`, `reindexed`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
     isoAddOne = {
-      iso- = (std.metadataOf' self.Iso).std.test.spec;
-      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+      iso- = (std.metadata.of' self.Iso).std.test.spec;
+      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
       target = self.Iso (std.Integer.add 1) (std.Integer.sub 1);
       values = [
         (-1)
@@ -37,8 +37,8 @@ std.document ''
       |> std.test.ok;
 
     lensNestedField = {
-      lens- = (std.metadataOf' self.Lens).std.test.spec;
-      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+      lens- = (std.metadata.of' self.Lens).std.test.spec;
+      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
       target = self.path [
         "server"
         "tls"
@@ -65,7 +65,7 @@ std.document ''
     };
 
     lensOptionalField = {
-      lens- = (std.metadataOf' self.Lens).std.test.spec;
+      lens- = (std.metadata.of' self.Lens).std.test.spec;
       target = self.optionalField "a";
       values = [
         { }
@@ -92,8 +92,8 @@ std.document ''
       |> std.test.ok;
 
     prismOptionSome = {
-      prism- = (std.metadataOf' self.Prism).std.test.spec;
-      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+      prism- = (std.metadata.of' self.Prism).std.test.spec;
+      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
       target = self.ofData std.Option.Some;
       values = [
         std.Option.None
@@ -114,7 +114,7 @@ std.document ''
         somePrism = self.ofData std.Option.Some;
       in
       {
-        prism- = (std.metadataOf' self.Prism).std.test.spec;
+        prism- = (std.metadata.of' self.Prism).std.test.spec;
         target = somePrism.pipe somePrism;
         values = [
           std.Option.None
@@ -144,8 +144,8 @@ std.document ''
       |> std.test.ok;
 
     affineListIndex = {
-      affine- = (std.metadataOf' self.Affine).std.test.spec;
-      traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+      affine- = (std.metadata.of' self.Affine).std.test.spec;
+      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
       target = self.index 1;
       values = [
         [ ]
@@ -165,7 +165,7 @@ std.document ''
     };
 
     affineTryField = {
-      affine- = (std.metadataOf' self.Affine).std.test.spec;
+      affine- = (std.metadata.of' self.Affine).std.test.spec;
       target = self.tryField "port";
       values = [
         { }
@@ -182,7 +182,7 @@ std.document ''
     };
 
     affineLensPipePrism = {
-      affine- = (std.metadataOf' self.Affine).std.test.spec;
+      affine- = (std.metadata.of' self.Affine).std.test.spec;
       target = self.chain [
         (self.field "preferences")
         (self.ofData std.Option.Some)
@@ -209,7 +209,7 @@ std.document ''
       |> std.test.ok;
 
     traversalNestedScores = {
-      traversal- = (std.metadataOf' self.Traversal).std.test.spec;
+      traversal- = (std.metadata.of' self.Traversal).std.test.spec;
       target = self.chain [
         (self.field "items")
         (self.each std.List)
@@ -505,7 +505,7 @@ std.document ''
         };
       in
       {
-        composable- = (std.metadataOf' std.Composable).std.test.spec;
+        composable- = (std.metadata.of' std.Composable).std.test.spec;
         target = self;
         values = [
           self.id
@@ -517,7 +517,7 @@ std.document ''
       };
   }
   <| {
-    prototype- = std.object (
+    prototype- = std.define (
       self:
       let
         pushIndex =
@@ -732,7 +732,7 @@ std.document ''
 
         pipe =
           inner:
-          std.evaluate {
+          std.object {
             optic- = std.Optic.prototype-;
             run = next: adapter: self.run (inner.run next) adapter;
           };
@@ -758,7 +758,7 @@ std.document ''
               from = std.Function.id;
             }) adapters.Exchange;
           in
-          std.evaluate {
+          std.object {
             optic- = std.Optic.prototype-;
             run = inner: adapter: adapter.adapt exchanged.from exchanged.to (inner adapter);
           }
@@ -813,7 +813,7 @@ std.document ''
     Iso =
       std.document "Constructs an `Iso` (`to: from: Optic`)."
       <| std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           targets = std.Value.abstract std.List;
 
@@ -834,7 +834,7 @@ std.document ''
       )
       <| std.callable (
         to: from:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run = inner: adapter: adapter.adapt to from (inner adapter);
         }
@@ -843,7 +843,7 @@ std.document ''
     Lens =
       std.document "Constructs a `Lens` (`get: set: Optic`)."
       <| std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           parts = std.Value.abstract std.List;
 
@@ -875,7 +875,7 @@ std.document ''
       )
       <| std.callable (
         get: set:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run =
             inner: adapter:
@@ -889,7 +889,7 @@ std.document ''
     Prism =
       std.document "Constructs a `Prism` (`tryGet: build: Optic`)."
       <| std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           parts = std.Value.abstract std.List;
 
@@ -910,7 +910,7 @@ std.document ''
       )
       <| std.callable (
         tryGet: build:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run =
             inner: adapter:
@@ -935,7 +935,7 @@ std.document ''
     Affine =
       std.document "Constructs an `Affine` (`tryGet: set: Optic`)."
       <| std.test.spec (
-        std.object (self: {
+        std.define (self: {
           spec- = std.test.Spec;
           parts = std.Value.abstract std.List;
 
@@ -978,7 +978,7 @@ std.document ''
       )
       <| std.callable (
         tryGet: set:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run =
             inner: adapter:
@@ -1012,8 +1012,8 @@ std.document ''
     Traversal =
       std.document "Constructs a `Traversal` from a `std.Traversable` (`traversable: Optic`)."
       <| std.test.spec (
-        std.object (self: {
-          traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        std.define (self: {
+          traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
           cases.std.Optic.Traversal = {
             conforms = self.target |> std.test.implements std.Optic;
@@ -1022,7 +1022,7 @@ std.document ''
       )
       <| std.callable (
         traversable:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run = inner: adapter: adapter.traverse traversable (inner adapter);
         }
@@ -1031,8 +1031,8 @@ std.document ''
     Setter =
       std.document "Constructs a write-only `Setter` (`mapper: Optic`)."
       <| std.test.spec (
-        std.object (self: {
-          producer- = (std.metadataOf' std.Producer).std.test.spec;
+        std.define (self: {
+          producer- = (std.metadata.of' std.Producer).std.test.spec;
 
           cases.std.Optic.Setter = {
             conforms = self.target |> std.test.implements std.Optic;
@@ -1041,7 +1041,7 @@ std.document ''
       )
       <| std.callable (
         mapper:
-        std.evaluate {
+        std.object {
           optic- = self.prototype-;
           run = inner: adapter: adapter.setOnly mapper (inner adapter);
         }
@@ -1051,14 +1051,14 @@ std.document ''
 
     eachIndexed =
       indexedTraversable:
-      std.evaluate {
+      std.object {
         optic- = self.prototype-;
         run = inner: adapter: adapter.itraverse indexedTraversable.itraverse (inner adapter);
       };
 
     indexedTraversal =
       itraverseFn:
-      std.evaluate {
+      std.object {
         optic- = self.prototype-;
         run = inner: adapter: adapter.itraverse itraverseFn (inner adapter);
       };
@@ -1110,14 +1110,14 @@ std.document ''
 
     ifiltered =
       pred:
-      std.evaluate {
+      std.object {
         optic- = self.prototype-;
         run = inner: adapter: adapter.ifilter pred (inner adapter);
       };
 
     reindexed =
       mapper:
-      std.evaluate {
+      std.object {
         optic- = self.prototype-;
         run = inner: adapter: adapter.reindex mapper (inner adapter);
       };

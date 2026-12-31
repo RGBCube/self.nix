@@ -2,12 +2,12 @@
 std.document ''
   Root-relative slot/object path (`List String`, rendered as `$` / `$.a.b`), implementing `Reducible`, `Orderable`, and `Codec`.
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    reducible- = (std.metadataOf' std.Reducible).std.test.spec;
-    orderable- = (std.metadataOf' std.Orderable).std.test.spec;
-    codec- = (std.metadataOf' std.Codec).std.test.spec;
+    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+    orderable- = (std.metadata.of' std.Orderable).std.test.spec;
+    codec- = (std.metadata.of' std.Codec).std.test.spec;
     target = self;
     values = [
       [ ]
@@ -195,7 +195,7 @@ std.document ''
 
     of =
       std.document "Returns the root-relative path (`Option Path`) of an object (`None` for non-objects)."
-        (value: value |> std.mirrorOf |> std.Option.map ({ path, ... }: path));
+        (value: value |> std.object.mirror |> std.Option.map ({ path, ... }: path));
     of' =
       std.document "Returns the root-relative path (`Path`) of an object, throwing on non-objects."
         (value: value |> self.of |> std.Option.expect' "std.Path.of': expected an object");

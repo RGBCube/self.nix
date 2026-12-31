@@ -3,12 +3,12 @@ std.document ''
   Accumulating validation (`Valid | Invalid`), an `Applicable` (NOT a `Chainable`) that collects ALL errors using a `Combinable` (default `std.List`).
   Call `std.Validation combinable` for a custom error combinable (e.g. `std.Validation std.String`).
 ''
-<| std.object (
+<| std.define (
   self:
   std.test.suite {
-    applicable- = (std.metadataOf' std.Applicable).std.test.spec;
-    fallback- = (std.metadataOf' std.Fallback).std.test.spec;
-    traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+    applicable- = (std.metadata.of' std.Applicable).std.test.spec;
+    fallback- = (std.metadata.of' std.Fallback).std.test.spec;
+    traversable- = (std.metadata.of' std.Traversable).std.test.spec;
 
     target = self;
     values = [
@@ -82,7 +82,7 @@ std.document ''
     std.merge
       (std.callable (
         combinable:
-        std.evaluate {
+        std.object {
           validation- = self;
           inherit combinable;
         }
