@@ -27,10 +27,10 @@ std.document ''
       |> std.test.eq {
         broken = "<error>";
         fn = "<function>";
-        "inherited (inherited from .base)" = 1;
-        "overridden (overrides .base)" = 20;
+        "inherited (inherited from $.base)" = 1;
+        "overridden (overrides $.base)" = 20;
         own = 2;
-        "resent (resent from .base)" = 105;
+        "resent (resent from $.base)" = 105;
       };
 
     inspectShowsAmbiguousParents =
@@ -50,7 +50,7 @@ std.document ''
       )).ambiguous
       |> self.inspect
       |> std.test.eq {
-        "value (inherited from .first, .second)" = "<error>";
+        "value (inherited from $.first, $.second)" = "<error>";
       };
 
     inspectFallsBackToParentSlotNameForLocalRoot =
@@ -62,7 +62,7 @@ std.document ''
       }
       |> self.inspect
       |> std.test.eq {
-        "inherited (inherited from base-)" = 1;
+        "inherited (inherited from $.base-)" = 1;
         own = 2;
       };
 
@@ -83,15 +83,17 @@ std.document ''
       let
         inspected = std.Integer.Sum |> self.inspect.withDepth 2;
       in
-      inspected."empty (overrides .std.Reducible)" == 0
+      inspected."empty (overrides $.std.Reducible)" == 0
       &&
-        inspected."Dual (inherited from .std.Reducible)"."Dual (inherited from .std.Reducible)"
+        inspected."Dual (inherited from $.std.Reducible)"."Dual (inherited from $.reducible-)"
         == "<depth 2 reached; override with std.debug.inspect.withDepth <depth>>"
       |> std.test.ok;
 
     inspectHandlesAbstractPrototypes =
       (std.Filesystem.File |> self.inspect).readTrimmed == "<error>"
-      && (std.Optic |> self.inspect.withDepth 2)."invert (inherited from prototype-)" == "<error>"
+      &&
+        (std.Optic |> self.inspect.withDepth 2)."invert (inherited from $.std.Optic.prototype-)"
+        == "<error>"
       |> std.test.ok;
 
     inspectNegativeDepthThrows = std.test.throws ({ a = 1; } |> self.inspect.withDepth (-1));
@@ -161,20 +163,22 @@ std.document ''
                       |> std.String.join ", "
                     } }>";
 
+                  formatSources = sources: sources |> std.List.map std.Path.render |> std.String.join ", ";
+
                   annotateKey =
                     slot: key:
                     std.Option.anyOf [
                       (
                         slot ? inherited && !std.List.isEmpty slot.inherited
-                        |> std.Bool.thenSome "${key} (inherited from ${slot.inherited |> std.String.join ", "})"
+                        |> std.Bool.thenSome "${key} (inherited from ${formatSources slot.inherited})"
                       )
                       (
                         slot ? resent && !std.List.isEmpty slot.resent
-                        |> std.Bool.thenSome "${key} (resent from ${slot.resent |> std.String.join ", "})"
+                        |> std.Bool.thenSome "${key} (resent from ${formatSources slot.resent})"
                       )
                       (
                         slot ? overrides && !std.List.isEmpty slot.overrides
-                        |> std.Bool.thenSome "${key} (overrides ${slot.overrides |> std.String.join ", "})"
+                        |> std.Bool.thenSome "${key} (overrides ${formatSources slot.overrides})"
                       )
                     ]
                     |> std.Option.unwrapOr key;

@@ -918,10 +918,7 @@ let
       got,
       reason,
     }:
-    let
-      prefix = std.List.isEmpty path |> std.Bool.branch "" "at .${path |> std.String.join "."}: ";
-    in
-    "${prefix}${reason} (expected ${expected}, got ${got})";
+    "at ${std.Path.render path}: ${reason} (expected ${expected}, got ${got})";
 in
 {
   Value =
@@ -1388,7 +1385,6 @@ in
             validateAt =
               path: super: value:
               let
-                pathLabel = std.List.isEmpty path |> std.Bool.branch "." ".${path |> std.String.join "."}";
                 expectedNode = nodeOf super;
                 actualNode = nodeOf value;
                 fail =
@@ -1537,7 +1533,7 @@ in
                 }
               ]
               |> std.Bool.cond (fail "value mismatch")
-              |> org.nixos.nix.eval.addErrorContext "while validating ${pathLabel}";
+              |> org.nixos.nix.eval.addErrorContext "while validating ${std.Path.render path}";
           in
           super: value: validateAt std.List.empty super value;
 

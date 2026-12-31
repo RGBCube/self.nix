@@ -51,9 +51,7 @@ std.document ''
         slotEntries = mirror.slots |> std.Attrs.entries;
         ownTests =
           getTests mirror.metadata
-          |> std.Option.mapOr std.List.empty (
-            collectSuite (std.kernel.slot.renderPath relativePath) std.List.empty
-          );
+          |> std.Option.mapOr std.List.empty (collectSuite (std.Path.render relativePath) std.List.empty);
         slotTests =
           slotEntries
           |> std.List.flatMap (
@@ -62,7 +60,7 @@ std.document ''
             |> std.Bool.thenSome value.metadata
             |> std.Option.flatMap getTests
             |> std.Option.mapOr std.List.empty (
-              collectSuite (std.kernel.slot.renderPath (relativePath ++ [ name ])) std.List.empty
+              collectSuite (std.Path.render (relativePath ++ [ name ])) std.List.empty
             )
           );
         childTests =
@@ -146,10 +144,10 @@ std.document ''
         && report.failed == 1
         &&
           std.List.head' report.failures == {
-            name = ".probe:bad";
+            name = "$.probe:bad";
             message = "nope";
           }
-        && (std.List.head' localReport.failures).name == ".:bad"
+        && (std.List.head' localReport.failures).name == "$:bad"
         |> self.ok;
       runThrowsOnFailure = self.throws (
         self.run' (std.evaluate { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe

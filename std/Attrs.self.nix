@@ -503,7 +503,7 @@ std.document ''
         path: attrs:
         attrs
         |> self.getPath path
-        |> std.Option.expect' "std.Attrs.getPath': missing path '${path |> std.String.join "."}'";
+        |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.render path}'";
 
       containsPath =
         path: attrs: attrs |> self.getPath path |> std.Option.mapOr false (std.Function.const true);

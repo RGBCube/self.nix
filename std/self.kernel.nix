@@ -138,32 +138,81 @@ in
                   value = 1;
                 };
               };
+              grandchild = {
+                child- = root.child;
+              };
+              fromOtherRoot = {
+                sub- =
+                  (std.evaluate {
+                    sub = {
+                      foreign = 1;
+                    };
+                  }).sub;
+              };
+              fromSameRoot = {
+                root- = root;
+              };
             })
           );
           mirror = std.mirrorOf' sample.child;
+          grandchildMirror = std.mirrorOf' sample.grandchild;
+          foreignMirror = std.mirrorOf' sample.fromOtherRoot;
+          sameRootMirror = std.mirrorOf' sample.fromSameRoot;
         in
         (mirror.slots |> std.debug.inspect) == {
           base- = {
-            target = ".base";
+            target = [ "base" ];
           };
           count = {
-            resent = [ ".base" ];
+            resent = [ [ "base" ] ];
           };
           extra = {
-            inherited = [ "inline-" ];
+            inherited = [
+              [
+                "child"
+                "inline-"
+              ]
+            ];
           };
           greeting = {
-            inherited = [ ".base" ];
+            inherited = [ [ "base" ] ];
           };
-          inline- = { };
+          inline- = {
+            target = [
+              "child"
+              "inline-"
+            ];
+          };
           label = {
-            overrides = [ ".base" ];
+            overrides = [ [ "base" ] ];
           };
           name = { };
           nested = {
             child = true;
           };
         }
+        &&
+          grandchildMirror.slots.extra.inherited == [
+            [
+              "child"
+              "inline-"
+            ]
+          ]
+        &&
+          foreignMirror.slots."sub-".target == [
+            "fromOtherRoot"
+            "sub-"
+          ]
+        &&
+          foreignMirror.slots.foreign.inherited == [
+            [
+              "fromOtherRoot"
+              "sub-"
+            ]
+          ]
+        && sameRootMirror.slots."root-".target == [ ]
+        && sample.child.inline-.extra == 1
+        && sample.fromOtherRoot.sub-.foreign == 1
         &&
           (sample.child |> std.Attrs.keys) == [
             "count"
@@ -184,8 +233,49 @@ in
         in
         (mirror |> std.Attrs.keys) == [
           "metadata"
+          "path"
           "slots"
         ]
+        && mirror.path == [ "metadataDoc" ]
+        |> std.test.ok;
+      pathOfIsRootRelativeAndCycleFree =
+        let
+          sample = std.evaluate (
+            std.object (root: {
+              base = {
+                value = 1;
+              };
+              probe = std.object (self: {
+                base- = root.base;
+                ownPath = std.Path.of' self;
+                conditional = std.when (std.Path.of' self == [ "probe" ]) 42;
+                nested = std.object (nestedSelf: {
+                  ownPath = std.Path.of' nestedSelf;
+                });
+              });
+            })
+          );
+        in
+        std.Path.of' sample == [ ]
+        && std.Path.of' sample.probe == [ "probe" ]
+        && sample.probe.ownPath == [ "probe" ]
+        && sample.probe.conditional == 42
+        &&
+          sample.probe.nested.ownPath == [
+            "probe"
+            "nested"
+          ]
+        && std.Path.of' sample.probe.base- == [ "probe" ]
+        &&
+          std.Path.of' (std.metadataOf' sample.probe) == [
+            "probe"
+            "__metadata"
+          ]
+        &&
+          std.Path.of' std.Option == [
+            "std"
+            "Option"
+          ]
         |> std.test.ok;
       mirrorIsSealedAndDeepSeqSafe =
         let

@@ -27,8 +27,8 @@ in
     }
     <| std.kernel.isAtom;
 
-  mirrorOf = document "Returns the local Self mirror (`Option { metadata; slots; }`) of `value` (`None` for non-objects)." std.kernel.mirrorOf;
-  mirrorOf' = document "Returns the local Self mirror (`{ metadata; slots; }`) of an object, throwing on non-objects." std.kernel.mirrorOf';
+  mirrorOf = document "Returns the local Self mirror (`Option { metadata; path; slots; }`) of `value` (`None` for non-objects)." std.kernel.mirrorOf;
+  mirrorOf' = document "Returns the local Self mirror (`{ metadata; path; slots; }`) of an object, throwing on non-objects." std.kernel.mirrorOf';
 
   metadataOf =
     document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
@@ -256,7 +256,7 @@ in
                 ]
                 |> std.Option.unwrapOr (trie.fromTagTrie node.${name} tagNode)
               )
-              |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.kernel.slot.renderPath slotPath}'"
+              |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.Path.render slotPath}'"
             )
             |> trie.merge;
 
@@ -289,7 +289,7 @@ in
                 std.callable.withArguments { } (
                   { }:
                   combine keyPath items
-                  |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.kernel.slot.renderPath keyPath}'"
+                  |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.Path.render keyPath}'"
                 )
                 // {
                   _items = items;
@@ -310,7 +310,7 @@ in
         mirror = std.mirrorOf' node;
       in
       {
-        path = std.kernel.slot.renderPath relativePath;
+        path = std.Path.render relativePath;
         document = documentOfMetadata mirror.metadata;
         slots =
           mirror.slots
