@@ -1,12 +1,12 @@
 { std, org }:
 std.document ''
-  Unforgeable capability-based sealer/unsealer prototype (`seal`, `unseal`, `unseal'`, `unsealAttr`, `isSealed`, `label`, `error`).
+  Unforgeable capability-based sealer/unsealer prototype (`seal`, `unseal`, `unseal'`, `unsealAttribute`, `isSealed`, `label`, `error`).
 
   Each object inheriting `seal- = std.Seal;` (or instantiated via `std.Seal { label = "..."; }`) allocates its own fresh private challenge/response lambda tokens:
   - `seal payload` returns an opaque, lazy, `deepSeq`-safe sealed box.
   - `unseal box` returns `Option` (`Some payload` only for boxes sealed by this object; `None` for any other value, plain function, throwing function, or box from another seal).
   - `unseal' message box` unwraps or throws `message`.
-  - `unsealAttr key value` reads `value.<key>` (if present) and unseals it as `Option`.
+  - `unsealAttribute key value` reads `value.<key>` (if present) and unseals it as `Option`.
   - `isSealed box` authenticates without forcing `payload`.
 ''
 <| std.object (
@@ -48,15 +48,15 @@ std.document ''
           in
           (first.seal 42 |> child.unseal) |> std.test.eq std.Option.None;
       };
-    unsealAttrChecksPresenceAndSeal =
+    unsealAttributeChecksPresenceAndSeal =
       let
         pair = self { };
       in
       {
-        missingAttr = ({ a = 1; } |> pair.unsealAttr "__box") |> std.test.eq std.Option.None;
-        wrongValue = ({ __box = 42; } |> pair.unsealAttr "__box") |> std.test.eq std.Option.None;
+        missingAttribute = ({ a = 1; } |> pair.unsealAttribute "__box") |> std.test.eq std.Option.None;
+        wrongValue = ({ __box = 42; } |> pair.unsealAttribute "__box") |> std.test.eq std.Option.None;
         matchingBox =
-          ({ __box = pair.seal 99; } |> pair.unsealAttr "__box") |> std.test.eq (std.Option.Some 99);
+          ({ __box = pair.seal 99; } |> pair.unsealAttribute "__box") |> std.test.eq (std.Option.Some 99);
       };
     rejectsNonSealedAndForgeries = {
       nonFunction = (42 |> self.unseal) |> std.test.eq std.Option.None;
@@ -117,12 +117,12 @@ std.document ''
         "Unseals a box created by this seal as `Option`, returning `None` for any other value or forgery."
         (
           box:
-          builtins.isFunction box
+          std.__builtins.isFunction box
           |> std.Bool.branch (
             box challenge
             |> org.nixos.nix.eval.try
             |> std.Option.filter (
-              result: builtins.isAttrs result && (result ? response) && result.response == response
+              result: std.__builtins.isAttrs result && (result ? response) && result.response == response
             )
             |> std.Option.map ({ payload, ... }: payload)
           ) std.Option.None
@@ -132,7 +132,7 @@ std.document ''
       message: box: self.unseal box |> std.Option.expect' message
     );
 
-    unsealAttr =
+    unsealAttribute =
       std.document "Reads `value.<key>` (if present on a raw Nix attrset) and unseals it as `Option`." (
         key: value: (value ? ${key}) |> std.Bool.thenSome value.${key} |> std.Option.flatMap self.unseal
       );

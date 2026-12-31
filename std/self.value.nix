@@ -7,9 +7,9 @@ let
   isLeafAtom = value: !std.isObject value && std.isAtom value;
 
   isLattice =
-    value: value |> hasAnd "__lattice" (lattice: lattice |> hasAnd "kind" builtins.isString);
+    value: value |> hasAnd "__lattice" (lattice: lattice |> hasAnd "kind" std.__builtins.isString);
 
-  isCallable = value: builtins.isFunction value || (value |> hasAnd "__functor" builtins.isFunction);
+  isCallable = value: std.__builtins.isFunction value || (value |> hasAnd "__functor" std.__builtins.isFunction);
 
   mkLattice = node: {
     __lattice = node // {
@@ -24,11 +24,11 @@ let
   };
 
   # Strict value equality preserving Nix `Integer` vs `Float` distinction (`1 != 1.0`).
-  sameScalar = left: right: builtins.typeOf left == builtins.typeOf right && left == right;
+  sameScalar = left: right: std.__builtins.typeOf left == std.__builtins.typeOf right && left == right;
 
   atomKindOf =
     value:
-    std.Attrs.get (builtins.typeOf value) {
+    std.Attrs.get (std.__builtins.typeOf value) {
       "null" = "org.nixos.nix.Null";
       bool = "std.Bool";
       int = "std.Integer";
@@ -38,14 +38,14 @@ let
       lambda = "std.Function";
     };
 
-  valueKindOf = value: atomKindOf value |> std.Option.unwrapOr (builtins.typeOf value);
+  valueKindOf = value: atomKindOf value |> std.Option.unwrapOr (std.__builtins.typeOf value);
 
-  isOrderable = value: builtins.isInt value || builtins.isFloat value || builtins.isString value;
+  isOrderable = value: std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value;
 
   # For Integer, normalize strict bounds: `>n` ≡ `>=(n+1)` and `<n` ≡ `<=(n-1)`.
   normIntegerBound =
     bound:
-    if builtins.isInt bound.value then
+    if std.__builtins.isInt bound.value then
       if bound.op == "gt" then
         bound
         // {
@@ -56,7 +56,7 @@ let
         bound
         // {
           op = "lte";
-          value = bound.value - 1;
+          value = bound.value |> std.Integer.sub 1;
         }
       else
         bound
@@ -66,17 +66,17 @@ let
   boundMatches =
     op: right: left:
     if op == "match" then
-      builtins.isString left && (left |> std.String.match right) != std.Option.None
+      std.__builtins.isString left && (left |> std.String.match right) != std.Option.None
     else if op == "notMatch" then
-      builtins.isString left && (left |> std.String.match right) == std.Option.None
+      std.__builtins.isString left && (left |> std.String.match right) == std.Option.None
     else if valueKindOf left != valueKindOf right then
       false
     else
       std.Attrs.get op {
-        lt = left < right;
-        lte = left <= right;
-        gt = left > right;
-        gte = left >= right;
+        lt = left |> std.cmp.lt right;
+        lte = left |> std.cmp.lte right;
+        gt = left |> std.cmp.gt right;
+        gte = left |> std.cmp.gte right;
         ne = left != right;
       }
       |> std.Option.unwrapOr false;
@@ -89,9 +89,9 @@ let
       isConcrete value.__value
     else if isLeafAtom value then
       true
-    else if builtins.isList value then
+    else if std.__builtins.isList value then
       value |> std.List.all isConcrete
-    else if builtins.isAttrs value then
+    else if std.__builtins.isAttrs value then
       value |> std.Attrs.keys |> std.List.all (name: isConcrete value.${name})
     else
       true;
@@ -106,14 +106,14 @@ let
         name = value.__tag;
         inner = value.__value;
       }
-    else if builtins.isAttrs value && !isLeafAtom value then
+    else if std.__builtins.isAttrs value && !isLeafAtom value then
       {
         kind = "attrs";
         fields = value |> std.Attrs.keys |> std.Attrs.fromKeys (name: value.${name});
         optional = { };
         rest = neverNode;
       }
-    else if builtins.isList value then
+    else if std.__builtins.isList value then
       {
         kind = "list";
         elements = value;
@@ -132,18 +132,18 @@ let
   describeScalar =
     value:
     if
-      builtins.isInt value
-      || builtins.isFloat value
-      || builtins.isBool value
-      || builtins.isString value
-      || builtins.isNull value
+      std.__builtins.isInt value
+      || std.__builtins.isFloat value
+      || std.__builtins.isBool value
+      || std.__builtins.isString value
+      || std.__builtins.isNull value
     then
-      builtins.toJSON value
-    else if builtins.isPath value then
-      toString value
-    else if builtins.isFunction value then
+      std.__builtins.toJSON value
+    else if std.__builtins.isPath value then
+      std.__builtins.toString value
+    else if std.__builtins.isFunction value then
       let
-        arguments = builtins.functionArgs value;
+        arguments = std.__builtins.functionArgs value;
       in
       if std.Attrs.isEmpty arguments then
         "<lambda>"
@@ -154,7 +154,7 @@ let
           |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
           |> std.String.join ", "
         } }>"
-    else if value |> hasAnd "__tag" builtins.isString then
+    else if value |> hasAnd "__tag" std.__builtins.isString then
       value.__tag
     else if std.isObject value then
       "<object>"
@@ -247,19 +247,21 @@ let
     if valueKindOf left.value != valueKindOf right.value then
       false
     else if right.op == "gt" then
-      (left.op == "gte" && right.value < left.value) || (left.op == "gt" && right.value <= left.value)
+      (left.op == "gte" && (right.value |> std.cmp.lt left.value))
+      || (left.op == "gt" && (right.value |> std.cmp.lte left.value))
     else if right.op == "gte" then
-      (left.op == "gt" || left.op == "gte") && right.value <= left.value
+      (left.op == "gt" || left.op == "gte") && (right.value |> std.cmp.lte left.value)
     else if right.op == "lt" then
-      (left.op == "lte" && right.value > left.value) || (left.op == "lt" && right.value >= left.value)
+      (left.op == "lte" && (right.value |> std.cmp.gt left.value))
+      || (left.op == "lt" && (right.value |> std.cmp.gte left.value))
     else if right.op == "lte" then
-      (left.op == "lt" || left.op == "lte") && right.value >= left.value
+      (left.op == "lt" || left.op == "lte") && (right.value |> std.cmp.gte left.value)
     else if right.op == "ne" then
       (left.op == "ne" && left.value == right.value)
-      || (left.op == "gte" && right.value < left.value)
-      || (left.op == "gt" && right.value <= left.value)
-      || (left.op == "lt" && right.value >= left.value)
-      || (left.op == "lte" && right.value > left.value)
+      || (left.op == "gte" && (right.value |> std.cmp.lt left.value))
+      || (left.op == "gt" && (right.value |> std.cmp.lte left.value))
+      || (left.op == "lt" && (right.value |> std.cmp.gte left.value))
+      || (left.op == "lte" && (right.value |> std.cmp.gt left.value))
     else if right.op == "match" || right.op == "notMatch" then
       left.op == right.op && left.value == right.value
     else
@@ -327,7 +329,7 @@ let
       && std.List.isEmpty right.elements
       && isAnyNode right.tail
     then
-      builtins.isList left.value
+      std.__builtins.isList left.value
     else if
       left.kind == "bound"
       && left.op == "ne"
@@ -336,7 +338,7 @@ let
       && std.Attrs.isEmpty right.optional
       && isAnyNode right.rest
     then
-      builtins.isAttrs left.value && !isLeafAtom left.value
+      std.__builtins.isAttrs left.value && !isLeafAtom left.value
     else if left.kind == "bound" && right.kind == "bound" then
       subBound left right
     else if left.kind == "refine" && right.kind == "refine" then
@@ -352,21 +354,25 @@ let
         leftLength = std.List.length left.elements;
         rightLength = std.List.length right.elements;
       in
-      if rightLength > leftLength || (isNeverNode right.tail && leftLength > rightLength) then
+      if
+        (rightLength |> std.Integer.gt leftLength)
+        || (isNeverNode right.tail && (leftLength |> std.Integer.gt rightLength))
+      then
         false
       else
         let
           prefixOk =
             std.List.generate (
-              index: sub seen (builtins.elemAt left.elements index) (builtins.elemAt right.elements index)
+              index:
+              sub seen (std.__builtins.elemAt left.elements index) (std.__builtins.elemAt right.elements index)
             ) rightLength
             |> std.List.all std.Function.id;
-          extraCount = leftLength - rightLength;
+          extraCount = leftLength |> std.Integer.sub rightLength;
           extraOk =
             extraCount == 0
             || (
               std.List.generate (
-                index: sub seen (builtins.elemAt left.elements (rightLength + index)) right.tail
+                index: sub seen (std.__builtins.elemAt left.elements (rightLength + index)) right.tail
               ) extraCount
               |> std.List.all std.Function.id
             );
@@ -431,7 +437,7 @@ let
           isUpper = op: op == "lt" || op == "lte";
           checkOpposite =
             lo: hi:
-            if hi.value < lo.value then
+            if hi.value |> std.cmp.lt lo.value then
               std.Option.Some neverNode
             else if hi.value == lo.value then
               if lo.op == "gte" && hi.op == "lte" then std.Option.Some lo.value else std.Option.Some neverNode
@@ -451,7 +457,7 @@ let
                 op = "lt";
                 inherit (other) value;
               })
-            else if other.op == "ne" && builtins.isBool neBound.value && neBound.value != other.value then
+            else if other.op == "ne" && std.__builtins.isBool neBound.value && neBound.value != other.value then
               std.Option.Some neverNode
             else
               std.Option.None;
@@ -506,10 +512,13 @@ let
       let
         leftLength = std.List.length left.elements;
         rightLength = std.List.length right.elements;
-        maxLength = if leftLength > rightLength then leftLength else rightLength;
+        maxLength = std.Integer.max leftLength rightLength;
         elemAt =
           list: index:
-          if index < std.List.length list.elements then builtins.elemAt list.elements index else list.tail;
+          if index |> std.Integer.lt (std.List.length list.elements) then
+            std.__builtins.elemAt list.elements index
+          else
+            list.tail;
         unifiedElements = std.List.generate (
           index: meet (elemAt left index) (elemAt right index)
         ) maxLength;
@@ -621,7 +630,7 @@ let
           );
       in
       if std.List.length deduped == 1 then
-        builtins.head deduped
+        std.__builtins.head deduped
       else
         mkLattice {
           kind = "or";
@@ -687,7 +696,7 @@ let
       else if reduced |> std.List.any isNeverNode then
         neverNode
       else if std.List.length reduced == 1 then
-        builtins.head reduced
+        std.__builtins.head reduced
       else
         mkLattice {
           kind = "and";
@@ -801,7 +810,7 @@ in
           typedFunctionContract =
             let
               addOne = std.Function.of std.Integer std.Integer (value: value + 1);
-              badOutput = std.Function.of std.Integer std.Integer (value: toString value);
+              badOutput = std.Function.of std.Integer std.Integer std.Integer.toString;
             in
             {
               subtyping =
@@ -950,7 +959,7 @@ in
                 inherit op value;
               }
               |>
-                std.throwIf (!builtins.isString value)
+                std.throwIf (!std.__builtins.isString value)
                   "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
           in
           {
@@ -966,7 +975,7 @@ in
                 inherit value;
               }
               |>
-                std.throwIf (!isConcrete value || builtins.isFunction value)
+                std.throwIf (!isConcrete value || std.__builtins.isFunction value)
                   "std.Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
@@ -1014,7 +1023,7 @@ in
         Parameterized =
           let
             mapReturn =
-              fn: value: if builtins.isFunction value then argument: mapReturn fn (value argument) else fn value;
+              fn: value: if std.__builtins.isFunction value then argument: mapReturn fn (value argument) else fn value;
           in
           default: fn:
           (default fn)
@@ -1083,7 +1092,7 @@ in
                 unknown =
                   handlers |> std.Attrs.keys |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
                 matched = names |> std.List.filter (name: sub std.List.empty value cases.${name});
-                name = builtins.head matched;
+                name = std.__builtins.head matched;
               in
               if !std.List.isEmpty unknown then
                 throw "std.Value.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]"
@@ -1091,7 +1100,7 @@ in
                 throw "std.Value.Variant.match: expected ${describeNode node}, got ${
                   value |> nodeOf |> describeNode
                 }"
-              else if std.List.length matched > 1 then
+              else if std.List.length matched |> std.Integer.gt 1 then
                 throw "std.Value.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
               else if handlers |> std.Attrs.containsKey name then
                 handlers.${name} (unwrapNode (nodeOf cases.${name}) value)
@@ -1228,19 +1237,22 @@ in
                     actualLength = std.List.length actualNode.elements;
                     expectedLength = std.List.length expectedNode.elements;
                   in
-                  if expectedLength > actualLength then
-                    fail "expected at least ${toString expectedLength} elements, got ${toString actualLength}"
-                  else if isNeverNode expectedNode.tail && actualLength > expectedLength then
-                    fail "expected exactly ${toString expectedLength} elements, got ${toString actualLength}"
+                  if expectedLength |> std.Integer.gt actualLength then
+                    fail "expected at least ${std.Integer.toString expectedLength} elements, got ${std.Integer.toString actualLength}"
+                  else if isNeverNode expectedNode.tail && (actualLength |> std.Integer.gt expectedLength) then
+                    fail "expected exactly ${std.Integer.toString expectedLength} elements, got ${std.Integer.toString actualLength}"
                   else
                     std.List.generate (
                       index:
                       let
                         expectedElem =
-                          if index < expectedLength then builtins.elemAt expectedNode.elements index else expectedNode.tail;
+                          if index |> std.Integer.lt expectedLength then
+                            std.__builtins.elemAt expectedNode.elements index
+                          else
+                            expectedNode.tail;
                       in
-                      validateAt (path ++ [ "[${toString index}]" ]) expectedElem (
-                        builtins.elemAt actualNode.elements index
+                      validateAt (path ++ [ "[${std.Integer.toString index}]" ]) expectedElem (
+                        std.__builtins.elemAt actualNode.elements index
                       )
                     ) actualLength
                     |> std.List.fold (std.Result.Ok value) (

@@ -1,30 +1,26 @@
-# Minimal Self 3.0 bootstrapper: wires Stage-0 `{ std, org }` modules (`prelude`, `kernel`, `std`, `discover`)
-# and discovers all `self`-delimited modules (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`)
-# across `dir` into a single local Self lobby.
-dir:
+# Minimal Self 3.0 bootstrapper: ties Stage-0 `{ std, org }` modules (`prelude`, `kernel`, `discover`)
+# into a single fixpoint and evaluates all discovered `self`-delimited modules across `directory`.
+directory:
 let
-  prelude = import ./prelude.nix;
+  merge =
+    left: right:
+    left
+    // builtins.mapAttrs (
+      name: value:
+      if (left ? ${name}) && builtins.isAttrs left.${name} && builtins.isAttrs value then
+        merge left.${name} value
+      else
+        value
+    ) right;
 
-  bind =
-    scope: fn:
-    builtins.functionArgs fn
-    |> prelude.std.Attrs.keys
-    |> prelude.std.List.filter (name: scope |> prelude.std.Attrs.containsKey name)
-    |> prelude.std.Attrs.fromKeys (name: scope.${name})
-    |> fn;
-
-  stage0 = prelude.std.Function.fix (
-    boot:
-    prelude
-    // {
-      std = prelude.std // {
-        kernel = bind boot (import ./kernel.nix);
-      };
-    }
-  );
-
-  std = bind stage0 (import ./std.nix);
+  stage0 =
+    let
+      prelude = import ./prelude.nix { inherit (stage0) std org; };
+      kernel = import ./kernel.nix { inherit (stage0) std org; };
+      discover = import ./discover.nix { inherit (stage0) std; };
+    in
+    merge (merge prelude kernel) discover;
 in
-std.evaluate (
-  bind stage0 (import ./discover.nix) dir |> std.kernel.expr.merge { boot- = { inherit std; }; }
+stage0.std.kernel.evaluate (
+  stage0.std.kernel.discover directory |> stage0.std.kernel.expression.merge { stage0- = stage0; }
 )

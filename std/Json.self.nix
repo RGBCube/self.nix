@@ -91,9 +91,9 @@ std.document ''
       value
       |> std.Value.check' self
       |> toPlain
-      |> builtins.toJSON
+      |> std.__builtins.toJSON
     );
 
-    decode' = std.document "Parses a JSON string into a Nix value (throws on invalid JSON)." builtins.fromJSON;
+    decode' = std.document "Parses a JSON string into a Nix value (throws on invalid JSON)." std.__builtins.fromJSON;
   }
 )

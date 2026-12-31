@@ -61,10 +61,10 @@ std.document ''
           3
           |> self.unfold (
             count:
-            (count > 0)
+            (count |> std.Integer.gt 0)
             |> std.Bool.thenSome {
               value = count;
-              next = count - 1;
+              next = count |> std.Integer.sub 1;
             }
           )
         )
@@ -97,7 +97,7 @@ std.document ''
             2
             3
           ]
-          |> self.traverse std.Option (value: std.Option.Some (value * 2))
+          |> self.traverse std.Option (value: std.Option.Some (value |> std.Integer.mul 2))
         )
         |> std.test.eq (
           std.Option.Some [
@@ -110,10 +110,10 @@ std.document ''
         let
           checkPositive =
             value:
-            if value > 0 then
+            if value |> std.Integer.gt 0 then
               std.Validation.Valid value
             else
-              std.Validation.Invalid [ "non-pos:${toString value}" ];
+              std.Validation.Invalid [ "non-pos:${std.Integer.toString value}" ];
         in
         (
           [
@@ -154,7 +154,7 @@ std.document ''
             5
             2
           ]
-          |> self.takeWhile (value: value < 4)
+          |> self.takeWhile (std.Integer.lt 4)
         )
         |> std.test.eq [
           1
@@ -340,7 +340,7 @@ std.document ''
             deps
             |> self.map (dep: {
               id = dep;
-              deps = if dep < 3 then [ (dep + 1) ] else [ 1 ];
+              deps = if dep |> std.Integer.lt 3 then [ (dep + 1) ] else [ 1 ];
             })
           )
           |> self.map ({ id, ... }: id)
@@ -370,13 +370,13 @@ std.document ''
           }
         );
 
-      all = builtins.all;
-      any = builtins.any;
-      filter = builtins.filter;
-      flatMap = builtins.concatMap;
-      generate = builtins.genList;
-      length = builtins.length;
-      map = builtins.map;
+      all = std.__builtins.all;
+      any = std.__builtins.any;
+      filter = std.__builtins.filter;
+      flatMap = std.__builtins.concatMap;
+      generate = std.__builtins.genList;
+      length = std.__builtins.length;
+      map = std.__builtins.map;
 
       empty = [ ];
       combine = right: left: left ++ right;
@@ -389,18 +389,18 @@ std.document ''
       tail = list: list |> std.Option.takeIfNot self.isEmpty |> std.Option.map (self.drop 1);
       tail' = list: list |> self.tail |> std.Option.expect' "std.List.tail': empty list";
 
-      contains = builtins.elem;
-      flatten = builtins.concatLists;
+      contains = std.__builtins.elem;
+      flatten = std.__builtins.concatLists;
       filterMap = fn: self.flatMap (item: fn item |> std.Option.toList);
 
       fold =
         init: fn: list:
-        builtins.foldl' fn init list |> std.seq init;
+        std.__builtins.foldl' fn init list |> std.seq init;
 
       partition =
         pred: list:
         let
-          split = builtins.partition pred list;
+          split = std.__builtins.partition pred list;
         in
         {
           matched = split.right;
@@ -449,7 +449,7 @@ std.document ''
                 inherit value;
               };
             in
-            builtins.genericClosure {
+            std.__builtins.genericClosure {
               startSet = starts |> self.map wrap;
               operator = { value, ... }: next value |> self.map wrap;
             }
@@ -465,7 +465,7 @@ std.document ''
       get =
         index: list:
         ((index |> std.Integer.gte 0) |> std.Bool.and (index |> std.Integer.lt (self.length list)))
-        |> std.Bool.thenSome (builtins.elemAt list index);
+        |> std.Bool.thenSome (std.__builtins.elemAt list index);
 
       itoList =
         list:
@@ -500,7 +500,7 @@ std.document ''
           |> applicable.apply (transform index value)
         );
 
-      sortBy = std.document "Sorts a list using a strict `<` comparator (`left: right: Bool`)." builtins.sort;
+      sortBy = std.document "Sorts a list using a strict `<` comparator (`left: right: Bool`)." std.__builtins.sort;
       sort = std.document "Sorts a list in ascending order using `<`." (self.sortBy compareLess);
 
       last = list: list |> self.get (self.length list |> std.Integer.sub 1);
@@ -508,7 +508,9 @@ std.document ''
 
       get' =
         index: list:
-        list |> self.get index |> std.Option.expect' "std.List.get': index ${toString index} out of bounds";
+        list
+        |> self.get index
+        |> std.Option.expect' "std.List.get': index ${std.Integer.toString index} out of bounds";
 
       findMap' =
         fn: list: list |> self.findMap fn |> std.Option.expect' "std.List.findMap': no matching element";
@@ -577,9 +579,9 @@ std.document ''
         |> self.update index fn
         |> std.throwIf (
           (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length list))
-        ) "std.List.update': index ${toString index} out of bounds";
+        ) "std.List.update': index ${std.Integer.toString index} out of bounds";
 
-      groupBy = std.document "Groups elements into an attrset of lists keyed by `key : item -> String`." builtins.groupBy;
+      groupBy = std.document "Groups elements into an attrset of lists keyed by `key : item -> String`." std.__builtins.groupBy;
       isSortedBy =
         std.document
           "Returns whether `list` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt right left`)."

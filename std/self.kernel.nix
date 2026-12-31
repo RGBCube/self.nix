@@ -66,13 +66,13 @@ let
   );
   overlaid = std.evaluate {
     base- = sandbox;
-    overlaidChild.x = std.resend (prev: prev * 2);
+    overlaidChild.x = std.resend (std.Integer.mul 2);
   };
 in
-std.document ''
-  Self 3.0 evaluator internals (`expr`, `slot`, `definition`, `runtime`, `implicitAtoms`, `isObject`, `isAtom`, `mirrorOf`, `evaluate`).
-''
-<| std.test.suite {
+{
+  evaluate =
+    std.document "Evaluates a standalone local Self root object from `definition` (zero implicit globals)."
+    <| std.test.suite {
   resendChild = sandbox.child.x |> std.test.eq 11;
   overlayResend = overlaid.overlaidChild.x |> std.test.eq 22;
   templateMethodAccepts = sandbox.child.y |> std.test.eq 7;
@@ -92,9 +92,9 @@ std.document ''
     !(sandbox.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
   incompleteChainableFails =
     !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
-  implicitAtomFrozen =
+  implicitAtomsPresent =
     (
-      !std.isObject std.atom.implicit
+      std.isObject std.atom.implicit
       && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
       && (std.atom.implicit |> std.Attrs.containsKey "tag")
       && (std.atom.implicit |> std.Attrs.containsKey "derivation")
@@ -205,7 +205,7 @@ std.document ''
       };
     in
     {
-      mirrorIsFunction = builtins.isFunction isolated.child.__mirror |> std.test.ok;
+      mirrorIsFunction = std.__builtins.isFunction isolated.child.__mirror |> std.test.ok;
       rejectsEmptyKey = std.test.throws (isolated.child.__mirror { });
       rejectsForgedKey = std.test.throws (isolated.child.__mirror { _ = _: null; });
       rejectsFakeMirrorLambda = !(std.isObject { __mirror = value: value; }) |> std.test.ok;
@@ -258,5 +258,26 @@ std.document ''
     in
     (local.atomValue == 42 && local.obj.value == 7 && (local |> std.Attrs.containsKey "lazyAtom"))
     |> std.test.ok;
+  moduleScopeConfinesAmbientBuiltinsAndOperators = {
+    builtinsHiddenAndAtomic =
+      (
+        !std.isObject std.__builtins
+        && !(std |> std.Attrs.containsKey "__builtins")
+        && !((std.mirrorOf' std).slots ? __builtins)
+      )
+      |> std.test.ok;
+    ambientBuiltinsDenied = std.test.throws builtins.isInt;
+    ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });
+    ambientPrimopReadFileDenied = std.test.throws (__readFile ./kernel.self.nix);
+    ambientFromTomlDenied = std.test.throws (fromTOML "");
+    ambientImportDenied = std.test.throws (import ./kernel.self.nix);
+    ambientBreakDenied = std.test.throws (break 1);
+    ambientLessThanDenied = std.test.throws (1 < 2);
+    ambientMulDenied = std.test.throws (2 * 3);
+    ambientDivDenied = std.test.throws (6 / 2);
+    ambientBinarySubDenied = std.test.throws (5 - 2);
+    unaryNegAllowed = (-5) |> std.test.eq (std.Integer.neg 5);
+  };
+    }
+    <| std.kernel.evaluate;
 }
-<| { }

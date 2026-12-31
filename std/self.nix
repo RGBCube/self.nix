@@ -1,44 +1,60 @@
 { std, org }:
 let
+  document =
+    text:
+    std.kernel.expression.metadata {
+      org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
+    };
   documentOfMetadata =
     metadata:
     (metadata ? org.markdown.documentation) |> std.Bool.thenSome metadata.org.markdown.documentation;
   renderRelativePath = path: "." + (path |> std.String.join ".");
-  documentBoot = text: {
-    __self = "metadata";
-    metadata.org.markdown.documentation = text |> std.String.stripEnd "\n" |> std.Option.unwrapOr text;
-    value = {
-      __self = "resend";
-      fn = prev: prev;
-    };
-  };
 in
 {
-  object = documentBoot "Marks a lambda (`self: ...`) as a Self object definition.";
-  module = documentBoot "Marks a root-scoped lambda (`{ std, ... }: ...`) as a Self module definition.";
-  resend = documentBoot "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition.";
-  metadata = documentBoot "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object.";
-  document = documentBoot "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object.";
-  isObject = documentBoot "Returns whether `value` is an evaluated Self object (carries a valid sealed `__mirror`).";
+  object = document "Marks a lambda (`self: ...`) as a Self object definition." std.kernel.expression.object;
+  module = document "Marks a root-scoped lambda (`{ std, ... }: ...`) as a Self module definition." std.kernel.expression.module;
+  resend = document "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition." std.kernel.expression.resend;
+  metadata = document "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object." std.kernel.expression.metadata;
+  document = document "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object." document;
+
+  isObject = document "Returns whether `value` is an evaluated Self object (carries a valid sealed `__mirror`)." std.kernel.isObject;
+
   isAtom =
-    std.test.suite {
+    document "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`)."
+    <| std.test.suite {
       taggedIsAtom = (std.Option.None |> std.isAtom) |> std.test.ok;
       objectIsAtom = (std.Option |> std.isAtom) |> std.test.ok;
       plainAttrsNotAtom = !({ a = 1; } |> std.isAtom) |> std.test.ok;
     }
-    <| documentBoot "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`).";
-  mirrorOf = documentBoot "Returns the local Self mirror (`Option { metadata; slots; }`) of `value` (`None` for non-objects).";
-  mirrorOf' = documentBoot "Returns the local Self mirror (`{ metadata; slots; }`) of an object, throwing on non-objects.";
-  metadataOf = documentBoot "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects).";
-  metadataOf' = documentBoot "Returns the metadata Self object of an object, throwing on non-objects.";
-  evaluate = documentBoot "Evaluates a standalone local Self root object from `definition` (zero implicit globals).";
-  when = documentBoot "Conditional definition (`std.merge.empty` when false, the monoid identity).";
+    <| std.kernel.isAtom;
+
+  mirrorOf = document "Returns the local Self mirror (`Option { metadata; slots; }`) of `value` (`None` for non-objects)." std.kernel.mirrorOf;
+  mirrorOf' = document "Returns the local Self mirror (`{ metadata; slots; }`) of an object, throwing on non-objects." std.kernel.mirrorOf';
+
+  metadataOf =
+    document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
+      (value: value |> std.mirrorOf |> std.Option.map ({ metadata, ... }: metadata));
+
+  metadataOf' =
+    document "Returns the metadata Self object of an object, throwing on non-objects." (
+      value: value |> std.metadataOf |> std.Option.expect' "std.metadataOf': expected an object"
+    );
+
+  when =
+    document "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
+      cond: content: cond |> std.Bool.branch content std.kernel.expression.empty
+    );
+
   throwIf =
-    std.test.suite {
+    document "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`)."
+    <| std.test.suite {
       falseReturnsValue = (42 |> std.throwIf false "boom") |> std.test.eq 42;
       trueThrows = std.test.throws (42 |> std.throwIf true "boom");
     }
-    <| documentBoot "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`).";
+    <| (
+      cond: message: value:
+      cond |> std.Bool.branch (throw message) value
+    );
 
   throwIfNot =
     std.document "Returns `value` unchanged when `cond` is true, or throws `message` when false (`value |> std.throwIfNot cond message`)."
@@ -63,18 +79,29 @@ in
       deepReturnsSecond = (42 |> std.seq.deep { inner = 1; }) |> std.test.eq 42;
     }
     <| (
-      std.callable builtins.seq
+      std.callable std.__builtins.seq
       // {
-        deep = std.document "Forces `forced` deeply (`builtins.deepSeq`) before returning `value` (`value |> std.seq.deep forced`)." builtins.deepSeq;
+        deep = std.document "Forces `forced` deeply (`builtins.deepSeq`) before returning `value` (`value |> std.seq.deep forced`)." std.__builtins.deepSeq;
       }
     );
 
   callable =
-    std.test.suite {
+    document "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one."
+    <| std.test.suite {
       callsUnderlying = ((std.callable (value: value + 1)) 41) |> std.test.eq 42;
       fitsFunction = (std.callable std.Function.id) |> std.test.fits std.Function;
     }
-    <| documentBoot "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one.";
+    <| (fn: { __functor = _: fn; });
+
+  atom =
+    document
+      "Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object)."
+      (
+        std.callable std.kernel.expression.atom
+        // {
+          implicit = document "Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`)." std.kernel.implicitAtoms;
+        }
+      );
 
   merge =
     std.document ''
@@ -106,20 +133,10 @@ in
       <| {
         reducible- = std.Reducible;
         __functor = self: self.combine;
-        empty = std.atom std.kernel.expr.empty;
-        combine = std.kernel.expr.merge;
+        empty = std.atom std.kernel.expression.empty;
+        combine = std.kernel.expression.merge;
       }
     );
-
-  atom =
-    std.document ''
-      Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object).
-    ''
-    <| {
-      implicit = documentBoot ''
-        Frozen Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`).
-      '';
-    };
 
   documentOf =
     std.document

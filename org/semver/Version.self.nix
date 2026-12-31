@@ -51,8 +51,12 @@ std.document ''
 
     next = version: std.Option.Some (version // { patch = version.patch + 1; });
     prev =
-      version: (version.patch > 0) |> std.Bool.thenSome (version // { patch = version.patch - 1; });
+      version:
+      (version.patch |> std.Integer.gt 0)
+      |> std.Bool.thenSome (version // { patch = version.patch |> std.Integer.sub 1; });
 
-    format = version: "${toString version.major}.${toString version.minor}.${toString version.patch}";
+    format =
+      version:
+      "${std.Integer.toString version.major}.${std.Integer.toString version.minor}.${std.Integer.toString version.patch}";
   }
 )

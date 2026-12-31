@@ -26,7 +26,11 @@ std.document ''
       accumulatesAllErrors =
         let
           checkPort =
-            port: if port >= 1 && port <= 65535 then self.Valid port else self.Invalid [ "bad port" ];
+            port:
+            if (port |> std.Integer.gte 1) && (port |> std.Integer.lte 65535) then
+              self.Valid port
+            else
+              self.Invalid [ "bad port" ];
           checkHost =
             host: if !std.String.isEmpty host then self.Valid host else self.Invalid [ "empty host" ];
           result =
@@ -73,7 +77,7 @@ std.document ''
           && (self.Valid 4 |> self.unwrap') == 4
           && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
           && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
-          && (self.Valid 4 |> self.mapOr 0 (value: value * 2)) == 8
+          && (self.Valid 4 |> self.mapOr 0 (std.Integer.mul 2)) == 8
           && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
           && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
           && (self.Valid 4 |> self.allInvalid (std.Function.const false))
@@ -181,14 +185,14 @@ std.document ''
 
         unwrap' = self.match {
           Valid = std.Function.id;
-          Invalid = err: throw "std.Validation.unwrap': ${toString err}";
+          Invalid = err: throw "std.Validation.unwrap': ${std.__builtins.toString err}";
         };
 
         expect' =
           message:
           self.match {
             Valid = std.Function.id;
-            Invalid = err: throw "${message}: ${toString err}";
+            Invalid = err: throw "${message}: ${std.__builtins.toString err}";
           };
 
         unwrapInvalid' = self.match {

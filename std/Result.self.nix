@@ -125,14 +125,14 @@ std.document ''
 
       unwrap' = self.match {
         Ok = std.Function.id;
-        Err = err: throw "std.Result.unwrap': ${toString err}";
+        Err = err: throw "std.Result.unwrap': ${std.__builtins.toString err}";
       };
 
       expect' =
         message:
         self.match {
           Ok = std.Function.id;
-          Err = err: throw "${message}: ${toString err}";
+          Err = err: throw "${message}: ${std.__builtins.toString err}";
         };
 
       unwrapErr' = self.match {

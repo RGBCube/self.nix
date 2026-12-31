@@ -1,6 +1,6 @@
 { std }:
 let
-  isPositive = num: num > 0;
+  isPositive = std.Integer.gt 0;
   isEven = std.Integer.isEven;
 in
 std.document ''
@@ -25,8 +25,8 @@ std.document ''
       3
       4
     ];
-    fn1 = value: value + 1;
-    fn2 = value: value * 2;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
 
     cases = {
       adaptInput =

@@ -8,7 +8,7 @@ std.document ''
     isoAddOne = {
       iso- = (std.metadataOf' self.Iso).std.test.spec;
       traversable- = (std.metadataOf' std.Traversable).std.test.spec;
-      target = self.Iso (number: number + 1) (number: number - 1);
+      target = self.Iso (std.Integer.add 1) (std.Integer.sub 1);
       values = [
         (-1)
         0
@@ -25,7 +25,7 @@ std.document ''
 
     isoComposedAndInverted =
       let
-        addOne = self.Iso (number: number + 1) (number: number - 1);
+        addOne = self.Iso (std.Integer.add 1) (std.Integer.sub 1);
         negate = self.Iso (number: -number) (number: -number);
         composed = addOne.pipe negate;
       in
@@ -34,7 +34,7 @@ std.document ''
         && ((-6) |> composed.from) == 5
         && ((-6) |> composed.invert.to) == 5
         && (5 |> composed.invert.from) == (-6)
-        && (5 |> addOne.map (number: number * 2)) == 11
+        && (5 |> addOne.map (std.Integer.mul 2)) == 11
       )
       |> std.test.ok;
 
@@ -378,7 +378,7 @@ std.document ''
         boostedScores = self.chain [
           (self.field "players")
           (self.eachIndexed std.List)
-          (self.ifiltered (position: player: position >= 5 && player.stats.score < 100))
+          (self.ifiltered (position: player: (position |> std.Integer.gte 5) && (player.stats.score |> std.Integer.lt 100)))
           (self.field "stats")
           (self.field "score")
         ];
@@ -390,7 +390,7 @@ std.document ''
         ];
       in
       (
-        (game |> boostedScores.map (score: score * 2) |> allScores.toList) == [
+        (game |> boostedScores.map (std.Integer.mul 2) |> allScores.toList) == [
           12
           84
           101
@@ -784,7 +784,7 @@ std.document ''
           let
             runner =
               self.run
-              |> std.throwIfNot (builtins.isFunction self.run) "std.Optic.invert: abstract optic has no 'run' implementation";
+              |> std.throwIfNot (std.__builtins.isFunction self.run) "std.Optic.invert: abstract optic has no 'run' implementation";
             exchanged = runner (_: {
               to = std.Function.id;
               from = std.Function.id;

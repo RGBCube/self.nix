@@ -1,71 +1,59 @@
 # Pure Self 3.0 evaluator kernel, written as a normal Stage-0 `{ std, org }:` module.
 { std, org }:
-std.Function.fix (
-  kernel:
-  let
-    mirrorSeal = std.Seal {
-      label = "STOP! Do not manually inspect me! Feed me to std.debug.inspect";
-      error = "std.kernel: sealed mirror";
-    };
+let
+  mirrorSeal = std.Seal {
+    label = "STOP! Do not manually inspect me! Feed me to std.debug.inspect";
+    error = "std.kernel: sealed mirror";
+  };
 
-    unsealMirror = mirrorSeal.unsealAttr "__mirror";
+  unsealMirror = mirrorSeal.unsealAttribute "__mirror";
+in
+{
+  std.__builtins = std.kernel.expression.atom builtins;
 
-    renderPath = path: "." + (path |> std.String.join ".");
-
-    expression = kind: fields: fields // { __self = kind; };
-
-    expandModule =
-      root: entry:
-      if entry.body.kind == "module" then
-        let
-          rootObject = root |> std.Option.unwrapOr { };
-          args = builtins.functionArgs entry.body.fn;
-          boundScope =
-            args
-            |> std.Attrs.keys
-            |> std.List.filter (name: rootObject |> std.Attrs.containsKey name)
-            |> std.Attrs.fromKeys (name: rootObject.${name});
-        in
-        entry.body.fn boundScope
-        |> kernel.definition.flatten {
-          inherit (entry) parentDepth metadata source;
-        }
-      else
-        [ entry ];
-  in
-  {
-    expr = {
+  std.kernel = {
+    expression = {
+      make = kind: fields: fields // { __self = kind; };
       is = std.Attrs.containsKey "__self";
-      empty = expression "empty" { };
+      empty = std.kernel.expression.make "empty" { };
       object =
-        fn: if (fn ? __self) && fn.__self == "object" then fn else expression "object" { inherit fn; };
+        fn:
+        if (fn ? __self) && fn.__self == "object" then
+          fn
+        else
+          std.kernel.expression.make "object" { inherit fn; };
       module =
-        fn: if (fn ? __self) && fn.__self == "module" then fn else expression "module" { inherit fn; };
+        fn:
+        if (fn ? __self) && fn.__self == "module" then
+          fn
+        else
+          std.kernel.expression.make "module" { inherit fn; };
       merge =
         right: left:
-        expression "merge" {
+        std.kernel.expression.make "merge" {
           fst = left;
           snd = right;
         };
-      resend = fn: expression "resend" { inherit fn; };
-      atom = value: expression "atom" { inherit value; };
-      metadata = metadata: value: expression "metadata" { inherit metadata value; };
+      resend = fn: std.kernel.expression.make "resend" { inherit fn; };
+      atom = value: std.kernel.expression.make "atom" { inherit value; };
+      metadata = metadata: value: std.kernel.expression.make "metadata" { inherit metadata value; };
     };
 
     implicitAtoms = {
-      evaluated = kernel.isObject;
+      evaluated = std.kernel.isObject;
       tag = std.Attrs.containsKey "__tag";
       derivation = attrs: builtins.isAttrs attrs && (attrs ? type) && attrs.type == "derivation";
     };
 
     isObject = value: unsealMirror value |> std.Option.mapOr false (std.Function.const true);
-    isAtom = value: kernel.implicitAtoms |> std.Attrs.values |> std.List.any (pred: pred value);
+    isAtom = value: std.kernel.implicitAtoms |> std.Attrs.values |> std.List.any (pred: pred value);
 
     slot = {
       isParent = std.String.endsWith "-";
       isInternal = std.String.startsWith "__";
-      isRegular = name: !kernel.slot.isParent name && !kernel.slot.isInternal name;
-      isDefined = name: !kernel.slot.isParent name && name != "__mirror";
+      isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isInternal name;
+      isDefined = name: !std.kernel.slot.isParent name && name != "__mirror";
+      renderPath = path: "." + (path |> std.String.join ".");
 
       names =
         layers:
@@ -85,7 +73,7 @@ std.Function.fix (
             entry.body.value
             |> std.Attrs.get slotName
             |> std.Option.map (
-              kernel.definition.flatten {
+              std.kernel.definition.flatten {
                 inherit (entry) parentDepth source;
               }
             )
@@ -128,8 +116,8 @@ std.Function.fix (
       splitShallowest =
         entries:
         let
-          minLayer = entries |> std.List.minBy kernel.definition.lessDepth |> std.Option.unwrap';
-          split = entries |> std.List.partition (kernel.definition.sameDepth minLayer);
+          minLayer = entries |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
+          split = entries |> std.List.partition (std.kernel.definition.sameDepth minLayer);
         in
         {
           inherit minLayer;
@@ -142,7 +130,7 @@ std.Function.fix (
       classifyObject =
         definitions:
         let
-          split = definitions |> std.List.partition kernel.definition.isResend;
+          split = definitions |> std.List.partition std.kernel.definition.isResend;
           resends = split.matched;
           nonResends = split.rest;
         in
@@ -150,21 +138,21 @@ std.Function.fix (
           std.Option.None
         else
           let
-            shallow = kernel.definition.splitShallowest nonResends;
+            shallow = std.kernel.definition.splitShallowest nonResends;
           in
-          if shallow.top |> std.List.all kernel.definition.isObject then
+          if shallow.top |> std.List.all std.kernel.definition.isObject then
             let
-              nonObjects = nonResends |> std.List.filter (entry: !kernel.definition.isObject entry);
+              nonObjects = nonResends |> std.List.filter (entry: !std.kernel.definition.isObject entry);
               objectDefinitions =
                 if std.List.isEmpty nonObjects then
                   nonResends
                 else
                   let
-                    barrier = nonObjects |> std.List.minBy kernel.definition.lessDepth |> std.Option.unwrap';
+                    barrier = nonObjects |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
                   in
                   nonResends
                   |> std.List.filter (
-                    entry: kernel.definition.isObject entry && kernel.definition.lessDepth entry barrier
+                    entry: std.kernel.definition.isObject entry && std.kernel.definition.lessDepth entry barrier
                   );
             in
             std.Option.Some { inherit objectDefinitions resends; }
@@ -201,40 +189,43 @@ std.Function.fix (
               ;
           };
         in
-        if !kernel.expr.is value then
+        if !std.kernel.expression.is value then
           [
             (entry (
-              if builtins.isAttrs value && !kernel.isAtom value then
-                kernel.definition.body.attrs value
+              if builtins.isAttrs value && !std.kernel.isAtom value then
+                std.kernel.definition.body.attrs value
               else
-                kernel.definition.body.atom value
+                std.kernel.definition.body.atom value
             ))
           ]
         else
           std.Attrs.get value.__self {
             empty = std.List.empty;
-            object = [ (entry (kernel.definition.body.object value.fn)) ];
-            module = [ (entry (kernel.definition.body.module value.fn)) ];
-            resend = [ (entry (kernel.definition.body.resend value.fn)) ];
+            object = [ (entry (std.kernel.definition.body.object value.fn)) ];
+            module = [ (entry (std.kernel.definition.body.module value.fn)) ];
+            resend = [ (entry (std.kernel.definition.body.resend value.fn)) ];
             atom =
               let
                 unwrap = inner: if (inner ? __self) && inner.__self == "atom" then unwrap inner.value else inner;
               in
-              [ (entry (kernel.definition.body.atom (unwrap value.value))) ];
+              [ (entry (std.kernel.definition.body.atom (unwrap value.value))) ];
             merge =
               let
                 next = {
                   inherit parentDepth source;
                 };
               in
-              ((value.fst |> kernel.definition.flatten next) ++ (value.snd |> kernel.definition.flatten next))
-              |> kernel.definition.attachMetadata metadata;
+              (
+                (value.fst |> std.kernel.definition.flatten next)
+                ++ (value.snd |> std.kernel.definition.flatten next)
+              )
+              |> std.kernel.definition.attachMetadata metadata;
             metadata =
               let
-                addedMetadata = value.metadata |> kernel.definition.flatten { inherit parentDepth source; };
+                addedMetadata = value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; };
               in
               value.value
-              |> kernel.definition.flatten {
+              |> std.kernel.definition.flatten {
                 inherit parentDepth source;
                 metadata = metadata ++ addedMetadata;
               };
@@ -244,7 +235,7 @@ std.Function.fix (
       ofParent =
         resolved:
         unsealMirror resolved.target
-        |> std.Option.mapOr (resolved.target |> kernel.definition.flatten { }) (
+        |> std.Option.mapOr (resolved.target |> std.kernel.definition.flatten { }) (
           { definitions, ... }: definitions
         );
 
@@ -257,11 +248,11 @@ std.Function.fix (
               std.Option.None
             else
               let
-                shallow = kernel.definition.splitShallowest remaining;
+                shallow = std.kernel.definition.splitShallowest remaining;
               in
               if std.List.length shallow.top > 1 then
                 throw (
-                  "std.kernel: ambiguous slot ${renderPath path}: ${toString (std.List.length shallow.top)} definitions "
+                  "std.kernel: ambiguous slot ${std.kernel.slot.renderPath path}: ${toString (std.List.length shallow.top)} definitions "
                   + "at depth ${toString shallow.minLayer.parentDepth}; "
                   + "disambiguate by overriding on the child"
                 )
@@ -271,7 +262,7 @@ std.Function.fix (
                 in
                 if winner.body.kind == "resend" then
                   step shallow.rest
-                  |> std.Option.expect' "std.kernel: resend used on ${renderPath path} with no earlier definition"
+                  |> std.Option.expect' "std.kernel: resend used on ${std.kernel.slot.renderPath path} with no earlier definition"
                   |> (
                     { value, ... }:
                     std.Option.Some {
@@ -283,9 +274,9 @@ std.Function.fix (
                   std.Option.Some {
                     value =
                       if winner.body.kind == "object" then
-                        kernel.expr.object winner.body.fn
+                        std.kernel.expression.object winner.body.fn
                       else if winner.body.kind == "module" then
-                        kernel.expr.module winner.body.fn
+                        std.kernel.expression.module winner.body.fn
                       else
                         winner.body.value;
                     inherit (winner) parentDepth;
@@ -295,11 +286,22 @@ std.Function.fix (
 
       resolve =
         path: definitions:
-        kernel.definition.resolveWith path definitions
-        |> std.Option.mapOr kernel.expr.empty ({ value, ... }: value);
+        std.kernel.definition.resolveWith path definitions
+        |> std.Option.mapOr std.kernel.expression.empty ({ value, ... }: value);
     };
 
     runtime = {
+      expandModule =
+        root: entry:
+        if entry.body.kind == "module" then
+          entry.body.fn
+          |> std.Function.callWith (root |> std.Option.unwrapOr { })
+          |> std.kernel.definition.flatten {
+            inherit (entry) parentDepth metadata source;
+          }
+        else
+          [ entry ];
+
       collectLayers =
         {
           self,
@@ -311,14 +313,14 @@ std.Function.fix (
           expand = std.List.flatMap (
             entry:
             if entry.body.kind == "module" then
-              expandModule root entry |> expand
+              std.kernel.runtime.expandModule root entry |> expand
             else if entry.body.kind == "object" then
               entry.body.fn self
-              |> kernel.definition.flatten {
+              |> std.kernel.definition.flatten {
                 inherit (entry) parentDepth source;
               }
               |> expand
-              |> kernel.definition.attachMetadata entry.metadata
+              |> std.kernel.definition.attachMetadata entry.metadata
             else
               [ entry ]
           );
@@ -332,13 +334,13 @@ std.Function.fix (
               expanded = currDefinitions |> expand;
               resolvedParents =
                 expanded
-                |> kernel.slot.names
-                |> std.List.filter kernel.slot.isParent
+                |> std.kernel.slot.names
+                |> std.List.filter std.kernel.slot.isParent
                 |> std.List.filterMap (
                   slotName:
                   expanded
-                  |> kernel.slot.definitions slotName
-                  |> kernel.definition.resolveWith (path ++ [ slotName ])
+                  |> std.kernel.slot.definitions slotName
+                  |> std.kernel.definition.resolveWith (path ++ [ slotName ])
                   |> std.Option.map (resolved: {
                     name = slotName;
                     value = {
@@ -362,10 +364,10 @@ std.Function.fix (
                     parentSource =
                       targetMirror
                       |> std.Option.flatMap (
-                        { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (renderPath path)
+                        { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
                       )
                       |> std.Option.unwrapOr name;
-                    subtree = collectTree childParentDepth (kernel.definition.ofParent resolved);
+                    subtree = collectTree childParentDepth (std.kernel.definition.ofParent resolved);
                     nodeOwnDepth =
                       subtree.expanded
                       |> std.List.map ({ parentDepth, ... }: parentDepth)
@@ -441,26 +443,26 @@ std.Function.fix (
           definitions,
         }:
         let
-          boundDefinitions = definitions |> std.List.flatMap (expandModule root);
-          collected = boundDefinitions |> kernel.runtime.collectLayers { inherit path root self; };
+          boundDefinitions = definitions |> std.List.flatMap (std.kernel.runtime.expandModule root);
+          collected = boundDefinitions |> std.kernel.runtime.collectLayers { inherit path root self; };
           inherit (collected) layers;
 
           definedSlotNames =
             layers
-            |> kernel.slot.names
-            |> std.List.filter kernel.slot.isDefined
+            |> std.kernel.slot.names
+            |> std.List.filter std.kernel.slot.isDefined
             |> std.throwIf (
-              std.List.isEmpty path && (layers |> kernel.slot.names |> std.List.contains "self")
+              std.List.isEmpty path && (layers |> std.kernel.slot.names |> std.List.contains "self")
             ) "std.kernel: root cannot define a slot named 'self' (reserved for object receiver)";
 
-          allSlotNames = definedSlotNames |> std.List.filter kernel.slot.isRegular;
+          allSlotNames = definedSlotNames |> std.List.filter std.kernel.slot.isRegular;
 
           definitionsBySlot =
-            definedSlotNames |> std.Attrs.fromKeys (name: layers |> kernel.slot.definitions name);
+            definedSlotNames |> std.Attrs.fromKeys (name: layers |> std.kernel.slot.definitions name);
 
           classifiedBySlot =
             definedSlotNames
-            |> std.Attrs.fromKeys (name: kernel.definition.classifyObject definitionsBySlot.${name});
+            |> std.Attrs.fromKeys (name: std.kernel.definition.classifyObject definitionsBySlot.${name});
 
           slots =
             definedSlotNames
@@ -471,10 +473,10 @@ std.Function.fix (
                 slotDefinitions = definitionsBySlot.${slotName};
               in
               classifiedBySlot.${slotName}
-              |> std.Option.mapOr (kernel.definition.resolve slotPath slotDefinitions) (
+              |> std.Option.mapOr (std.kernel.definition.resolve slotPath slotDefinitions) (
                 { objectDefinitions, resends }:
                 let
-                  childObject = kernel.runtime.evaluateObject {
+                  childObject = std.kernel.runtime.evaluateObject {
                     inherit root;
                     path = slotPath;
                     definitions = objectDefinitions;
@@ -485,14 +487,14 @@ std.Function.fix (
                 else
                   let
                     minObject =
-                      objectDefinitions |> std.List.minBy kernel.definition.lessDepth |> std.Option.unwrap';
+                      objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
                     baseNode = {
                       inherit (minObject) parentDepth source;
                       metadata = std.List.empty;
-                      body = kernel.definition.body.atom childObject;
+                      body = std.kernel.definition.body.atom childObject;
                     };
                   in
-                  kernel.definition.resolve slotPath ([ baseNode ] ++ resends)
+                  std.kernel.definition.resolve slotPath ([ baseNode ] ++ resends)
               )
             );
 
@@ -500,12 +502,11 @@ std.Function.fix (
             collected.resolvedParents
             |> std.Attrs.map (
               resolved:
-              kernel.runtime.instantiate {
+              std.kernel.runtime.instantiate {
                 inherit path root self;
                 identity =
-                  unsealMirror resolved.target
-                  |> std.Option.mapOr { __id = _: null; } ({ identity, ... }: identity);
-                definitions = kernel.definition.ofParent resolved;
+                  unsealMirror resolved.target |> std.Option.mapOr { __id = _: null; } ({ identity, ... }: identity);
+                definitions = std.kernel.definition.ofParent resolved;
               }
             );
 
@@ -517,7 +518,7 @@ std.Function.fix (
 
           evaluateMetadata =
             metadataPath: metadataDefinitions:
-            kernel.runtime.evaluateObject {
+            std.kernel.runtime.evaluateObject {
               inherit root;
               path = metadataPath;
               definitions = metadataDefinitions;
@@ -544,7 +545,7 @@ std.Function.fix (
                   { }
                 else
                   let
-                    shallow = kernel.definition.splitShallowest entries;
+                    shallow = std.kernel.definition.splitShallowest entries;
                   in
                   if shallow.minLayer.parentDepth > ownDepth then
                     { inherited = sourcesOf shallow.top; }
@@ -552,10 +553,10 @@ std.Function.fix (
                     { }
                   else
                     let
-                      next = kernel.definition.splitShallowest shallow.rest;
+                      next = std.kernel.definition.splitShallowest shallow.rest;
                       from = sourcesOf next.top;
                     in
-                    if hasDefinitions && (shallow.top |> std.List.any kernel.definition.isResend) then
+                    if hasDefinitions && (shallow.top |> std.List.any std.kernel.definition.isResend) then
                       { resent = from; }
                     else
                       { overrides = from; };
@@ -566,13 +567,13 @@ std.Function.fix (
                   |> std.Option.mapOr false (
                     { resends, ... }:
                     std.List.isEmpty resends
-                    || (org.nixos.nix.eval.try slots.${slotName} |> std.Option.mapOr false kernel.isObject)
+                    || (org.nixos.nix.eval.try slots.${slotName} |> std.Option.mapOr false std.kernel.isObject)
                   )
                 );
               # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror`.
               metadataDefinitions =
                 if hasDefinitions && !isChild then
-                  rawDefinitions |> kernel.definition.collectMetadata
+                  rawDefinitions |> std.kernel.definition.collectMetadata
                 else
                   std.List.empty;
             in
@@ -597,10 +598,10 @@ std.Function.fix (
               targetPath =
                 unsealMirror resolved.target
                 |> std.Option.flatMap (
-                  { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (renderPath path)
+                  { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
                 );
               metadataDefinitions =
-                collected.expanded |> kernel.slot.definitions slotName |> kernel.definition.collectMetadata;
+                collected.expanded |> std.kernel.slot.definitions slotName |> std.kernel.definition.collectMetadata;
             in
             (
               targetPath
@@ -625,7 +626,7 @@ std.Function.fix (
             inherit identity path;
             definitions = boundDefinitions;
             metadata = evaluateMetadata (path ++ [ "__metadata" ]) (
-              kernel.definition.collectMetadata collected.expanded
+              std.kernel.definition.collectMetadata collected.expanded
             );
             slots =
               (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
@@ -647,7 +648,7 @@ std.Function.fix (
         in
         std.Function.fix (
           self:
-          kernel.runtime.instantiate {
+          std.kernel.runtime.instantiate {
             inherit
               definitions
               identity
@@ -667,12 +668,12 @@ std.Function.fix (
       });
 
     mirrorOf' =
-      value: kernel.mirrorOf value |> std.Option.expect' "std.kernel.mirrorOf': expected an object";
+      value: std.kernel.mirrorOf value |> std.Option.expect' "std.kernel.mirrorOf': expected an object";
 
     evaluate =
       definition:
-      kernel.runtime.evaluateObject {
-        definitions = definition |> kernel.definition.flatten { };
+      std.kernel.runtime.evaluateObject {
+        definitions = definition |> std.kernel.definition.flatten { };
       };
-  }
-)
+  };
+}

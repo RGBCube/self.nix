@@ -65,10 +65,10 @@ std.document ''
         |> std.test.eq (self.Some 7);
       takeIfAndNot =
         (
-          (5 |> self.takeIf (value: value > 0)) == self.Some 5
-          && ((-1) |> self.takeIf (value: value > 0)) == self.None
-          && (5 |> self.takeIfNot (value: value < 0)) == self.Some 5
-          && ((-1) |> self.takeIfNot (value: value < 0)) == self.None
+          (5 |> self.takeIf (std.Integer.gt 0)) == self.Some 5
+          && ((-1) |> self.takeIf (std.Integer.gt 0)) == self.None
+          && (5 |> self.takeIfNot (std.Integer.lt 0)) == self.Some 5
+          && ((-1) |> self.takeIfNot (std.Integer.lt 0)) == self.None
         )
         |> std.test.ok;
     };

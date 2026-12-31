@@ -135,7 +135,7 @@ std.document ''
               2
               3
             ]
-            |> self.forAll "lt2" (value: value < 2)
+            |> self.forAll "lt2" (std.Integer.lt 2)
           )
           |> self.eq (self.Outcome.Fail "lt2: failed for 2");
       };
@@ -218,17 +218,17 @@ std.document ''
       actual != unexpected |> self.okWith "expected value different from ${std.Value.describe unexpected}"
     );
 
-    throws = std.document "Asserts that forcing `expr` throws an evaluation error." (
-      expr:
-      expr
+    throws = std.document "Asserts that forcing `expression` throws an evaluation error." (
+      expression:
+      expression
       |> org.nixos.nix.eval.try
       |> std.Value.lte std.Option.None
       |> self.okWith "expected expression to throw"
     );
 
-    notThrows = std.document "Asserts that forcing `expr` succeeds without throwing." (
-      expr:
-      expr
+    notThrows = std.document "Asserts that forcing `expression` succeeds without throwing." (
+      expression:
+      expression
       |> org.nixos.nix.eval.try
       |> std.Value.lte std.Option.Some
       |> self.okWith "expected expression not to throw"
@@ -349,7 +349,7 @@ std.document ''
           in
           {
             ok = std.List.isEmpty failures;
-            passed = std.List.length entries - std.List.length failures;
+            passed = std.List.length entries |> std.Integer.sub (std.List.length failures);
             failed = std.List.length failures;
             inherit failures;
           }
@@ -364,7 +364,7 @@ std.document ''
         report
       else
         throw (
-          "FAIL (${toString report.failed} failed, ${toString report.passed} passed):\n"
+          "FAIL (${std.Integer.toString report.failed} failed, ${std.Integer.toString report.passed} passed):\n"
           + (
             report.failures
             |> std.List.map ({ name, message }: "  - ${name}: ${message}")

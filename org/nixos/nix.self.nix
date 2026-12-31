@@ -120,7 +120,7 @@ std.document ''
           present = 1;
         }
         |> self.eval.attrPos "present"
-        |> std.Option.map ({ file, line, ... }: builtins.isString file && builtins.isInt line)
+        |> std.Option.map ({ file, line, ... }: std.__builtins.isString file && std.__builtins.isInt line)
       )
       |> std.test.eq (std.Option.Some true);
     evalAttrPosMissing =
@@ -168,25 +168,25 @@ std.document ''
       <| std.object (self: {
         value- = std.Value.Atom "org.nixos.nix.Path";
 
-        exists = std.document "Returns whether `path` exists on disk." builtins.pathExists;
-        read = std.document "Reads `path` as a string." builtins.readFile;
+        exists = std.document "Returns whether `path` exists on disk." std.__builtins.pathExists;
+        read = std.document "Reads `path` as a string." std.__builtins.readFile;
         readTrimmed = std.document "Reads `path` and strips a single trailing newline." (
           path:
           let
-            content = builtins.readFile path;
+            content = std.__builtins.readFile path;
           in
           content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
         );
         readLines = std.document "Reads `path` and splits into lines." (
-          path: builtins.readFile path |> std.String.lines
+          path: std.__builtins.readFile path |> std.String.lines
         );
-        readDir = std.document "Returns the directory entries of `path` as `{ <name> = \"regular\" | \"directory\" | \"symlink\" | \"unknown\"; }`." builtins.readDir;
-        dirOf = builtins.dirOf;
-        baseNameOf = builtins.baseNameOf;
+        readDir = std.document "Returns the directory entries of `path` as `{ <name> = \"regular\" | \"directory\" | \"symlink\" | \"unknown\"; }`." std.__builtins.readDir;
+        dirOf = std.__builtins.dirOf;
+        baseNameOf = std.__builtins.baseNameOf;
         join = std.document "Joins a relative subpath onto `path` without copying to the store." (
           sub: path: path + "/${sub |> std.String.trimStartMatches "/"}"
         );
-        toString = std.document "Converts `path` to a string without copying it to the Nix store." builtins.toString;
+        toString = std.document "Converts `path` to a string without copying it to the Nix store." std.__builtins.toString;
 
         toFilesystem =
           std.document
@@ -209,8 +209,8 @@ std.document ''
                   std.Option.Some {
                     inherit name;
                     value = std.Filesystem.file {
-                      read = builtins.readFile filePath;
-                      load = import filePath;
+                      read = std.__builtins.readFile filePath;
+                      load = std.__builtins.scopedImport std.kernel.moduleScope filePath;
                     };
                   }
                 else
@@ -228,9 +228,9 @@ std.document ''
       <| {
         value- = std.Value.Atom "std.String";
 
-        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !builtins.hasContext text);
+        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !std.__builtins.hasContext text);
 
-        Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" builtins.hasContext;
+        Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" std.__builtins.hasContext;
 
         Context = std.Attrs (
           std.Value.Attrs {
@@ -242,11 +242,11 @@ std.document ''
           }
         );
 
-        hasContext = builtins.hasContext;
-        getContext = builtins.getContext;
-        copyContextFrom = source: text: builtins.substring 0 0 source + text;
-        discardContext = builtins.unsafeDiscardStringContext;
-        appendContext = context: text: builtins.appendContext text context;
+        hasContext = std.__builtins.hasContext;
+        getContext = std.__builtins.getContext;
+        copyContextFrom = source: text: std.__builtins.substring 0 0 source + text;
+        discardContext = std.__builtins.unsafeDiscardStringContext;
+        appendContext = context: text: std.__builtins.appendContext text context;
       };
 
     eval =
@@ -254,7 +254,7 @@ std.document ''
         Host Nix evaluator reflection and error-context hooks (`addErrorContext`, `try`, `attrPos`, `inPureMode`).
       ''
       <| {
-        addErrorContext = std.document "Prepends `message` to Nix evaluation error traces while evaluating `value` (`value |> org.nixos.nix.eval.addErrorContext message`)." builtins.addErrorContext;
+        addErrorContext = std.document "Prepends `message` to Nix evaluation error traces while evaluating `value` (`value |> org.nixos.nix.eval.addErrorContext message`)." std.__builtins.addErrorContext;
 
         try =
           std.document
@@ -262,7 +262,7 @@ std.document ''
             (
               value:
               let
-                result = builtins.tryEval value;
+                result = std.__builtins.tryEval value;
               in
               result.success |> std.Bool.thenSome result.value
             );
@@ -270,10 +270,10 @@ std.document ''
         attrPos =
           std.document
             "Returns source location `{ file; line; column; }` of attribute `key` in `attrs` as `Option` (`builtins.unsafeGetAttrPos`)."
-            (key: attrs: builtins.unsafeGetAttrPos key attrs |> self.Null.toOption);
+            (key: attrs: std.__builtins.unsafeGetAttrPos key attrs |> self.Null.toOption);
 
         inPureMode = std.document "Whether the host Nix evaluator is running in pure evaluation mode." (
-          !builtins ? currentSystem
+          !(std.__builtins ? currentSystem)
         );
       };
   }

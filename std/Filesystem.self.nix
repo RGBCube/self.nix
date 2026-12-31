@@ -57,31 +57,6 @@ std.document ''
         read = "hello\nworld\n";
       };
     };
-
-    parseSelfFile =
-      name:
-      if std.String.startsWith "." name then
-        std.Option.None
-      else
-        name
-        |> std.String.stripEnd ".nix"
-        |> std.Option.flatMap (
-          stem:
-          let
-            parts = stem |> std.String.split ".";
-          in
-          parts
-          |> std.List.enumerate
-          |> std.List.find ({ value, ... }: value == "self")
-          |> std.Option.map ({ index, ... }: parts |> std.List.take index)
-        );
-
-    nestPath =
-      path: value:
-      if std.List.isEmpty path then
-        value
-      else
-        { ${std.List.head' path} = nestPath (std.List.tail' path) value; };
   in
   std.test.suite {
     fileAndDirPredicates =
@@ -177,53 +152,34 @@ std.document ''
         Lazily discovers a `std.Filesystem.Dir` tree of `self`-delimited Nix files (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`) into a Self object hierarchy.
         Skips dotfiles (`.*`), plain `.nix` files without a `self` segment, and empty directories.
       ''
-      <| (
-        let
-          loadFile =
-            file:
+      <| std.kernel.discover.walkWith {
+        onDirectory = path: org.nixos.nix.eval.addErrorContext "while discovering '${path}'";
+        onFile = path: org.nixos.nix.eval.addErrorContext "while discovering '${path}'";
+        entries =
+          directory:
+          directory
+          |> std.Attrs.keys
+          |> std.List.filterMap (
+            name:
             let
-              raw = file.load;
+              entry = directory.${name};
             in
-            if builtins.isFunction raw then std.module raw else raw;
-
-          walk =
-            prefix: dir:
-            let
-              definitions =
-                dir
-                |> std.Attrs.keys
-                |> std.List.filterMap (
-                  name:
-                  let
-                    entry = dir.${name};
-                    entryPath = if prefix == "" then name else "${prefix}/${name}";
-                  in
-                  if std.String.startsWith "." name then
-                    std.Option.None
-                  else if self.isDir entry then
-                    walk entryPath entry
-                    |> org.nixos.nix.eval.addErrorContext "while discovering '${entryPath}'"
-                    |> std.Option.map (sub: {
-                      ${name} = sub;
-                    })
-                  else if self.isFile entry then
-                    parseSelfFile name
-                    |> std.Option.map (
-                      relativePath:
-                      nestPath relativePath (
-                        loadFile entry |> org.nixos.nix.eval.addErrorContext "while discovering '${entryPath}'"
-                      )
-                    )
-                  else
-                    std.Option.None
-                );
-            in
-            if std.List.isEmpty definitions then
-              std.Option.None
+            if self.isDir entry then
+              std.Option.Some {
+                inherit name;
+                kind = "directory";
+                value = entry;
+              }
+            else if self.isFile entry then
+              std.Option.Some {
+                inherit name;
+                kind = "file";
+                value = entry;
+              }
             else
-              std.Option.Some (std.merge.concat definitions);
-        in
-        dir: walk "" dir |> std.Option.unwrapOr std.merge.empty
-      );
+              std.Option.None
+          );
+        load = file: file.load;
+      };
   }
 )

@@ -35,16 +35,16 @@ std.document ''
     inherit (std.cmp) eq lt;
     zero = 0.0;
     one = 1.0;
-    add = right: left: left + right;
-    mul = right: left: left * right;
+    add = right: left: std.__builtins.add left right;
+    mul = right: left: std.__builtins.mul left right;
     neg = value: -value;
 
     div =
-      right: left: right |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (divisor: left / divisor);
+      right: left: right |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (std.__builtins.div left);
     div' = right: left: left |> self.div right |> std.Option.expect' "std.Float.div': division by zero";
-    floor = std.document "Rounds a `std.Float` down to the nearest `std.Integer`." builtins.floor;
-    ceil = std.document "Rounds a `std.Float` up to the nearest `std.Integer`." builtins.ceil;
-    toString = builtins.toString;
+    floor = std.document "Rounds a `std.Float` down to the nearest `std.Integer`." std.__builtins.floor;
+    ceil = std.document "Rounds a `std.Float` up to the nearest `std.Integer`." std.__builtins.ceil;
+    toString = std.__builtins.toString;
     parse =
       std.document
         "Parses a base-10 floating-point string (requiring decimal or exponent) into `Option<Float>`."
@@ -58,6 +58,7 @@ std.document ''
           |> std.Option.map (std.Function.const (std.Json.decode' text))
         );
     parse' =
-      text: text |> self.parse |> std.Option.expect' "std.Float.parse': invalid float '${toString text}'";
+      text:
+      text |> self.parse |> std.Option.expect' "std.Float.parse': invalid float '${std.Value.describe text}'";
   }
 )

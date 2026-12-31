@@ -17,9 +17,9 @@ std.document ''
         b = 3;
       }
     ];
-    fn1 = value: value + 1;
-    fn2 = value: value * 2;
-    pred = value: value > 1;
+    fn1 = std.Integer.add 1;
+    fn2 = std.Integer.mul 2;
+    pred = std.Integer.gt 1;
 
     cases = {
       setPath =
@@ -94,10 +94,10 @@ std.document ''
         let
           checkPositive =
             value:
-            if value > 0 then
+            if value |> std.Integer.gt 0 then
               std.Validation.Valid value
             else
-              std.Validation.Invalid [ "bad:${toString value}" ];
+              std.Validation.Invalid [ "bad:${std.Integer.toString value}" ];
         in
         (
           {
@@ -179,7 +179,7 @@ std.document ''
           && !(sample |> self.containsKey "__hidden")
           && !(sample |> self.containsKey "base-")
           &&
-            (sample |> self.map (value: value * 10)) == {
+            (sample |> self.map (std.Integer.mul 10)) == {
               a = 10;
               b = 20;
             }
@@ -237,22 +237,22 @@ std.document ''
         (mirror ? __value)
         |> std.Bool.branch (
           mirror.__value.slots
-          |> builtins.attrNames
+          |> std.__builtins.attrNames
           |> std.List.filter (name: !std.kernel.slot.isParent name)
-        ) (builtins.attrNames attrs);
+        ) (std.__builtins.attrNames attrs);
       values =
         attrs:
         if std.isObject attrs then
           self.keys attrs |> std.List.map (key: attrs.${key})
         else
-          builtins.attrValues attrs;
-      fromEntries = builtins.listToAttrs;
+          std.__builtins.attrValues attrs;
+      fromEntries = std.__builtins.listToAttrs;
       imap =
         fn: attrs:
         if std.isObject attrs then
           self.keys attrs |> self.fromKeys (key: fn key attrs.${key})
         else
-          builtins.mapAttrs fn attrs;
+          std.__builtins.mapAttrs fn attrs;
       kmap = self.imap;
       map = fn: self.imap (_: fn);
 
@@ -276,7 +276,7 @@ std.document ''
       isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
       remove = key: self.omit [ key ];
       omit = std.document "Drops the listed `keys` from `attrs` (dual of `std.Attrs.select`)." (
-        keys: attrs: builtins.removeAttrs (toPlain attrs) keys
+        keys: attrs: std.__builtins.removeAttrs (toPlain attrs) keys
       );
       containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
       get' =
@@ -333,11 +333,11 @@ std.document ''
             let
               mergeRange =
                 start: end:
-                if end - start == 1 then
+                if (end |> std.Integer.sub start) == 1 then
                   toPlain (list |> std.List.get' start)
                 else
                   let
-                    mid = (start + end) / 2;
+                    mid = (start + end) |> std.Integer.div' 2;
                   in
                   mergeRange start mid // mergeRange mid end;
             in
@@ -363,7 +363,7 @@ std.document ''
       zipWith =
         std.document
           "Merges a list of attrsets by applying `fn key values` to all values present for each key."
-          (fn: list: builtins.zipAttrsWith fn (list |> std.List.map toPlain));
+          (fn: list: std.__builtins.zipAttrsWith fn (list |> std.List.map toPlain));
 
       upsert =
         key: value: attrs:

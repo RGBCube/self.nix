@@ -75,13 +75,13 @@ std.document ''
     orderable- = std.Orderable;
 
     empty = "";
-    join = builtins.concatStringsSep;
-    length = builtins.stringLength;
+    join = std.__builtins.concatStringsSep;
+    length = std.__builtins.stringLength;
 
     match =
       std.document
         "Matches an entire string against a POSIX extended regex, returning `Option<[String | org.nixos.nix.Null]>`."
-        (pattern: text: builtins.match pattern text |> org.nixos.nix.Null.toOption);
+        (pattern: text: std.__builtins.match pattern text |> org.nixos.nix.Null.toOption);
 
     combine = right: left: left + right;
     append = self.combine;
@@ -95,7 +95,7 @@ std.document ''
         lo = start |> std.Integer.max 0;
         length = (end |> std.Integer.sub lo) |> std.Integer.max 0;
       in
-      builtins.substring lo length text;
+      std.__builtins.substring lo length text;
 
     startsWith =
       prefix: text:
@@ -138,8 +138,8 @@ std.document ''
       |> self.stripEnd suffix
       |> std.Option.expect' "std.String.stripEnd': missing suffix '${suffix}'";
 
-    replace = from: to: builtins.replaceStrings [ from ] [ to ];
-    replaceMany = builtins.replaceStrings;
+    replace = from: to: std.__builtins.replaceStrings [ from ] [ to ];
+    replaceMany = std.__builtins.replaceStrings;
     toUpper = self.replaceMany lowerChars upperChars;
     toLower = self.replaceMany upperChars lowerChars;
 
@@ -158,7 +158,7 @@ std.document ''
       separator: text:
       self.isEmpty separator
       |> std.Bool.branch (self.chars text) (
-        builtins.split (escapeRegex separator) text
+        std.__builtins.split (escapeRegex separator) text
         |> std.List.filter (std.Value.lte self)
         |> std.List.map (org.nixos.nix.String.copyContextFrom text)
       );
@@ -177,7 +177,7 @@ std.document ''
                 |> std.Option.or (text |> self.stripEnd "\n")
                 |> std.Option.unwrapOr text;
             in
-            builtins.split "\r?\n" trimmed
+            std.__builtins.split "\r?\n" trimmed
             |> std.List.filter (std.Value.lte self)
             |> std.List.map (org.nixos.nix.String.copyContextFrom text)
           )
@@ -185,7 +185,7 @@ std.document ''
 
     words =
       text:
-      builtins.split "[ \t\n\r]+" text
+      std.__builtins.split "[ \t\n\r]+" text
       |> std.List.filter (
         part: (part |> std.Value.lte self) |> std.Bool.and (self.isEmpty part |> std.Bool.not)
       )

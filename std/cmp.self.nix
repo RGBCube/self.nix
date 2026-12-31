@@ -14,7 +14,7 @@ std.document ''
   }
   <| {
     eq = other: value: value == other;
-    lt = bound: value: value < bound;
+    lt = bound: value: std.__builtins.lessThan value bound;
     ne = other: value: value |> self.eq other |> std.Bool.not;
     gt = bound: value: bound |> self.lt value;
     lte = bound: value: value |> self.gt bound |> std.Bool.not;

@@ -8,18 +8,18 @@ std.document ''
     adapter- = (std.metadataOf' std.Adapter).std.test.spec;
     target = self;
     values = [
-      (value: value + 1)
-      (value: value * 2)
+      (std.Integer.add 1)
+      (std.Integer.mul 2)
     ];
     inputs = [
       (-2)
       0
       3
     ];
-    pre1 = value: value + 2;
-    pre2 = value: value * 3;
-    post1 = value: value - 1;
-    post2 = value: value * 4;
+    pre1 = std.Integer.add 2;
+    pre2 = std.Integer.mul 3;
+    post1 = std.Integer.sub 1;
+    post2 = std.Integer.mul 4;
 
     cases = {
       fitsLambda = (value: value) |> std.test.fits self;
@@ -27,45 +27,47 @@ std.document ''
       id = (42 |> self.id) |> std.test.eq 42;
       const = (self.const 7 "ignored") |> std.test.eq 7;
       flip = (self.flip (left: right: "${left}-${right}") "b" "a") |> std.test.eq "a-b";
-      compose = (self.compose (value: value * 2) (value: value + 1) 4) |> std.test.eq 10;
-      pipe = (self.pipe (value: value + 1) (value: value * 2) 4) |> std.test.eq 10;
+      compose = (self.compose (std.Integer.mul 2) (std.Integer.add 1) 4) |> std.test.eq 10;
+      pipe = (self.pipe (std.Integer.add 1) (std.Integer.mul 2) 4) |> std.test.eq 10;
       chainFanoutSplitOn =
         (
           (
             4
             |> self.chain [
-              (value: value + 1)
-              (value: value * 2)
-              (value: value - 3)
+              (std.Integer.add 1)
+              (std.Integer.mul 2)
+              (std.Integer.sub 3)
             ]
           ) == 7
           &&
-            (self.fanout (value: value + 1) (value: value * 2) 5) == {
+            (self.fanout (std.Integer.add 1) (std.Integer.mul 2) 5) == {
               fst = 6;
               snd = 10;
             }
           &&
-            (self.split (value: value + 1) (value: value * 2) {
+            (self.split (std.Integer.add 1) (std.Integer.mul 2) {
               fst = 3;
               snd = 4;
             }) == {
               fst = 4;
               snd = 8;
             }
-          && (self.on (left: right: left < right) (user: user.age) { age = 20; } { age = 30; })
+          && (self.on (left: right: left |> std.Integer.lt right) (user: user.age) { age = 20; } {
+            age = 30;
+          })
         )
         |> std.test.ok;
       typedFunctionComposable =
         let
-          addOne = self.of std.Integer std.Integer (value: value + 1);
-          double = self.of std.Integer std.Integer (value: value * 2);
+          addOne = self.of std.Integer std.Integer (std.Integer.add 1);
+          double = self.of std.Integer std.Integer (std.Integer.mul 2);
           toString = self.of std.Integer std.String std.Integer.toString;
           pipeline = self.Typed.chain [
             addOne
             double
             toString
           ];
-          adapted = addOne.adapt (text: text |> std.String.length) (num: num * 10);
+          adapted = addOne.adapt (text: text |> std.String.length) (std.Integer.mul 10);
         in
         {
           composition =
@@ -75,18 +77,18 @@ std.document ''
               && (pipeline |> std.Value.lte self)
               && ((toString.compose addOne) 5 == "6")
               && (adapted "abc" == 40)
-              && ((self.wrap (value: value + 1)).pipe (value: value * 3) 2 == 9)
+              && ((self.wrap (std.Integer.add 1)).pipe (std.Integer.mul 3) 2 == 9)
               && ((self.wrap addOne) |> std.Value.lte (self std.Integer std.Integer))
               && (
                 (self.Typed.chain [
                   addOne
                   (self.cast (std.Value.Bound.gte 0))
-                  (self.of (std.Value.Bound.gte 0) std.Integer (value: value * 2))
+                  (self.of (std.Value.Bound.gte 0) std.Integer (std.Integer.mul 2))
                 ])
                   4 == 10
               )
               && (
-                ((self.of std.String std.Never builtins.throw).pipe addOne)
+                ((self.of std.String std.Never (message: throw message)).pipe addOne)
                 |> std.Value.lte (self std.String std.Integer)
               )
               && (
@@ -117,24 +119,64 @@ std.document ''
         };
       fix =
         let
-          factorial = self.fix (recurse: num: if num <= 1 then 1 else num * recurse (num - 1));
+          factorial = self.fix (
+            recurse: num:
+            if num |> std.Integer.lte 1 then 1 else num |> std.Integer.mul (recurse (num |> std.Integer.sub 1))
+          );
         in
         (factorial 5) |> std.test.eq 120;
       branchAndApplyIf =
         (
-          (5 |> self.branch true (value: value + 1) (value: value - 1)) == 6
-          && (5 |> self.branch false (value: value + 1) (value: value - 1)) == 4
-          && ((-3) |> self.branchBy (value: value < 0) (value: -value) self.id) == 3
-          && (5 |> self.applyIf true (value: value * 2)) == 10
-          && (5 |> self.applyIf false (value: value * 2)) == 5
-          && (5 |> self.applyIfNot false (value: value * 2)) == 10
-          && (5 |> self.applyIfNot true (value: value * 2)) == 5
-          && ((-3) |> self.applyIfBy (value: value < 0) (value: -value)) == 3
-          && (3 |> self.applyIfBy (value: value < 0) (value: -value)) == 3
-          && (3 |> self.applyIfNotBy (value: value < 0) (value: value + 1)) == 4
-          && ((-3) |> self.applyIfNotBy (value: value < 0) (value: value + 1)) == (-3)
+          (5 |> self.branch true (std.Integer.add 1) (std.Integer.sub 1)) == 6
+          && (5 |> self.branch false (std.Integer.add 1) (std.Integer.sub 1)) == 4
+          && ((-3) |> self.branchBy (std.Integer.lt 0) (value: -value) self.id) == 3
+          && (5 |> self.applyIf true (std.Integer.mul 2)) == 10
+          && (5 |> self.applyIf false (std.Integer.mul 2)) == 5
+          && (5 |> self.applyIfNot false (std.Integer.mul 2)) == 10
+          && (5 |> self.applyIfNot true (std.Integer.mul 2)) == 5
+          && ((-3) |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
+          && (3 |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
+          && (3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == 4
+          && ((-3) |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == (-3)
         )
         |> std.test.ok;
+      callWith =
+        let
+          fn =
+            {
+              a,
+              b ? 10,
+            }:
+            a + b;
+          selfScope = std.evaluate {
+            base- = {
+              a = 5;
+            };
+            extra = 99;
+          };
+        in
+        {
+          selectsAndUsesDefault =
+            (
+              fn
+              |> self.callWith {
+                a = 3;
+                extra = 1;
+              }
+            )
+            |> std.test.eq 13;
+          overridesDefault =
+            (
+              fn
+              |> self.callWith {
+                a = 3;
+                b = 4;
+              }
+            )
+            |> std.test.eq 7;
+          worksWithSelfObject = (fn |> self.callWith selfScope) |> std.test.eq 15;
+          missingRequiredThrows = std.test.throws (fn |> self.callWith { b = 1; });
+        };
     };
   }
   <| (
@@ -158,6 +200,25 @@ std.document ''
       compose =
         outer: inner: value:
         outer (inner value);
+
+      callWith =
+        std.document
+          "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
+          (
+            scope: fn:
+            let
+              arguments = std.__builtins.functionArgs fn;
+              missing =
+                arguments
+                |> std.Attrs.filter std.Bool.not
+                |> std.Attrs.keys
+                |> std.List.filter (name: !(scope |> std.Attrs.containsKey name));
+            in
+            fn (scope |> std.Attrs.intersect arguments)
+            |>
+              std.throwIf (!std.List.isEmpty missing)
+                "std.Function.callWith: missing required argument(s): ${missing |> std.String.join ", "}"
+          );
 
       adapt =
         pre: post: fn: value:
@@ -251,7 +312,7 @@ std.document ''
             values = [
               self.id
               (std.Function.of std.Integer std.Integer (value: value + 1))
-              (std.Function.of std.Integer std.Integer (value: value * 2))
+              (std.Function.of std.Integer std.Integer (std.Integer.mul 2))
             ];
             same =
               left: right:

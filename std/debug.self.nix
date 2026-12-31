@@ -160,7 +160,7 @@ std.document ''
         let
           defaultDepth = 4;
 
-          functionArgsOf =
+          functionArgumentssOf =
             fn:
             if fn ? __functor then
               if fn ? __functionArgs then
@@ -169,9 +169,9 @@ std.document ''
                 let
                   inner = fn.__functor fn;
                 in
-                if builtins.isFunction inner then builtins.functionArgs inner else { }
+                if std.__builtins.isFunction inner then std.__builtins.functionArgs inner else { }
             else
-              builtins.functionArgs fn;
+              std.__builtins.functionArgs fn;
 
           isFunctorOnly =
             attrs:
@@ -181,7 +181,7 @@ std.document ''
           formatFunction =
             fn:
             let
-              arguments = functionArgsOf fn;
+              arguments = functionArgumentssOf fn;
             in
             if std.Attrs.isEmpty arguments then
               "<function>"
@@ -210,7 +210,7 @@ std.document ''
           inspectAt =
             maxDepth: remaining: value:
             let
-              truncated = "<depth ${toString maxDepth} reached; override with std.debug.inspect.withDepth <depth>>";
+              truncated = "<depth ${std.Integer.toString maxDepth} reached; override with std.debug.inspect.withDepth <depth>>";
             in
             value
             |> org.nixos.nix.eval.try
@@ -218,55 +218,56 @@ std.document ''
               raw:
               raw
               |> std.mirrorOf
-              |> std.Option.mapOr (
-                if builtins.isFunction raw then
-                  formatFunction raw
-                else if builtins.isAttrs raw then
-                  if !(raw ? __tag) && std.isAtom raw && (raw |> std.Value.lte org.nixos.nix.Derivation) then
-                    "<derivation ${raw.name or "unnamed"}>"
-                  else if isFunctorOnly raw then
-                    formatFunction raw
-                  else if std.Attrs.isEmpty raw then
-                    { }
-                  else if remaining <= 0 then
-                    truncated
-                  else
-                    raw |> std.Attrs.map (child: inspectAt maxDepth (remaining - 1) child)
-                else if builtins.isList raw then
-                  if std.List.isEmpty raw then
-                    [ ]
-                  else if remaining <= 0 then
-                    truncated
-                  else
-                    raw |> std.List.map (item: inspectAt maxDepth (remaining - 1) item)
-                else
-                  raw
-              ) (
-                mirror:
-                let
-                  keys =
-                    mirror.slots
-                    |> builtins.attrNames
-                    |> std.List.filter (name: !std.kernel.slot.isParent name);
-                in
-                if std.List.isEmpty keys then
-                  if raw ? __lattice then std.Value.describe raw else { }
-                else if remaining <= 0 then
-                  truncated
-                else
-                  keys
-                  |> std.List.map (key: {
-                    name = annotateKey mirror.slots.${key} key;
-                    value = inspectAt maxDepth (remaining - 1) raw.${key};
-                  })
-                  |> std.Attrs.fromEntries
-              )
+              |>
+                std.Option.mapOr
+                  (
+                    if std.__builtins.isFunction raw then
+                      formatFunction raw
+                    else if std.__builtins.isAttrs raw then
+                      if !(raw ? __tag) && std.isAtom raw && (raw |> std.Value.lte org.nixos.nix.Derivation) then
+                        "<derivation ${raw.name or "unnamed"}>"
+                      else if isFunctorOnly raw then
+                        formatFunction raw
+                      else if std.Attrs.isEmpty raw then
+                        { }
+                      else if remaining |> std.Integer.lte 0 then
+                        truncated
+                      else
+                        raw |> std.Attrs.map (child: inspectAt maxDepth (remaining |> std.Integer.sub 1) child)
+                    else if std.__builtins.isList raw then
+                      if std.List.isEmpty raw then
+                        [ ]
+                      else if remaining |> std.Integer.lte 0 then
+                        truncated
+                      else
+                        raw |> std.List.map (item: inspectAt maxDepth (remaining |> std.Integer.sub 1) item)
+                    else
+                      raw
+                  )
+                  (
+                    mirror:
+                    let
+                      keys =
+                        mirror.slots |> std.__builtins.attrNames |> std.List.filter (name: !std.kernel.slot.isParent name);
+                    in
+                    if std.List.isEmpty keys then
+                      if raw ? __lattice then std.Value.describe raw else { }
+                    else if remaining |> std.Integer.lte 0 then
+                      truncated
+                    else
+                      keys
+                      |> std.List.map (key: {
+                        name = annotateKey mirror.slots.${key} key;
+                        value = inspectAt maxDepth (remaining |> std.Integer.sub 1) raw.${key};
+                      })
+                      |> std.Attrs.fromEntries
+                  )
             );
 
           withDepth =
             maxDepth: value:
             inspectAt maxDepth maxDepth value
-            |> std.throwIf (maxDepth < 0) "std.debug.inspect.withDepth: depth must be >= 0";
+            |> std.throwIf (maxDepth |> std.Integer.lt 0) "std.debug.inspect.withDepth: depth must be >= 0";
         in
         std.callable (withDepth defaultDepth)
         // {
@@ -274,23 +275,23 @@ std.document ''
         }
       );
 
-    trace = std.document "Prints `message` to stderr and returns `value` (`value |> std.debug.trace message`)." builtins.trace;
+    trace = std.document "Prints `message` to stderr and returns `value` (`value |> std.debug.trace message`)." std.__builtins.trace;
 
     traceIf =
       std.document
         "Prints `message` to stderr when `cond` is true, returning `value` (`value |> std.debug.traceIf cond message`)."
         (
           cond: message: value:
-          if cond then builtins.trace message value else value
+          if cond then std.__builtins.trace message value else value
         );
 
     traceVal =
       std.document "Prints `value` to stderr and returns `value` (`value |> std.debug.traceVal`)."
-        (value: builtins.trace value value);
+        (value: std.__builtins.trace value value);
 
     traceWith =
       std.document "Prints `fn value` to stderr and returns `value` (`value |> std.debug.traceWith fn`)."
-        (fn: value: builtins.trace (fn value) value);
+        (fn: value: std.__builtins.trace (fn value) value);
 
     traceInspect =
       std.document ''
@@ -336,14 +337,14 @@ std.document ''
         }
       );
 
-    warn = std.document "Emits a Nix evaluation warning `message` and returns `value` (`value |> std.debug.warn message`)." builtins.warn;
+    warn = std.document "Emits a Nix evaluation warning `message` and returns `value` (`value |> std.debug.warn message`)." std.__builtins.warn;
 
     warnIf =
       std.document
         "Emits a Nix evaluation warning `message` when `cond` is true, returning `value` (`value |> std.debug.warnIf cond message`)."
         (
           cond: message: value:
-          if cond then builtins.warn message value else value
+          if cond then std.__builtins.warn message value else value
         );
 
     warnIfNot =
@@ -351,7 +352,7 @@ std.document ''
         "Emits a Nix evaluation warning `message` when `cond` is false, returning `value` (`value |> std.debug.warnIfNot cond message`)."
         (
           cond: message: value:
-          if cond then value else builtins.warn message value
+          if cond then value else std.__builtins.warn message value
         );
 
     warnAll =

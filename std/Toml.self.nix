@@ -45,6 +45,6 @@ std.document ''
         }
       );
 
-    decode' = std.document "Parses a TOML document string into a Nix attrset (throws on invalid TOML)." builtins.fromTOML;
+    decode' = std.document "Parses a TOML document string into a Nix attrset (throws on invalid TOML)." std.__builtins.fromTOML;
   }
 )
