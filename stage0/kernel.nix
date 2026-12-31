@@ -5,7 +5,7 @@ let
     error = "std.kernel: sealed mirror";
   };
 
-  unsealMirror = mirrorSeal.unsealAttribute "__mirror";
+  unsealMirror = value: value |> std.Attrs.get "__mirror" |> std.Option.flatMap mirrorSeal.unseal;
 in
 {
   std.__builtins = std.kernel.expression.atom builtins;

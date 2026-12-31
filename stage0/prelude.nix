@@ -214,7 +214,7 @@
         _ = _: error;
       };
     in
-    std.Function.fix (self: {
+    {
       seal =
         payload:
         {
@@ -237,9 +237,6 @@
           )
           |> std.Option.map ({ payload, ... }: payload)
         ) std.Option.None;
-      unseal' = message: box: self.unseal box |> std.Option.expect' message;
-      unsealAttribute = key: value: value |> std.Attrs.get key |> std.Option.flatMap self.unseal;
-      isSealed = box: self.unseal box |> std.Option.mapOr false (std.Function.const true);
-    })
+    }
   );
 }
