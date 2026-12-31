@@ -2,51 +2,59 @@
 {
   Displayable =
     std.document ''
-      Human-facing string formatting trait (`display`).
+      Human-facing string formatting (`display`).
     ''
+    <| std.alias [
+      "Show"
+      "Display"
+    ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
 
           cases.std.Displayable = {
-            conforms = self.target |> std.test.implements std.Displayable;
+            implements = self.target |> std.test.implements std.Displayable;
             returnsString =
               self.values
               |> std.test.forAll "std.Displayable.returnsString" (
-                value: value |> self.target.display |> std.Value.lte std.String
+                value: value |> self.target.display |> std.Contract.lte std.String
               );
           };
         })
       )
       <| {
-        display = std.Value.abstract std.Function;
+        display = std.Contract.abstract std.Function;
       }
     );
 
   Describable =
     std.document ''
-      Developer-facing representation formatting trait (`describe`).
+      Developer-facing representation formatting (`describe`).
     ''
+    <| std.alias [
+      "Debug"
+      "Inspect"
+    ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
 
           cases.std.Describable = {
-            conforms = self.target |> std.test.implements std.Describable;
+            implements = self.target |> std.test.implements std.Describable;
             returnsString =
               self.values
               |> std.test.forAll "std.Describable.returnsString" (
-                value: value |> self.target.describe |> std.Value.lte std.String
+                value: value |> self.target.describe |> std.Contract.lte std.String
               );
           };
         })
       )
       <| {
-        describe = std.Value.abstract std.Function;
+        describe = std.Contract.abstract std.Function;
       }
     );
 
@@ -54,7 +62,7 @@
     std.document ''
       Formats a custom displayable instance (`{ display : String; ... }`) or a displayable primitive (`std.String`, `std.Integer`, `std.Float`, `std.Bool`, `org.nixos.nix.Path`) as a human-facing `std.String`.
     ''
-    <| std.test.suite {
+    <| std.test {
       customInstance =
         std.object {
           name = "alice";
@@ -66,52 +74,53 @@
       integer = 42 |> std.display |> std.test.eq "42";
       float = 1.5 |> std.display |> std.test.eq (1.5 |> std.Float.display);
       bool = true |> std.display |> std.test.eq "true";
-      rejectsDictionary = std.test.throws (std.Integer |> std.display);
-      rejectsFunction = std.test.throws ((value: value) |> std.display);
-      rejectsAttrs = std.test.throws ({ a = 1; } |> std.display);
+      rejectsContractObject = std.Integer |> std.display |> std.test.throws;
+      rejectsFunction = (value: value) |> std.display |> std.test.throws;
+      rejectsAttrs = { a = 1; } |> std.display |> std.test.throws;
     }
     <| (
       value:
-      [
-        {
-          when = std.Value.isLattice value;
-          value = throw "std.display: value ${value |> std.describe} is not displayable";
-        }
-        {
-          when = value |> std.Value.lte ({ display = std.String; } |> std.Value.open);
-          value = value.display;
-        }
-        {
-          when = value |> std.Value.lte std.String;
-          value = value |> std.String.display;
-        }
-        {
-          when = value |> std.Value.lte std.Integer;
-          value = value |> std.Integer.display;
-        }
-        {
-          when = value |> std.Value.lte std.Float;
-          value = value |> std.Float.display;
-        }
-        {
-          when = value |> std.Value.lte std.Bool;
-          value = value |> std.Bool.display;
-        }
-        {
-          when = value |> std.Value.lte org.nixos.nix.Path;
-          value = value |> org.nixos.nix.Path.display;
-        }
-      ]
-      |> std.Bool.cond (throw "std.display: value ${value |> std.describe} is not displayable")
+      std.Bool.cond
+        [
+          {
+            when = std.Contract.is value;
+            value = throw "std.display: value ${value |> std.describe} is not displayable";
+          }
+          {
+            when = value |> std.Contract.lte ({ display = std.String; } |> std.Contract.open);
+            value = value.display;
+          }
+          {
+            when = value |> std.Contract.lte std.String;
+            value = value |> std.String.display;
+          }
+          {
+            when = value |> std.Contract.lte std.Integer;
+            value = value |> std.Integer.display;
+          }
+          {
+            when = value |> std.Contract.lte std.Float;
+            value = value |> std.Float.display;
+          }
+          {
+            when = value |> std.Contract.lte std.Bool;
+            value = value |> std.Bool.display;
+          }
+          {
+            when = value |> std.Contract.lte org.nixos.nix.Path;
+            value = value |> org.nixos.nix.Path.display;
+          }
+        ]
+        (throw "std.display: value ${value |> std.describe} is not displayable")
     );
 
   describe =
     std.document ''
-      Formats any Nix value or Self object into a developer-facing string with slot provenance annotations (`inherited from`, `resent from`, `overrides`), stripping `__metadata` and `parent-` views, catching throwing slots, and capping recursion at depth 4; call `std.describe.withDepth <depth>` to override.
+      Formats any Nix value or Self object into a pretty multi-line developer-facing string with slot provenance annotations (`inherited from`, `resent from`, `overrides`), stripping `__metadata` and `parent-` views, catching throwing slots, honoring `std.describe.opaque` annotations, and capping recursion at depth 4; call `std.describe.withDepth <depth>` to override.
     ''
     <| std.define (
       describeSelf:
-      std.test.suite {
+      std.test {
         annotatesProvenance =
           (std.object (
             std.define (root: {
@@ -131,7 +140,19 @@
             })
           )).child
           |> describeSelf
-          |> std.test.eq "{ broken = <error>; fn = <function>; inherited (inherited from $.base) = 1; overridden (overrides $.base) = 20; own = 2; resent (resent from $.base) = 105; }";
+          |> std.test.eq (
+            [
+              "{"
+              "  broken = <error>;"
+              "  fn = <function>;"
+              "  inherited (inherited from $.base) = 1;"
+              "  overridden (overrides $.base) = 20;"
+              "  own = 2;"
+              "  resent (resent from $.base) = 105;"
+              "}"
+            ]
+            |> std.String.join "\n"
+          );
 
         showsAmbiguousParents =
           (std.object (
@@ -149,7 +170,7 @@
             })
           )).ambiguous
           |> describeSelf
-          |> std.test.eq "{ value (inherited from $.first, $.second) = <error>; }";
+          |> std.test.eq "{\n  value (inherited from $.first, $.second) = <error>;\n}";
 
         fallsBackToParentSlotNameForLocalRoot =
           std.object {
@@ -159,7 +180,7 @@
             own = 2;
           }
           |> describeSelf
-          |> std.test.eq "{ inherited (inherited from $.base-) = 1; own = 2; }";
+          |> std.test.eq "{\n  inherited (inherited from $.base-) = 1;\n  own = 2;\n}";
 
         truncatesWithHint =
           {
@@ -170,29 +191,54 @@
             };
           }
           |> describeSelf.withDepth 1
-          |> std.test.eq "{ level1 = <depth 1 reached; override with std.describe.withDepth <depth>>; }";
+          |> std.test.eq "{\n  level1 = <depth 1 reached; override with std.describe.withDepth <depth>>;\n}";
 
         handlesCoinductiveObject =
           let
             described = std.Integer.Sum |> describeSelf.withDepth 2;
           in
-          (described |> std.String.contains "empty (overrides $.std.Reducible) = 0")
+          (described |> std.String.contains "empty (overrides $.std.Reducible) = 0;")
           && (
             described
-            |> std.String.contains "Dual (inherited from $.std.Reducible) = { Dual (inherited from $.reducible-) = <depth 2 reached; override with std.describe.withDepth <depth>>"
+            |> std.String.contains "Dual (inherited from $.std.Reducible) = {\n    Dual (inherited from $.reducible-) = <depth 2 reached; override with std.describe.withDepth <depth>>;"
           )
           |> std.test.ok;
 
         handlesAbstractPrototypes =
-          (std.Filesystem.File |> describeSelf |> std.String.contains "readTrimmed = <error>")
+          (
+            std.fs.File
+            |> describeSelf
+            |> std.String.contains "readTrimmed (inherited from $.std.fs.File.prototype-) = {\n    __tag = \"std.Contract.Abstract\";\n  };"
+          )
           && (
             std.Optic
             |> describeSelf.withDepth 2
-            |> std.String.contains "invert (inherited from $.std.Optic.prototype-) = <error>"
+            |> std.String.contains "invert (inherited from $.std.Optic.prototype-) = {\n    __tag = \"std.Contract.Abstract\";\n  };"
           )
+          && (std.Optic.Lens |> describeSelf) == "<function>"
           |> std.test.ok;
 
-        negativeDepthThrows = std.test.throws ({ a = 1; } |> describeSelf.withDepth (-1));
+        handlesThrowingPlainValues =
+          ({ boom = throw "oops"; ok = 1; } |> describeSelf)
+          == "{\n  boom = <error>;\n  ok = 1;\n}"
+          && ([ 1 (throw "oops") ] |> describeSelf) == "[\n  1\n  <error>\n]"
+          && (std.object { a = 1; describe = throw "boom"; } |> describeSelf)
+          == "{\n  a = 1;\n  describe = <error>;\n}"
+          |> std.test.ok;
+
+        handlesOpaqueAnnotations =
+          std.object {
+            opaqueDefault = describeSelf.opaque true <| std.atom (throw "must stay lazy");
+            opaqueObj = describeSelf.opaque "<secret>" <| { hidden = throw "must stay lazy"; };
+            opaqueSlot = describeSelf.opaque "<pkgs>" <| std.atom (throw "must stay lazy");
+          }
+          |> describeSelf
+          |> std.test.eq "{\n  opaqueDefault = <opaque>;\n  opaqueObj = <secret>;\n  opaqueSlot = <pkgs>;\n}";
+
+        describesStdWithoutCrashing =
+          (std |> describeSelf.withDepth 2 |> std.String.contains "  test = {") |> std.test.ok;
+
+        negativeDepthThrows = { a = 1; } |> describeSelf.withDepth (-1) |> std.test.throws;
 
         customInstance =
           std.object {
@@ -202,9 +248,18 @@
           |> describeSelf
           |> std.test.eq "User(alice)";
 
+        indentsMultilineCustomDescribe =
+          {
+            user = std.object {
+              describe = "User(\n  alice\n)";
+            };
+          }
+          |> describeSelf
+          |> std.test.eq "{\n  user = User(\n    alice\n  );\n}";
+
         formatsStructuredValues =
           {
-            bound = std.Value.Bound.gt 0;
+            bound = std.Contract.Bound.gt 0;
             callable = std.callable (value: value);
             drv = {
               type = "derivation";
@@ -224,11 +279,34 @@
               alpha + beta;
           }
           |> describeSelf.withDepth 2
-          |> std.test.eq "{ bound = >0; callable = <function>; drv = <derivation hello-1.0>; emptyAttrs = { }; emptyList = [ ]; list = [ 1, \"hi\" ]; structured = <function { alpha, beta? }>; }";
+          |> std.test.eq (
+            [
+              "{"
+              "  bound = >0;"
+              "  callable = <function>;"
+              "  drv = <derivation hello-1.0>;"
+              "  emptyAttrs = { };"
+              "  emptyList = [ ];"
+              "  list = ["
+              "    1"
+              "    \"hi\""
+              "  ];"
+              "  structured = <function { alpha, beta? }>;"
+              "}"
+            ]
+            |> std.String.join "\n"
+          );
       }
       <|
         std.callable (describeSelf.withDepth 4)
         // {
+          opaque =
+            std.document
+              "Metadata annotation marking an object or slot as opaque to `std.describe` (`std.describe.opaque \"<label>\" <| value`)."
+            <| {
+              annotation- = std.Annotation;
+            };
+
           withDepth =
             std.document
               "Formats any Nix value or Self object into a developer-facing string up to `maxDepth` (`value |> std.describe.withDepth maxDepth`)."
@@ -254,13 +332,21 @@
                     ]
                     |> std.Option.unwrapOr key;
 
-                  formatEntries =
-                    entries: "{ ${entries |> std.List.map (std.String.append ";") |> std.String.join " "} }";
+                  indentMultiline = indent: text: text |> std.String.replace "\n" "\n${indent}";
+
+                  formatOpaque =
+                    indent: label:
+                    label |> std.Contract.lte std.String |> std.Bool.branch label "<opaque>" |> indentMultiline indent;
+
+                  formatBlock =
+                    open: close: indent: lines:
+                    "${open}\n${lines |> std.String.join "\n"}\n${indent}${close}";
 
                   describeAt =
-                    maxDepth: remaining: value:
+                    maxDepth: remaining: indent: value:
                     let
                       truncated = "<depth ${std.Integer.display maxDepth} reached; override with std.describe.withDepth <depth>>";
+                      childIndent = "${indent}  ";
                     in
                     value
                     |> org.nixos.nix.eval.try
@@ -272,15 +358,31 @@
                         std.Option.mapOr
                           (
                             std.Option.anyOf [
-                              (std.Value.isLattice raw |> std.Bool.thenSome (std.Value.describe raw))
                               (
-                                raw
-                                |> std.Value.lte org.nixos.nix.Derivation
-                                |> std.Bool.thenSome "<derivation ${raw.name or "unnamed"}>"
+                                std.Contract.is raw
+                                |> org.nixos.nix.eval.try
+                                |> std.Option.unwrapOr false
+                                |> std.Bool.thenSome (std.Contract.describe raw |> indentMultiline indent)
                               )
-                              (std.callable.isWrapper raw |> std.Bool.thenSome (std.Function.describe raw))
                               (
-                                (raw |> std.Value.lte std.Attrs) || std.atom.implicit.tag raw
+                                std.atom.implicit.derivation raw
+                                |> org.nixos.nix.eval.try
+                                |> std.Option.unwrapOr false
+                                |> std.Bool.thenSome "<derivation ${
+                                  raw.name or "unnamed"
+                                  |> org.nixos.nix.eval.try
+                                  |> std.Option.filter (std.Contract.lte std.String)
+                                  |> std.Option.unwrapOr "unnamed"
+                                }>"
+                              )
+                              (
+                                std.callable.isWrapper raw
+                                |> org.nixos.nix.eval.try
+                                |> std.Option.unwrapOr false
+                                |> std.Bool.thenSome (std.Function.describe raw)
+                              )
+                              (
+                                (raw |> std.Contract.lte std.Attrs) || std.atom.implicit.tag raw
                                 |> std.Bool.thenSome (
                                   std.Option.anyOf [
                                     (std.Attrs.isEmpty raw |> std.Bool.thenSome "{ }")
@@ -290,36 +392,41 @@
                                     raw
                                     |> std.Attrs.entries
                                     |> std.List.map (
-                                      { name, value }: "${name} = ${describeAt maxDepth (remaining |> std.Integer.sub 1) value}"
+                                      { name, value }:
+                                      "${childIndent}${name} = ${
+                                        describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent value
+                                      };"
                                     )
-                                    |> formatEntries
+                                    |> formatBlock "{" "}" indent
                                   )
                                 )
                               )
-                              (raw |> std.Value.lte std.Function |> std.Bool.thenSome (std.Function.describe raw))
+                              (raw |> std.Contract.check std.Function |> std.Option.map std.Function.describe)
                               (
                                 raw
-                                |> std.Value.lte std.List
+                                |> std.Contract.lte std.List
                                 |> std.Bool.thenSome (
                                   std.Option.anyOf [
                                     (std.List.isEmpty raw |> std.Bool.thenSome "[ ]")
                                     (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
                                   ]
-                                  |> std.Option.unwrapOr "[ ${
+                                  |> std.Option.unwrapOr (
                                     raw
-                                    |> std.List.map (item: describeAt maxDepth (remaining |> std.Integer.sub 1) item)
-                                    |> std.String.join ", "
-                                  } ]"
+                                    |> std.List.map (
+                                      item: "${childIndent}${describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent item}"
+                                    )
+                                    |> formatBlock "[" "]" indent
+                                  )
                                 )
                               )
-                              (raw |> std.Value.lte std.String |> std.Bool.thenSome (std.String.describe raw))
-                              (raw |> std.Value.lte std.Integer |> std.Bool.thenSome (std.Integer.describe raw))
-                              (raw |> std.Value.lte std.Float |> std.Bool.thenSome (std.Float.describe raw))
-                              (raw |> std.Value.lte std.Bool |> std.Bool.thenSome (std.Bool.describe raw))
-                              (raw |> std.Value.lte org.nixos.nix.Null |> std.Bool.thenSome "null")
-                              (raw |> std.Value.lte org.nixos.nix.Path |> std.Bool.thenSome (org.nixos.nix.Path.describe raw))
+                              (raw |> std.Contract.check std.String |> std.Option.map std.String.describe)
+                              (raw |> std.Contract.check std.Integer |> std.Option.map std.Integer.describe)
+                              (raw |> std.Contract.check std.Float |> std.Option.map std.Float.describe)
+                              (raw |> std.Contract.check std.Bool |> std.Option.map std.Bool.describe)
+                              (raw |> std.Contract.check org.nixos.nix.Null |> std.Option.map (std.Function.const "null"))
+                              (raw |> std.Contract.check org.nixos.nix.Path |> std.Option.map org.nixos.nix.Path.describe)
                             ]
-                            |> std.Option.unwrapOr (std.Value.describe raw)
+                            |> std.Option.unwrapOr (std.Contract.describe raw |> indentMultiline indent)
                           )
                           (
                             metadata:
@@ -328,13 +435,28 @@
                               keys = slots |> std.Attrs.keys |> std.List.filter (name: !std.kernel.slot.isParent name);
                             in
                             std.Option.anyOf [
+                              (raw |> describeSelf.opaque.of |> std.Option.map (formatOpaque indent))
                               (
-                                !std.Value.isLattice raw && (raw |> std.Value.lte ({ describe = std.String; } |> std.Value.open))
+                                !std.Contract.is raw && (raw |> std.Attrs.containsKey "describe")
                                 |> std.Bool.thenSome raw.describe
+                                |> std.Option.flatMap org.nixos.nix.eval.try
+                                |> std.Option.filter (std.Contract.lte std.String)
+                                |> std.Option.map (indentMultiline indent)
                               )
                               (
                                 std.List.isEmpty keys
-                                |> std.Bool.thenSome (std.Value.isLattice raw |> std.Bool.branch (std.Value.describe raw) "{ }")
+                                |> std.Bool.thenSome (
+                                  std.Bool.cond [
+                                    {
+                                      when = std.Contract.is raw;
+                                      value = std.Contract.describe raw |> indentMultiline indent;
+                                    }
+                                    {
+                                      when = std.callable.is raw;
+                                      value = std.Function.describe raw;
+                                    }
+                                  ] "{ }"
+                                )
                               )
                               (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
                             ]
@@ -342,17 +464,21 @@
                               keys
                               |> std.List.map (
                                 key:
-                                "${annotateKey slots.${key} key} = ${
-                                  describeAt maxDepth (remaining |> std.Integer.sub 1) raw.${key}
-                                }"
+                                "${childIndent}${annotateKey slots.${key} key} = ${
+                                  slots.${key}
+                                  |> describeSelf.opaque.ofSlot
+                                  |> std.Option.mapOr (
+                                    describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent raw.${key}
+                                  ) (formatOpaque childIndent)
+                                };"
                               )
-                              |> formatEntries
+                              |> formatBlock "{" "}" indent
                             )
                           )
                     );
                 in
-                std.Function.of std.Integer.NonNegative std.Function (
-                  maxDepth: value: describeAt maxDepth maxDepth value
+                std.Function.Contract std.Integer.NonNegative std.Function (
+                  maxDepth: value: describeAt maxDepth maxDepth "" value
                 )
               );
         }

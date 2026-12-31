@@ -4,21 +4,21 @@ std.document ''
 ''
 <| std.define (
   self:
-  std.test.suite {
+  std.test {
     nullFits = null |> std.test.fits self.Null;
     nullNotInteger = null |> std.test.notFits std.Integer;
     nullToOptionNull = null |> self.Null.toOption |> std.test.eq std.Option.None;
     nullToOptionValue = 42 |> self.Null.toOption |> std.test.eq (std.Option.Some 42);
     nullFromOptionNone = std.Option.None |> self.Null.fromOption |> std.test.eq null;
     nullFromOptionSome = std.Option.Some 42 |> self.Null.fromOption |> std.test.eq 42;
-    nullFromOptionRejectsSomeNull = std.test.throws (std.Option.Some null |> self.Null.fromOption);
-    nullSomeRejectsNull = std.test.throws (null |> self.Null.some.build);
-    nullNonNullSchema =
-      (42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull)
+    nullFromOptionRejectsSomeNull = std.Option.Some null |> self.Null.fromOption |> std.test.throws;
+    nullAsNonNullRejectsNull = null |> self.Null.asNonNull.build |> std.test.throws;
+    nullNonNullContract =
+      (42 |> std.Contract.lte self.Null.NonNull) && !(null |> std.Contract.lte self.Null.NonNull)
       |> std.test.ok;
-    nullSomePrism = {
-      prism- = std.test.spec.of' std.Optic.Prism;
-      target = self.Null.some;
+    nullAsNonNullPrism = {
+      prism- = std.test.of' std.Optic.Prism;
+      target = self.Null.asNonNull;
       values = [
         null
         0
@@ -29,9 +29,9 @@ std.document ''
         42
       ];
     };
-    nullOptionIso = {
-      iso- = std.test.spec.of' std.Optic.Iso;
-      target = self.Null.option;
+    nullAsOptionIso = {
+      iso- = std.test.of' std.Optic.Iso;
+      target = self.Null.asOption;
       values = [
         null
         0
@@ -43,9 +43,9 @@ std.document ''
         (std.Option.Some 42)
       ];
     };
-    nullOrDefaultIso = {
-      iso- = std.test.spec.of' std.Optic.Iso;
-      target = self.Null.orDefault 0;
+    nullAsDefaultIso = {
+      iso- = std.test.of' std.Optic.Iso;
+      target = self.Null.asDefault 0;
       values = [
         null
         1
@@ -76,13 +76,13 @@ std.document ''
       |> self.Path.readLines
       |> std.List.head
       |> std.test.eq (std.Option.Some "{ std }:");
-    pathToFilesystem =
+    pathToFs =
       let
-        dir = self.Path.toFilesystem ./..;
+        dir = self.Path.toFs ./..;
       in
-      std.Filesystem.isDir dir
-      && std.Filesystem.isDir dir.nixos
-      && std.Filesystem.isFile dir.nixos."nix.self.nix"
+      (dir |> std.Contract.lte std.fs.Dir)
+      && (dir.nixos |> std.Contract.lte std.fs.Dir)
+      && (dir.nixos."nix.self.nix" |> std.Contract.lte std.fs.File)
       && (dir.nixos."nix.self.nix".readLines |> std.List.head) == std.Option.Some "{ std }:"
       |> std.test.ok;
 
@@ -111,9 +111,8 @@ std.document ''
     evalTryThrows = throw "boom" |> self.eval.try |> std.test.eq std.Option.None;
     evalAddErrorContextPreservesValue =
       42 |> self.eval.addErrorContext "while testing" |> std.test.eq 42;
-    evalAddErrorContextPropagatesThrow = std.test.throws (
-      throw "boom" |> self.eval.addErrorContext "while testing"
-    );
+    evalAddErrorContextPropagatesThrow =
+      throw "boom" |> self.eval.addErrorContext "while testing" |> std.test.throws;
     evalAttrPosPresent =
       {
         present = 1;
@@ -121,7 +120,7 @@ std.document ''
       |> self.eval.attrPos "present"
       |> std.test.fits (
         std.Option.Some (
-          std.Value.Attrs {
+          std.Contract.Attrs {
             fields = {
               file = std.String;
               line = std.Integer;
@@ -135,28 +134,28 @@ std.document ''
   }
   <| {
     Null =
-      std.document "Nix `null` value schema, `NonNull` refinement, and `Option`/optic conversions (`toOption`, `fromOption`, `some`, `option`, `orDefault`)."
+      std.document "Nix `null` value contract, `NonNull` refinement, and `Option`/optic views (`toOption`, `fromOption`, `asNonNull`, `asOption`, `asDefault`)."
       <| std.define (self: {
-        value- = std.Value.Atom "org.nixos.nix.Null";
+        contract- = std.Contract.Atom "org.nixos.nix.Null";
 
-        NonNull = std.Any |> std.Value.Refine "org.nixos.nix.Null.NonNull" (std.cmp.ne null);
+        NonNull = std.Any |> std.Contract.Refine "org.nixos.nix.Null.NonNull" (std.cmp.ne null);
 
         toOption = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
 
         fromOption =
           option:
           option
-          |> std.Value.check' (std.Option self.NonNull)
+          |> std.Contract.check' (std.Option self.NonNull)
           |> std.Option.match {
             Some = std.Function.id;
             None = std.Function.const null;
           };
 
-        some = std.atom (std.Optic.Prism self.toOption (std.Value.check' self.NonNull));
+        asNonNull = std.atom (std.Optic.Prism self.toOption (std.Contract.check' self.NonNull));
 
-        option = std.atom (std.Optic.Iso self.toOption self.fromOption);
+        asOption = std.atom (std.Optic.Iso self.toOption self.fromOption);
 
-        orDefault =
+        asDefault =
           default:
           std.Optic.Iso (value: value |> self.toOption |> std.Option.unwrapOr default) (
             value: value == default |> std.Bool.branch null value
@@ -164,15 +163,15 @@ std.document ''
       });
 
     Derivation =
-      std.document "Nix derivation lattice schema (implicitly treated as an atom)."
-      <| (std.Any |> std.Value.Refine "org.nixos.nix.Derivation" std.atom.implicit.derivation);
+      std.document "Nix derivation contract (implicitly treated as an atom)."
+      <| (std.Any |> std.Contract.Refine "org.nixos.nix.Derivation" std.atom.implicit.derivation);
 
     Path =
       std.document ''
-        Host Nix `path` atom type and filesystem FFI (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseNameOf`, `join`, `display`, `describe`, `toFilesystem`).
+        Host Nix `path` atom contract and filesystem FFI (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseNameOf`, `join`, `display`, `describe`, `toFs`).
       ''
       <| std.define (self: {
-        value- = std.Value.Atom "org.nixos.nix.Path";
+        contract- = std.Contract.Atom "org.nixos.nix.Path";
         displayable- = std.Displayable;
         describable- = std.Describable;
 
@@ -197,9 +196,9 @@ std.document ''
         display = std.document "Converts `path` to a string without copying it to the Nix store." std.__builtins.toString;
         describe = self.display;
 
-        toFilesystem =
+        toFs =
           std.document
-            "Mounts a Nix directory path as a lazy, capability-confined `std.Filesystem.Dir` tree (skipping symlinks)."
+            "Mounts a Nix directory path as a lazy, capability-confined `std.fs.Dir` tree (skipping symlinks)."
             (
               dir:
               self.readDir dir
@@ -209,7 +208,7 @@ std.document ''
                 std.Attrs.get value {
                   directory = {
                     inherit name;
-                    value = self.toFilesystem (dir |> self.join name);
+                    value = self.toFs (dir |> self.join name);
                   };
                   regular =
                     let
@@ -217,7 +216,7 @@ std.document ''
                     in
                     {
                       inherit name;
-                      value = std.Filesystem.file {
+                      value = std.fs.file {
                         read = self.read filePath;
                         load = std.__builtins.scopedImport std.kernel.__moduleScope filePath;
                       };
@@ -225,23 +224,23 @@ std.document ''
                 }
               )
               |> std.Attrs.fromEntries
-              |> std.Filesystem.dir
+              |> std.fs.dir
             );
       });
 
     String =
       std.document ''
-        Nix string context types (`Pure`, `Contextual`, `Context`) and context operations (`hasContext`, `getContext`, `copyContextFrom`, `discardContext`, `appendContext`).
+        Nix string context contracts (`Pure`, `Contextual`, `Context`) and context operations (`hasContext`, `getContext`, `copyContextFrom`, `discardContext`, `appendContext`).
       ''
       <| std.define (self: {
-        value- = std.Value.Atom "std.String";
+        contract- = std.Contract.Atom "std.String";
 
-        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !self.hasContext text);
+        Pure = std.String |> std.Contract.Refine "org.nixos.nix.String.Pure" (text: !self.hasContext text);
 
-        Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" self.hasContext;
+        Contextual = std.String |> std.Contract.Refine "org.nixos.nix.String.Contextual" self.hasContext;
 
         Context = std.Attrs (
-          std.Value.Attrs {
+          std.Contract.Attrs {
             optional = {
               path = std.Bool;
               allOutputs = std.Bool;

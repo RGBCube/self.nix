@@ -1,14 +1,14 @@
 { std }:
 std.document ''
   Accumulating validation (`Valid | Invalid`), an `Applicable` (NOT a `Chainable`) that collects ALL errors using a `Combinable` (default `std.List`).
-  Call `std.Validation combinable` for a custom error combinable (e.g. `std.Validation std.String`).
+  Call `std.Validation.withCombinable combinable` for a custom error combinable (e.g. `std.Validation.withCombinable std.String`).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    applicable- = std.test.spec.of' std.Applicable;
-    fallback- = std.test.spec.of' std.Fallback;
-    traversable- = std.test.spec.of' std.Traversable;
+  std.test {
+    applicable- = std.test.of' std.Applicable;
+    fallback- = std.test.of' std.Fallback;
+    traversable- = std.test.of' std.Traversable;
 
     target = self;
     values = [
@@ -53,7 +53,7 @@ std.document ''
         );
       customCombinable =
         let
-          stringValidation = self std.String;
+          stringValidation = self.withCombinable std.String;
         in
         stringValidation.Invalid "a;"
         |> stringValidation.apply (stringValidation.Invalid "b")
@@ -66,6 +66,8 @@ std.document ''
         && (self.Invalid [ "e" ] |> self.toListInvalid) == [ [ "e" ] ]
         && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
         && (self.Valid 4 |> self.unwrapInvalidOr [ "d" ]) == [ "d" ]
+        && (self.Valid 4 |> self.unwrapValidOrInvalid) == 4
+        && (self.Invalid 9 |> self.unwrapValidOrInvalid) == 9
         && (self.Valid 4 |> self.unwrap') == 4
         && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
         && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
@@ -74,38 +76,49 @@ std.document ''
         && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
         && (self.Valid 4 |> self.allInvalid (std.Function.const false))
         && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
+        && (self.Valid 4 |> self.isValid)
+        && !(self.Invalid [ "e" ] |> self.isValid)
+        && (self.Invalid [ "e" ] |> self.isInvalid)
+        && !(self.Valid 4 |> self.isInvalid)
         && (self.Valid 4 |> self.swap) == self.Invalid 4
         |> std.test.ok;
     };
   }
-  <|
-    std.merge
-      (std.callable (
+  <| {
+    applicable- = std.Applicable;
+    fallback- = std.Fallback;
+    traversable- = std.Traversable;
+    contract- = std.Contract.Variant { inherit (self) Valid Invalid; };
+
+    combinable = std.List;
+
+    withCombinable =
+      std.document "Specializes `std.Validation` to accumulate errors using `combinable`."
+      <| (
         combinable:
         std.object {
           validation- = self;
           inherit combinable;
         }
-      ))
-      {
-        applicable- = std.Applicable;
-        fallback- = std.Fallback;
-        traversable- = std.Traversable;
-        variant- = std.Value.Variant { inherit (self) Valid Invalid; };
+      );
 
-        combinable = std.List;
-
-        Valid = std.Value.Data "std.Validation.Valid" std.Any;
-        Invalid = std.Value.Data "std.Validation.Invalid" std.Any;
+    Valid = std.Contract.Data "std.Validation.Valid" std.Any;
+    Invalid = std.Contract.Data "std.Validation.Invalid" std.Any;
 
         pure = self.Valid;
 
+        isValid = validation: !(self.isEmpty validation);
+        isInvalid = self.isEmpty;
+
         mapBoth =
-          validFn: invalidFn:
-          self.match {
-            Valid = value: self.Valid (validFn value);
-            Invalid = err: self.Invalid (invalidFn err);
-          };
+          std.alias [ "bimap" ]
+          <| (
+            validFn: invalidFn:
+            self.match {
+              Valid = value: self.Valid (validFn value);
+              Invalid = err: self.Invalid (invalidFn err);
+            }
+          );
 
         map = fn: self.mapBoth fn std.Function.id;
         mapInvalid = fn: self.mapBoth std.Function.id fn;
@@ -183,7 +196,7 @@ std.document ''
             Invalid =
               err:
               throw "${message}: ${
-                err |> std.Value.lte std.String |> std.Bool.branch err (std.Value.describe err)
+                err |> std.Contract.lte std.String |> std.Bool.branch err (std.Contract.describe err)
               }";
           };
 
@@ -205,6 +218,11 @@ std.document ''
             Valid = std.Function.const default;
             Invalid = std.Function.id;
           };
+
+        unwrapValidOrInvalid = self.match {
+          Valid = std.Function.id;
+          Invalid = std.Function.id;
+        };
 
         mapOr =
           default: fn:

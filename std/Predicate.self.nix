@@ -8,8 +8,8 @@ std.document ''
 ''
 <| std.define (
   self:
-  std.test.suite {
-    consumer- = std.test.spec.of' std.Consumer;
+  std.test {
+    consumer- = std.test.of' std.Consumer;
     target = self;
     values = [
       isPositive

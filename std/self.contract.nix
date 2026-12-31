@@ -1,6 +1,6 @@
 { std, org }:
 let
-  # Sole owner of internal value-lattice (`__lattice`) and tagged-data (`__tag`, `__value`) representation.
+  # Sole owner of internal value contract (`__contract`) and tagged-data (`__tag`, `__value`) representation.
   tag = {
     unit = name: { __tag = name; };
     data = name: value: {
@@ -17,28 +17,19 @@ let
     };
   };
 
-  lattice = {
-    make = node: { __lattice = node // tag.unit "std.Value.Lattice"; };
+  contract = {
+    make = node: { __contract = node // tag.unit "std.Contract.Node"; };
     is =
-      value: value ? __lattice && value.__lattice ? kind && std.__builtins.isString value.__lattice.kind;
-    nodeOf = value: value.__lattice;
+      value:
+      value ? __contract && value.__contract ? kind && std.__builtins.isString value.__contract.kind;
+    nodeOf = value: value.__contract;
   };
-
-  hasAnd =
-    name: pred: attrs:
-    attrs ? ${name} && pred attrs.${name};
 
   isLeafAtom = value: !std.object.is value && std.atom.is value;
 
-  isLattice = lattice.is;
-
-  isCallable = value: std.__builtins.isFunction value || std.callable.is value;
-
-  mkLattice = lattice.make;
-
-  neverNode = mkLattice { kind = "never"; };
-  anyNode = mkLattice { kind = "any"; };
-  abstractUnit = tag.unit "std.Value.Abstract";
+  neverNode = contract.make { kind = "never"; };
+  anyNode = contract.make { kind = "any"; };
+  abstractUnit = tag.unit "std.Contract.Abstract";
 
   # Strict value equality preserving Nix `Integer` vs `Float` distinction (`1 != 1.0`).
   sameScalar =
@@ -57,9 +48,6 @@ let
     };
 
   valueKindOf = value: atomKindOf value |> std.Option.unwrapOr (std.__builtins.typeOf value);
-
-  isOrderable =
-    value: std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value;
 
   # For Integer, normalize strict bounds: `>n` ≡ `>=(n+1)` and `<n` ≡ `<=(n-1)`.
   normIntegerBound = std.Function.applyIfBy (bound: std.__builtins.isInt bound.value) (
@@ -99,9 +87,9 @@ let
 
   isConcrete =
     value:
-    [
+    std.Bool.cond [
       {
-        when = isLattice value;
+        when = contract.is value;
         value = false;
       }
       {
@@ -109,7 +97,7 @@ let
         value = isConcrete (tag.payloadOf value);
       }
       {
-        when = isLeafAtom value;
+        when = std.atom.is value;
         value = true;
       }
       {
@@ -120,15 +108,14 @@ let
         when = std.__builtins.isAttrs value;
         value = value |> std.Attrs.keys |> std.List.all (name: isConcrete value.${name});
       }
-    ]
-    |> std.Bool.cond true;
+    ] true;
 
   nodeOf =
     value:
-    [
+    std.Bool.cond [
       {
-        when = isLattice value;
-        value = lattice.nodeOf value;
+        when = contract.is value;
+        value = contract.nodeOf value;
       }
       {
         when = tag.isData value;
@@ -153,8 +140,7 @@ let
           tail = neverNode;
         };
       }
-    ]
-    |> std.Bool.cond {
+    ] {
       kind = "scalar";
       inherit value;
     };
@@ -165,7 +151,7 @@ let
 
   describeScalar =
     value:
-    [
+    std.Bool.cond [
       {
         when =
           std.__builtins.isInt value
@@ -197,8 +183,7 @@ let
           value |> std.Attrs.get "name" |> std.Option.mapOr "" (name: " ${name}")
         }>";
       }
-    ]
-    |> std.Bool.cond "<value>";
+    ] "<value>";
 
   describeValue =
     value:
@@ -253,7 +238,7 @@ let
               |> std.Attrs.entries
               |> std.List.map ({ name, value }: "${name}?: ${describeValue value}");
             restPart =
-              [
+              std.Bool.cond [
                 {
                   when = isAnyNode node.rest;
                   value = [ "..." ];
@@ -262,15 +247,14 @@ let
                   when = !isNeverNode node.rest;
                   value = [ "...${describeValue node.rest}" ];
                 }
-              ]
-              |> std.Bool.cond [ ];
+              ] [ ];
           in
           "{ ${reqParts ++ optParts ++ restPart |> std.String.join "; "} }"
         );
       and = node.items |> std.List.map describeValue |> std.String.join " & ";
       or = node.items |> std.List.map describeValue |> std.String.join " | ";
     }
-    |> std.Option.unwrapOr "<type>";
+    |> std.Option.unwrapOr "<contract>";
 
   # Bound subsumption: does bound `left` imply bound `right` (`left ⊑ right`)?
   # Matches CUE `internal/core/subsume/value.go:bound` with discrete Integer normalization.
@@ -310,7 +294,7 @@ let
       left = nodeOf rawLeft;
       right = nodeOf rawRight;
     in
-    [
+    std.Bool.cond [
       {
         when = right.kind == "any" || left.kind == "never";
         value = true;
@@ -362,8 +346,9 @@ let
       {
         when = isAnyFn right;
         value =
-          isCallable rawLeft
-          || left.kind == "attrs" && (left.fields |> hasAnd "__functor" (functor: sub seen functor rawRight));
+          std.__builtins.isFunction rawLeft
+          || std.callable.is rawLeft
+          || left.kind == "attrs" && left.fields ? __functor && sub seen left.fields.__functor rawRight;
       }
       {
         when = right.kind == "scalar";
@@ -443,8 +428,7 @@ let
             let
               prefixOk =
                 std.List.generate (
-                  index:
-                  sub seen (std.__builtins.elemAt left.elements index) (std.__builtins.elemAt right.elements index)
+                  index: sub seen (left.elements |> std.List.get' index) (right.elements |> std.List.get' index)
                 ) rightLength
                 |> std.List.all std.Function.id;
               extraCount = leftLength |> std.Integer.sub rightLength;
@@ -452,7 +436,7 @@ let
                 extraCount == 0
                 || (
                   std.List.generate (
-                    index: sub seen (std.__builtins.elemAt left.elements (rightLength + index)) right.tail
+                    index: sub seen (left.elements |> std.List.get' (rightLength + index)) right.tail
                   ) extraCount
                   |> std.List.all std.Function.id
                 );
@@ -467,7 +451,7 @@ let
             reqOk =
               right.fields
               |> std.Attrs.keys
-              |> std.List.all (key: left.fields |> hasAnd key (field: sub seen field right.fields.${key}));
+              |> std.List.all (key: left.fields ? ${key} && sub seen left.fields.${key} right.fields.${key});
             optOk =
               right.optional
               |> std.Attrs.keys
@@ -476,7 +460,7 @@ let
                 let
                   target = right.optional.${key};
                 in
-                [
+                std.Bool.cond [
                   {
                     when = left.fields |> std.Attrs.containsKey key;
                     value = sub seen left.fields.${key} target;
@@ -485,8 +469,7 @@ let
                     when = left.optional |> std.Attrs.containsKey key;
                     value = sub seen left.optional.${key} target;
                   }
-                ]
-                |> std.Bool.cond (sub seen left.rest target)
+                ] (sub seen left.rest target)
               );
             extraReqOk =
               left.fields
@@ -505,10 +488,9 @@ let
           in
           reqOk && optOk && extraReqOk && extraOptOk && sub seen left.rest right.rest;
       }
-    ]
-    |> std.Bool.cond false;
+    ] false;
 
-  # Unify two non-`or`, non-`and` lattice nodes.
+  # Unify two non-`or`, non-`and` contract nodes.
   # Returns `Option Value`: `Some unified` when simplified/unified to a single node (including Never),
   # `None` when both constraints are compatible and irreducible (stay in `and`).
   unifyPair =
@@ -527,7 +509,7 @@ let
           isUpper = op: op == "lt" || op == "lte";
           checkOpposite =
             lo: hi:
-            [
+            std.Bool.cond [
               {
                 when = hi.value |> std.cmp.lt lo.value;
                 value = std.Option.Some neverNode;
@@ -536,14 +518,13 @@ let
                 when = hi.value == lo.value;
                 value = std.Option.Some (lo.op == "gte" && hi.op == "lte" |> std.Bool.branch lo.value neverNode);
               }
-            ]
-            |> std.Bool.cond std.Option.None;
+            ] std.Option.None;
           tightenNe =
             neBound: other:
-            [
+            std.Bool.cond [
               {
                 when = other.op == "gte" && neBound.value == other.value;
-                value = std.Option.Some (mkLattice {
+                value = std.Option.Some (contract.make {
                   kind = "bound";
                   op = "gt";
                   inherit (other) value;
@@ -551,7 +532,7 @@ let
               }
               {
                 when = other.op == "lte" && neBound.value == other.value;
-                value = std.Option.Some (mkLattice {
+                value = std.Option.Some (contract.make {
                   kind = "bound";
                   op = "lt";
                   inherit (other) value;
@@ -561,21 +542,20 @@ let
                 when = other.op == "ne" && std.__builtins.isBool neBound.value && neBound.value != other.value;
                 value = std.Option.Some neverNode;
               }
-            ]
-            |> std.Bool.cond std.Option.None;
+            ] std.Option.None;
         in
-        [
+        std.Bool.cond [
           {
             when = valueKindOf first.value != valueKindOf second.value;
             value = std.Option.Some neverNode;
           }
           {
             when = subBound rawFirst rawSecond;
-            value = std.Option.Some (mkLattice rawFirst);
+            value = std.Option.Some (contract.make rawFirst);
           }
           {
             when = subBound rawSecond rawFirst;
-            value = std.Option.Some (mkLattice rawSecond);
+            value = std.Option.Some (contract.make rawSecond);
           }
           {
             when = first.op == "ne";
@@ -593,11 +573,10 @@ let
             when = isUpper first.op && isLower second.op;
             value = checkOpposite second first;
           }
-        ]
-        |> std.Bool.cond std.Option.None;
+        ] std.Option.None;
       canBeCallable = kind: kind == "attrs" || kind == "data" || kind == "refine";
     in
-    [
+    std.Bool.cond [
       {
         when = left.kind == "never" || right.kind == "never";
         value = std.Option.Some neverNode;
@@ -636,7 +615,7 @@ let
       }
       {
         when = left.kind == "function" && right.kind == "function";
-        value = std.Option.Some (mkLattice {
+        value = std.Option.Some (contract.make {
           kind = "function";
           input = join left.input right.input;
           output = meet left.output right.output;
@@ -665,7 +644,7 @@ let
           unifiedElements
           |> std.List.any isNeverNode
           |> std.Bool.branch (std.Option.Some neverNode) (
-            std.Option.Some (mkLattice {
+            std.Option.Some (contract.make {
               kind = "list";
               elements = unifiedElements;
               tail = meet left.tail right.tail;
@@ -677,23 +656,23 @@ let
         value =
           let
             lookupIn =
-              schema: key:
-              [
+              node: key:
+              std.Bool.cond [
                 {
-                  when = schema.fields |> std.Attrs.containsKey key;
-                  value = schema.fields.${key};
+                  when = node.fields |> std.Attrs.containsKey key;
+                  value = node.fields.${key};
                 }
                 {
-                  when = schema.optional |> std.Attrs.containsKey key;
-                  value = schema.optional.${key};
+                  when = node.optional |> std.Attrs.containsKey key;
+                  value = node.optional.${key};
                 }
-              ]
-              |> std.Bool.cond schema.rest;
-            reqKeys = (left.fields |> std.Attrs.keys) ++ (right.fields |> std.Attrs.keys) |> std.List.unique;
+              ] node.rest;
+            reqKeys =
+              (left.fields |> std.Attrs.keys) ++ (right.fields |> std.Attrs.keys) |> std.List.deduplicate;
             unifiedFields = reqKeys |> std.Attrs.fromKeys (key: meet (lookupIn left key) (lookupIn right key));
             optKeys =
               (left.optional |> std.Attrs.keys) ++ (right.optional |> std.Attrs.keys)
-              |> std.List.unique
+              |> std.List.deduplicate
               |> std.List.filter (key: !(unifiedFields |> std.Attrs.containsKey key));
             unifiedOptional =
               optKeys
@@ -714,7 +693,7 @@ let
           |> std.Attrs.values
           |> std.List.any isNeverNode
           |> std.Bool.branch (std.Option.Some neverNode) (
-            std.Option.Some (mkLattice {
+            std.Option.Some (contract.make {
               kind = "attrs";
               fields = unifiedFields;
               optional = unifiedOptional;
@@ -732,7 +711,7 @@ let
             in
             isNeverNode inner
             |> std.Bool.branch (std.Option.Some neverNode) (
-              std.Option.Some (mkLattice {
+              std.Option.Some (contract.make {
                 kind = "data";
                 inherit (left) name;
                 inherit inner;
@@ -745,7 +724,7 @@ let
         value =
           let
             superCheck =
-              [
+              std.Bool.cond [
                 {
                   when = left.kind == "refine" && right.kind == "refine";
                   value = meet left.super right.super;
@@ -754,13 +733,11 @@ let
                   when = left.kind == "refine";
                   value = meet left.super rawRight;
                 }
-              ]
-              |> std.Bool.cond (meet rawLeft right.super);
+              ] (meet rawLeft right.super);
           in
           isNeverNode superCheck |> std.Bool.thenSome neverNode;
       }
-    ]
-    |> std.Bool.cond (std.Option.Some neverNode);
+    ] (std.Option.Some neverNode);
 
   # Join (`⊔`): `left | right`
   join =
@@ -774,7 +751,7 @@ let
         node.kind == "or" |> std.Bool.branch (node.items |> std.List.flatMap flattenOr) [ item ];
       items = flattenOr rawLeft ++ flattenOr rawRight |> std.List.filter (item: !isNeverNode item);
     in
-    [
+    std.Bool.cond [
       {
         when = std.List.isEmpty items;
         value = neverNode;
@@ -783,8 +760,7 @@ let
         when = items |> std.List.any isAnyNode;
         value = anyNode;
       }
-    ]
-    |> std.Bool.cond (
+    ] (
       let
         # Drop any branch subsumed by another branch (`1 | Integer => Integer`).
         deduped =
@@ -799,7 +775,7 @@ let
           );
       in
       std.List.length deduped == 1
-      |> std.Bool.branch (std.List.head' deduped) (mkLattice {
+      |> std.Bool.branch (std.List.head' deduped) (contract.make {
         kind = "or";
         items = deduped;
       })
@@ -836,7 +812,7 @@ let
         in
         acc |> std.List.any isNeverNode |> std.Bool.branch [ neverNode ] (step acc item std.List.empty);
     in
-    [
+    std.Bool.cond [
       {
         when = left.kind == "never" || right.kind == "never";
         value = neverNode;
@@ -871,12 +847,11 @@ let
           |> std.List.map (item: meet item rawLeft)
           |> std.List.fold neverNode (acc: item: acc |> join item);
       }
-    ]
-    |> std.Bool.cond (
+    ] (
       let
         reduced = flattenAnd rawLeft ++ flattenAnd rawRight |> std.List.fold std.List.empty insertConjunct;
       in
-      [
+      std.Bool.cond [
         {
           when = std.List.isEmpty reduced;
           value = anyNode;
@@ -889,8 +864,7 @@ let
           when = std.List.length reduced == 1;
           value = std.List.head' reduced;
         }
-      ]
-      |> std.Bool.cond (mkLattice {
+      ] (contract.make {
         kind = "and";
         items = reduced;
       })
@@ -914,20 +888,28 @@ let
     "at ${std.Path.display path}: ${reason} (expected ${expected}, got ${got})";
 in
 {
-  Value =
-    std.document ''
-      CUE-style structural value lattice (`std.Never` `⊥` ⊑ ... ⊑ `std.Any` `⊤`, conforms to `std.Lattice`) with no value/type split.
+  contract =
+    std.document
+      "Metadata annotation declaring a contract on a Self object or slot (`std.contract contract <| value`); inherits `std.Annotation`."
+    <| {
+      annotation- = std.Annotation;
+    };
 
-      Abstract nodes carry `{ __lattice; }` (inherited via Self `value-` parents as internal `__`-prefixed slots), while concrete values sit directly in the lattice.
-      Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isNever`, `isAny`, `isConcrete`, `isLattice`.
+  Contract =
+    std.document ''
+      CUE-style structural value contract (`std.Never` `⊥` ⊑ ... ⊑ `std.Any` `⊤`, implements `std.Lattice`) with no value/type split.
+
+      Abstract nodes carry `{ __contract; }` (inherited via Self `contract-` parents as internal `__`-prefixed slots), while concrete values sit directly in the contract poset.
+      Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isConcrete`, `is`.
       Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
-      Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `interfaceOf`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
+      Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `ofObject`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
+    <| std.alias [ "Schema" ]
     <| std.define (
       self:
-      std.test.suite {
-        lattice- = std.test.spec.of' std.Lattice;
-        describable- = std.test.spec.of' std.Describable;
+      std.test {
+        lattice- = std.test.of' std.Lattice;
+        describable- = std.test.of' std.Describable;
         target = self;
         values = [
           std.Never
@@ -967,12 +949,12 @@ in
             |> std.test.ok;
           validatePath =
             let
-              schema = {
+              targetContract = {
                 server = {
                   port = std.Integer |> self.meet (self.Bound.gte 1) |> self.meet (self.Bound.lte 65535);
                 };
               };
-              err = { server.port = 99999; } |> self.validate schema |> std.Result.unwrapErr';
+              err = { server.port = 99999; } |> self.validate targetContract |> std.Result.unwrapErr';
             in
             err.path
             |> std.test.eq [
@@ -986,17 +968,17 @@ in
                 a = 1;
                 __functor = self: value: value + self.a;
               };
-              schema = std.Function |> self.meet ({ a = std.Integer; } |> self.open);
+              targetContract = std.Function |> self.meet ({ a = std.Integer; } |> self.open);
             in
-            (functorAttrs |> self.lte schema)
+            (functorAttrs |> self.lte targetContract)
             && ({ __functor = std.Function; } |> self.open |> self.lte std.Function)
             && (std.Function |> self.disjoint std.Integer)
             |> std.test.ok;
 
-          typedFunctionContract =
+          functionContract =
             let
-              addOne = std.Function.of std.Integer std.Integer (value: value + 1);
-              badOutput = std.Function.of std.Integer std.Integer std.Integer.display;
+              addOne = std.Function.Contract std.Integer std.Integer (value: value + 1);
+              badOutput = std.Function.Contract std.Integer std.Integer std.Integer.display;
             in
             {
               subtyping =
@@ -1007,17 +989,13 @@ in
                 && (std.Function std.Any std.Integer |> self.lte (std.Function std.Integer std.Any))
                 && !(std.Function std.Integer std.Any |> self.lte (std.Function std.Any std.Integer))
                 |> std.test.ok;
-              badInputThrows = std.test.throws (addOne "nope");
-              badOutputThrows = std.test.throws (badOutput 1);
+              badInputThrows = addOne "nope" |> std.test.throws;
+              badOutputThrows = badOutput 1 |> std.test.throws;
             };
 
           describeCallable = std.callable (value: value) |> self.describe |> std.test.eq "<function>";
 
           predicatesAndHelpers = {
-            isNeverTrue = self.isNever std.Never |> std.test.ok;
-            isNeverFalse = !self.isNever std.Integer |> std.test.ok;
-            isAnyTrue = self.isAny std.Any |> std.test.ok;
-            isAnyFalse = !self.isAny std.Integer |> std.test.ok;
             isConcreteTrue =
               self.isConcrete {
                 a = [
@@ -1027,14 +1005,14 @@ in
               }
               |> std.test.ok;
             isConcreteFalse = !self.isConcrete { a = std.Integer; } |> std.test.ok;
-            isLatticeTrue = self.isLattice std.Integer |> std.test.ok;
-            isLatticeFalse = !self.isLattice 42 |> std.test.ok;
+            isTrue = self.is std.Integer |> std.test.ok;
+            isFalse = !self.is 42 |> std.test.ok;
             checkOk = 42 |> self.check std.Integer |> std.test.eq (std.Option.Some 42);
             checkBad = "hi" |> self.check std.Integer |> std.test.eq std.Option.None;
-            checkThrows = std.test.throws ("hi" |> self.check' std.Integer);
+            checkThrows = "hi" |> self.check' std.Integer |> std.test.throws;
             unwrapOk = std.Option.Some 7 |> self.unwrap std.Option.Some |> std.test.eq (std.Option.Some 7);
             unwrapBad = std.Option.None |> self.unwrap std.Option.Some |> std.test.eq std.Option.None;
-            unwrapThrows = std.test.throws (std.Option.None |> self.unwrap' std.Option.Some);
+            unwrapThrows = std.Option.None |> self.unwrap' std.Option.Some |> std.test.throws;
             openCloseAttrs =
               (
                 {
@@ -1097,9 +1075,8 @@ in
                     (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
                     == std.Option.Some Color.Transparent
                   |> std.test.ok;
-                unknownCaseThrows = std.test.throws (
-                  Color.Transparent |> Color.mapCases { Unknown = std.Function.id; }
-                );
+                unknownCaseThrows =
+                  Color.Transparent |> Color.mapCases { Unknown = std.Function.id; } |> std.test.throws;
               };
           };
         };
@@ -1107,14 +1084,14 @@ in
       <| {
         Atom =
           name:
-          mkLattice {
+          contract.make {
             kind = "atom";
             inherit name;
           };
 
         Function =
           input: output:
-          mkLattice {
+          contract.make {
             kind = "function";
             inherit input output;
           };
@@ -1123,24 +1100,25 @@ in
           let
             mkOrder =
               op: value:
-              mkLattice {
+              contract.make {
                 kind = "bound";
                 inherit op value;
               }
               |>
-                std.throwIf (!isOrderable value)
-                  "std.Value.Bound.${op}: expected orderable Integer, Float, or String, got ${
-                    value |> nodeOf |> describeNode
-                  }";
+                std.throwIf (
+                  !(std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value)
+                ) "std.Contract.Bound.${op}: expected orderable Integer, Float, or String, got ${
+                  value |> nodeOf |> describeNode
+                }";
             mkRegex =
               op: value:
-              mkLattice {
+              contract.make {
                 kind = "bound";
                 inherit op value;
               }
               |> std.throwIf (
-                !(value |> std.Value.lte std.String)
-              ) "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
+                !(value |> std.Contract.lte std.String)
+              ) "std.Contract.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
           in
           {
             lt = mkOrder "lt";
@@ -1149,21 +1127,21 @@ in
             gte = mkOrder "gte";
             ne =
               value:
-              mkLattice {
+              contract.make {
                 kind = "bound";
                 op = "ne";
                 inherit value;
               }
               |>
                 std.throwIf (!isConcrete value || valueKindOf value == "std.Function")
-                  "std.Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
+                  "std.Contract.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
           };
 
         Refine =
           name: pred: super:
-          mkLattice {
+          contract.make {
             kind = "refine";
             inherit name pred super;
           };
@@ -1182,7 +1160,7 @@ in
                 ;
             }
           )
-          // mkLattice {
+          // contract.make {
             kind = "named";
             inherit name inner;
           };
@@ -1192,7 +1170,7 @@ in
         Data =
           name: defaultValue:
           std.callable (tag.data name)
-          // mkLattice {
+          // contract.make {
             kind = "data";
             inherit name;
             inner = defaultValue;
@@ -1213,7 +1191,7 @@ in
             optional ? { },
             rest ? neverNode,
           }:
-          mkLattice {
+          contract.make {
             kind = "attrs";
             fields = fields |> std.Attrs.keys |> std.Attrs.fromKeys (name: fields.${name});
             optional = optional |> std.Attrs.keys |> std.Attrs.fromKeys (name: optional.${name});
@@ -1225,7 +1203,7 @@ in
             elements ? std.List.empty,
             tail ? neverNode,
           }:
-          mkLattice {
+          contract.make {
             kind = "list";
             inherit elements tail;
           };
@@ -1236,8 +1214,8 @@ in
             node = nodeOf value;
           in
           std.Attrs.get node.kind {
-            attrs = mkLattice (node // { rest = isNeverNode node.rest |> std.Bool.branch anyNode node.rest; });
-            list = mkLattice (node // { tail = isNeverNode node.tail |> std.Bool.branch anyNode node.tail; });
+            attrs = contract.make (node // { rest = isNeverNode node.rest |> std.Bool.branch anyNode node.rest; });
+            list = contract.make (node // { tail = isNeverNode node.tail |> std.Bool.branch anyNode node.tail; });
           }
           |> std.Option.unwrapOr value;
 
@@ -1247,8 +1225,8 @@ in
             node = nodeOf value;
           in
           std.Attrs.get node.kind {
-            attrs = mkLattice (node // { rest = neverNode; });
-            list = mkLattice (node // { tail = neverNode; });
+            attrs = contract.make (node // { rest = neverNode; });
+            list = contract.make (node // { tail = neverNode; });
           }
           |> std.Option.unwrapOr value;
 
@@ -1256,46 +1234,126 @@ in
           cases:
           let
             names = cases |> std.Attrs.keys;
+            caseNodes = cases |> std.Attrs.map nodeOf;
             node = {
               kind = "or";
               items = cases |> std.Attrs.values;
             };
+            tagEntries =
+              names
+              |> std.List.flatMap (
+                name:
+                let
+                  caseNode = caseNodes.${name};
+                in
+                std.Bool.cond [
+                  {
+                    when = caseNode.kind == "data";
+                    value = [
+                      {
+                        name = caseNode.name;
+                        value = {
+                          caseName = name;
+                          isData = true;
+                          isAny = isAnyNode caseNode.inner;
+                          inherit (caseNode) inner;
+                        };
+                      }
+                    ];
+                  }
+                  {
+                    when =
+                      caseNode.kind == "scalar"
+                      && !tag.isData caseNode.value
+                      && caseNode.value ? __tag
+                      && std.__builtins.isString caseNode.value.__tag;
+                    value = [
+                      {
+                        name = caseNode.value.__tag;
+                        value = {
+                          caseName = name;
+                          isData = false;
+                          isAny = true;
+                          inner = anyNode;
+                        };
+                      }
+                    ];
+                  }
+                ] std.List.empty
+              );
+            tagTable =
+              std.List.length tagEntries == std.List.length names
+              && (tagEntries |> std.List.map ({ name, ... }: name) |> std.List.deduplicate |> std.List.length) == std.List.length names
+              |> std.Bool.branch (tagEntries |> std.Attrs.fromEntries) { };
+            hasFastTag = !std.Attrs.isEmpty tagTable;
             dispatch =
-              fallback: handlers: value:
+              fallback: handlers:
               let
                 unknown =
                   handlers |> std.Attrs.keys |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
-                matched = names |> std.List.filter (name: sub std.List.empty value cases.${name});
-                name = std.__builtins.head matched;
+                slow =
+                  value:
+                  let
+                    matched = names |> std.List.filter (name: sub std.List.empty value cases.${name});
+                    name = std.List.head' matched;
+                  in
+                  (
+                    handlers
+                    |> std.Attrs.containsKey name
+                    |> std.Bool.branch (handlers.${name} (unwrapNode caseNodes.${name} value)) (fallback value)
+                  )
+                  |> std.throwIf (
+                    std.List.length matched |> std.Integer.gt 1
+                  ) "std.Contract.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
+                  |> std.throwIf (std.List.isEmpty matched) "std.Contract.Variant.match: expected ${describeNode node}, got ${
+                    value |> nodeOf |> describeNode
+                  }";
               in
+              value:
               (
-                handlers
-                |> std.Attrs.containsKey name
-                |> std.Bool.branch (handlers.${name} (unwrapNode (nodeOf cases.${name}) value)) (fallback value)
+                hasFastTag
+                && value ? __tag
+                && std.__builtins.isString value.__tag
+                && tagTable ? ${value.__tag}
+                |> std.Bool.branch (
+                  let
+                    entry = tagTable.${value.__tag};
+                  in
+                  entry.isData
+                  |> std.Bool.branch (
+                    value ? __value && (entry.isAny || sub std.List.empty value.__value entry.inner)
+                    |> std.Bool.branch (
+                      handlers ? ${entry.caseName}
+                      |> std.Bool.branch (handlers.${entry.caseName} value.__value) (fallback value)
+                    ) (slow value)
+                  ) (
+                    !(value ? __value)
+                    |> std.Bool.branch (
+                      handlers ? ${entry.caseName}
+                      |> std.Bool.branch (handlers.${entry.caseName} value) (fallback value)
+                    ) (slow value)
+                  )
+                ) (slow value)
               )
-              |> std.throwIf (
-                std.List.length matched |> std.Integer.gt 1
-              ) "std.Value.Variant.match: ambiguous match across [${matched |> std.String.join ", "}]"
-              |> std.throwIf (std.List.isEmpty matched) "std.Value.Variant.match: expected ${describeNode node}, got ${
-                value |> nodeOf |> describeNode
-              }"
               |>
                 std.throwIf (!std.List.isEmpty unknown)
-                  "std.Value.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]";
+                  "std.Contract.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]";
             wrapCase =
-              name: (nodeOf cases.${name}).kind == "data" |> std.Bool.branch cases.${name} std.Function.id;
+              name: caseNodes.${name}.kind == "data" |> std.Bool.branch cases.${name} std.Function.id;
           in
-          mkLattice node
+          contract.make node
           // {
             match =
-              handlers: value:
+              handlers:
               let
                 missing = names |> std.List.filter (name: !(handlers |> std.Attrs.containsKey name));
+                run = dispatch (std.Function.const (throw "unreachable")) handlers;
               in
-              dispatch (std.Function.const (throw "unreachable")) handlers value
+              value:
+              run value
               |> std.throwIf (
                 !std.List.isEmpty missing
-              ) "std.Value.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]";
+              ) "std.Contract.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]";
 
             matchOr = dispatch;
 
@@ -1303,7 +1361,7 @@ in
               handlers:
               dispatch std.Function.id (
                 handlers
-                |> std.Attrs.imap (
+                |> std.Attrs.mapWithKey (
                   name: fn: value:
                   wrapCase name (fn value)
                 )
@@ -1313,7 +1371,7 @@ in
               applicable: handlers:
               dispatch applicable.pure (
                 handlers
-                |> std.Attrs.imap (
+                |> std.Attrs.mapWithKey (
                   name: fn: value:
                   fn value |> applicable.map (wrapCase name)
                 )
@@ -1330,35 +1388,33 @@ in
 
         Abstract = abstractUnit;
 
-        requires =
-          std.document "Metadata annotation declaring a required slot schema (`std.Value.requires schema`)."
-          <| {
-            annotation- = std.Annotation;
-          };
-
         abstract =
           std.document
-            "Declares a required abstract trait slot carrying `std.Value.requires schema` in metadata."
-            (schema: self.requires schema <| abstractUnit);
+            "Declares a required abstract slot carrying `std.contract targetContract` in metadata."
+            (targetContract: std.contract targetContract <| abstractUnit);
 
-        interfaceOf =
-          interface:
-          interface
-          |> std.metadata.of
-          |> std.Option.mapOr interface (
-            metadata:
-            self.Attrs {
-              fields = metadata.std.object.slots |> std.Attrs.filterMap self.requires.ofSlot;
-              rest = anyNode;
-            }
-          );
+        ofObject =
+          std.document
+            "Extracts an open `Attrs` contract from a Self object's `std.contract`-annotated slots."
+            (
+              object:
+              object
+              |> std.metadata.of
+              |> std.Option.mapOr object (
+                metadata:
+                self.Attrs {
+                  fields = metadata.std.object.slots |> std.Attrs.filterMap std.contract.ofSlot;
+                  rest = anyNode;
+                }
+              )
+            );
 
         implements =
-          interface: object:
+          spec: object:
           let
-            schema = self.interfaceOf interface;
+            targetContract = self.ofObject spec;
             target = object |> std.Function.applyIfBy std.object.is (std.Attrs.map std.Function.id);
-            node = nodeOf schema;
+            node = nodeOf targetContract;
             noAbstract =
               node.kind != "attrs"
               || (
@@ -1367,12 +1423,11 @@ in
                 |> std.List.all (name: (target |> std.Attrs.containsKey name) && target.${name} != abstractUnit)
               );
           in
-          noAbstract && sub std.List.empty target schema;
+          noAbstract && sub std.List.empty target targetContract;
 
-        isNever = isNeverNode;
-        isAny = isAnyNode;
+        is = contract.is;
         disjoint = other: value: value |> meet other |> isNeverNode;
-        inherit isConcrete isLattice;
+        inherit isConcrete;
 
         validate =
           let
@@ -1389,7 +1444,7 @@ in
                     got = describeNode actualNode;
                   };
               in
-              [
+              std.Bool.cond [
                 {
                   when = sub std.List.empty value super;
                   value = std.Result.Ok value;
@@ -1420,7 +1475,7 @@ in
                       actualLength = std.List.length actualNode.elements;
                       expectedLength = std.List.length expectedNode.elements;
                     in
-                    [
+                    std.Bool.cond [
                       {
                         when = expectedLength |> std.Integer.gt actualLength;
                         value = fail "expected at least ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
@@ -1429,8 +1484,7 @@ in
                         when = isNeverNode expectedNode.tail && (actualLength |> std.Integer.gt expectedLength);
                         value = fail "expected exactly ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
                       }
-                    ]
-                    |> std.Bool.cond (
+                    ] (
                       std.List.generate (
                         index:
                         let
@@ -1525,43 +1579,42 @@ in
                     in
                     checkExtra;
                 }
-              ]
-              |> std.Bool.cond (fail "value mismatch")
+              ] (fail "value mismatch")
               |> org.nixos.nix.eval.addErrorContext "while validating ${std.Path.display path}";
           in
           super: value: validateAt std.List.empty super value;
 
         inherit formatError;
 
-        check = schema: value: sub std.List.empty value schema |> std.Bool.thenSome value;
+        check = targetContract: value: sub std.List.empty value targetContract |> std.Bool.thenSome value;
 
         check' =
-          schema: value:
-          sub std.List.empty value schema
+          targetContract: value:
+          sub std.List.empty value targetContract
           |> std.Bool.branch value (
             value
-            |> self.validate schema
+            |> self.validate targetContract
             |> std.Result.match {
               Ok = std.Function.id;
               Err = err: throw (formatError err);
             }
           )
           |> org.nixos.nix.eval.addErrorContext "while checking value against ${
-            self.describe schema |> org.nixos.nix.String.discardContext
+            self.describe targetContract |> org.nixos.nix.String.discardContext
           }";
 
         unwrap =
-          schema: value:
-          sub std.List.empty value schema |> std.Bool.thenSome (unwrapNode (nodeOf schema) value);
+          targetContract: value:
+          sub std.List.empty value targetContract |> std.Bool.thenSome (unwrapNode (nodeOf targetContract) value);
 
         unwrap' =
-          schema: value:
-          unwrapNode (nodeOf schema) value
+          targetContract: value:
+          unwrapNode (nodeOf targetContract) value
           |> std.throwIf (
-            !sub std.List.empty value schema
-          ) "std.Value.unwrap': expected ${self.describe schema}"
+            !sub std.List.empty value targetContract
+          ) "std.Contract.unwrap': expected ${self.describe targetContract}"
           |> org.nixos.nix.eval.addErrorContext "while unwrapping value as ${
-            self.describe schema |> org.nixos.nix.String.discardContext
+            self.describe targetContract |> org.nixos.nix.String.discardContext
           }";
 
         describe = describeValue;
@@ -1570,13 +1623,13 @@ in
 
   Any =
     std.document ''
-      Top of the value lattice (`⊤`); subsumes every value.
+      Top of the value contract (`⊤`); subsumes every value.
     ''
     <| anyNode;
 
   Never =
     std.document ''
-      Bottom of the value lattice (`⊥`); subsumes no values.
+      Bottom of the value contract (`⊥`); subsumes no values.
     ''
     <| neverNode;
 

@@ -2,19 +2,20 @@
 {
   Applicable =
     std.document ''
-      Applicable producer trait (`producer-`): `pure` + `apply` (`wrappedFn |> apply wrapped`), deriving `map`, `lift2`, `product`, `keepLeft`, `keepRight`.
+      Applicable producer (`producer-`): `pure` + `apply` (`wrappedFn |> apply wrapped`), deriving `map`, `lift2`, `product`, `keepLeft`, `keepRight`.
     ''
+    <| std.alias [ "Applicative" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          producer- = std.test.spec.of' std.Producer;
-          sample = std.Value.abstract std.Any;
-          lifted1 = std.Value.abstract std.Any;
-          lifted2 = std.Value.abstract std.Any;
+          producer- = std.test.of' std.Producer;
+          sample = std.Contract.abstract std.Any;
+          lifted1 = std.Contract.abstract std.Any;
+          lifted2 = std.Contract.abstract std.Any;
 
           cases.std.Applicable = {
-            conforms = self.target |> std.test.implements std.Applicable;
+            implements = self.target |> std.test.implements std.Applicable;
             identity =
               self.values
               |> std.test.forAll "std.Applicable.identity" (
@@ -54,16 +55,34 @@
       <| {
         producer- = std.Producer;
 
-        pure = std.Value.abstract std.Function;
-        apply = std.Value.abstract std.Function;
+        pure =
+          std.alias [
+            "return"
+            "singleton"
+          ]
+          <| std.Contract.abstract std.Function;
+        apply = std.Contract.abstract std.Function;
         map = fn: wrapped: self.pure fn |> self.apply wrapped;
 
         lift2 =
-          fn: first: second:
-          self.pure fn |> self.apply first |> self.apply second;
-        product = second: first: self.lift2 (fst: snd: { inherit fst snd; }) first second;
+          std.alias [
+            "liftA2"
+            "zipWith"
+          ]
+          <| (
+            fn: first: second:
+            self.pure fn |> self.apply first |> self.apply second
+          );
+        product =
+          std.alias [
+            "zip"
+            "cartesianProduct"
+          ]
+          <| (second: first: self.lift2 std.Tuple.pair first second);
         keepLeft = second: first: self.lift2 std.Function.const first second;
-        keepRight = second: first: self.lift2 (std.Function.const std.Function.id) first second;
+        keepRight =
+          std.alias [ "and" ]
+          <| (second: first: self.lift2 (std.Function.const std.Function.id) first second);
       }
     );
 
@@ -72,14 +91,15 @@
       Left-biased fallback on applicable producers (`applicable-`): `or` (`left |> or right`), deriving `firstOf`.
       Obeys Left Catch (`pure value |> or fallback == pure value`): a direct success short-circuits and keeps the left side.
     ''
+    <| std.alias [ "Alt" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          applicable- = std.test.spec.of' std.Applicable;
+          applicable- = std.test.of' std.Applicable;
 
           cases.std.Fallback = {
-            conforms = self.target |> std.test.implements std.Fallback;
+            implements = self.target |> std.test.implements std.Fallback;
             associativity =
               self.values
               |> std.test.forAllTriples "std.Fallback.associativity" (
@@ -112,7 +132,12 @@
       <| {
         applicable- = std.Applicable;
 
-        or = std.Value.abstract std.Function;
+        or =
+          std.alias [
+            "orElse"
+            "alt"
+          ]
+          <| std.Contract.abstract std.Function;
 
         firstOf = std.List.reduce (acc: value: acc |> self.or value);
       }
@@ -122,14 +147,18 @@
     std.document ''
       Left-biased fallback with an empty identity (`fallback-`): `empty` + `or` (`left |> or right`), deriving `guard` and `anyOf`.
     ''
+    <| std.alias [
+      "Alternative"
+      "Plus"
+    ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          fallback- = std.test.spec.of' std.Fallback;
+          fallback- = std.test.of' std.Fallback;
 
           cases.std.FallbackEmpty = {
-            conforms = self.target |> std.test.implements std.FallbackEmpty;
+            implements = self.target |> std.test.implements std.FallbackEmpty;
             leftIdentity =
               self.values
               |> std.test.forAll "std.FallbackEmpty.leftIdentity" (
@@ -164,27 +193,33 @@
       <| {
         fallback- = std.Fallback;
 
-        empty = std.Value.abstract std.Any;
+        empty = std.Contract.abstract std.Any;
 
         guard = cond: cond |> std.Bool.branch (self.pure std.Unit) self.empty;
-        anyOf = list: list |> std.List.fold self.empty (acc: value: acc |> self.or value);
+        anyOf =
+          std.alias [
+            "asum"
+            "firstSome"
+          ]
+          <| (list: list |> std.List.fold self.empty (acc: value: acc |> self.or value));
       }
     );
 
   Chainable =
     std.document ''
-      Sequential chaining trait (`applicable-`): `pure` + `flatMap` (`wrapped |> flatMap fn`), deriving `apply`, `flatten`, `composeChain`, `pipeChain`.
+      Sequential chaining (`applicable-`): `pure` + `flatMap` (`wrapped |> flatMap fn`), deriving `apply`, `flatten`, `flatCompose`, `flatPipe`, `flatChain`.
     ''
+    <| std.alias [ "Monad" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          applicable- = std.test.spec.of' std.Applicable;
-          bind1 = std.Value.abstract std.Function;
-          bind2 = std.Value.abstract std.Function;
+          applicable- = std.test.of' std.Applicable;
+          bind1 = std.Contract.abstract std.Function;
+          bind2 = std.Contract.abstract std.Function;
 
           cases.std.Chainable = {
-            conforms = self.target |> std.test.implements std.Chainable;
+            implements = self.target |> std.test.implements std.Chainable;
             leftIdentity =
               self.target.pure self.sample
               |> self.target.flatMap self.bind1
@@ -206,9 +241,17 @@
                   value |> self.target.flatMap (inner: self.bind1 inner |> self.target.flatMap self.bind2)
                 )
               );
-            chainDual =
-              self.target.composeChain self.bind2 self.bind1 self.sample
-              |> std.cmp.eq (self.target.pipeChain self.bind1 self.bind2 self.sample)
+            flatPipeDual =
+              self.target.flatCompose self.bind2 self.bind1 self.sample
+              |> std.cmp.eq (self.target.flatPipe self.bind1 self.bind2 self.sample)
+              |> std.test.ok;
+            flatChainConsistency =
+              self.sample
+              |> self.target.flatChain [
+                self.bind1
+                self.bind2
+              ]
+              |> std.cmp.eq (self.target.flatPipe self.bind1 self.bind2 self.sample)
               |> std.test.ok;
           };
         })
@@ -216,15 +259,42 @@
       <| {
         applicable- = std.Applicable;
 
-        flatMap = std.Value.abstract std.Function;
+        flatMap =
+          std.alias [
+            "andThen"
+            "bind"
+            "concatMap"
+          ]
+          <| std.Contract.abstract std.Function;
         apply = wrapped: wrappedFn: wrappedFn |> self.flatMap (fn: wrapped |> self.map fn);
-        flatten = nested: nested |> self.flatMap std.Function.id;
-        composeChain =
-          outer: inner: value:
-          inner value |> self.flatMap outer;
-        pipeChain =
-          first: second: value:
-          first value |> self.flatMap second;
+        flatten =
+          std.alias [
+            "join"
+            "concat"
+            "concatLists"
+          ]
+          <| (nested: nested |> self.flatMap std.Function.id);
+        flatCompose =
+          std.alias [
+            "composeChain"
+            "composeKleisli"
+          ]
+          <| (
+            outer: inner: value:
+            inner value |> self.flatMap outer
+          );
+        flatPipe =
+          std.alias [
+            "pipeChain"
+            "pipeKleisli"
+          ]
+          <| (
+            first: second: value:
+            first value |> self.flatMap second
+          );
+        flatChain =
+          fns: value:
+          fns |> std.List.fold (self.pure value) (acc: fn: acc |> self.flatMap fn);
       }
     );
 
@@ -234,9 +304,9 @@
     ''
     <| std.define (
       self:
-      std.test.suite {
-        chainable- = std.test.spec.of' std.Chainable;
-        traversable- = std.test.spec.of' std.Traversable;
+      std.test {
+        chainable- = std.test.of' std.Chainable;
+        traversable- = std.test.of' std.Traversable;
 
         target = self;
         values = [
@@ -268,13 +338,13 @@
 
   Const =
     std.document ''
-      Constant functor (`Applicable`, `Traversable`) carrying a `Reducible` accumulator while ignoring value transformations (`std.Const reducible`, defaulting to `std.List`).
+      Constant functor (`Applicable`, `Traversable`) carrying a `Reducible` accumulator while ignoring value transformations (default `std.List`; call `std.Const.withReducible reducible` to specialize).
     ''
     <| std.define (
       self:
-      std.test.suite {
-        applicable- = std.test.spec.of' std.Applicable;
-        traversable- = std.test.spec.of' std.Traversable;
+      std.test {
+        applicable- = std.test.of' std.Applicable;
+        traversable- = std.test.of' std.Traversable;
 
         target = self;
         values = [
@@ -298,7 +368,7 @@
               2
               3
             ]
-            |> std.List.traverse (self std.Integer.Sum) std.Function.id
+            |> std.List.traverse (self.withReducible std.Integer.Sum) std.Function.id
             |> std.test.eq 6;
           firstReducible =
             [
@@ -306,34 +376,35 @@
               (std.Option.Some 7)
               (std.Option.Some 9)
             ]
-            |> std.List.traverse (self std.Option.First) std.Function.id
+            |> std.List.traverse (self.withReducible std.Option.First) std.Function.id
             |> std.test.eq (std.Option.Some 7);
         };
       }
-      <|
-        std.merge
-          (std.callable (
+      <| {
+        applicable- = std.Applicable;
+        traversable- = std.Traversable;
+
+        reducible = std.List;
+
+        withReducible =
+          std.document "Specializes `std.Const` to accumulate into `reducible`."
+          <| (
             reducible:
             std.object {
               const- = self;
               inherit reducible;
             }
-          ))
-          {
-            applicable- = std.Applicable;
-            traversable- = std.Traversable;
+          );
 
-            reducible = std.List;
-
-            pure = _: self.reducible.empty;
-            map = _: value: value;
-            apply = right: left: left |> self.reducible.combine right;
-            fold =
-              init: _: _:
-              init;
-            traverse =
-              applicable: _: value:
-              applicable.pure value;
-          }
+        pure = _: self.reducible.empty;
+        map = _: value: value;
+        apply = right: left: left |> self.reducible.combine right;
+        fold =
+          init: _: _:
+          init;
+        traverse =
+          applicable: _: value:
+          applicable.pure value;
+      }
     );
 }

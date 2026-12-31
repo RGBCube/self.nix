@@ -1,13 +1,14 @@
 { std }:
 std.document ''
-  Fallible value (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result OkT ErrT`, `Chainable`, `Fallback`, `Traversable`).
+  Fallible value contract (`std.Result.Ok` or `std.Result.Err`, callable as `std.Result Ok Err`, `Chainable`, `Fallback`, `Traversable`).
 ''
+<| std.alias [ "Either" ]
 <| std.define (
   self:
-  std.test.suite {
-    chainable- = std.test.spec.of' std.Chainable;
-    fallback- = std.test.spec.of' std.Fallback;
-    traversable- = std.test.spec.of' std.Traversable;
+  std.test {
+    chainable- = std.test.of' std.Chainable;
+    fallback- = std.test.of' std.Fallback;
+    traversable- = std.test.of' std.Traversable;
 
     target = self;
     values = [
@@ -46,13 +47,24 @@ std.document ''
         ]
         |> std.List.sequence self
         |> std.test.eq (self.Err "bad");
+      isOkAndIsErr =
+        (self.Ok 1 |> self.isOk)
+        && !(self.Err "e" |> self.isOk)
+        && (self.Err "e" |> self.isErr)
+        && !(self.Ok 1 |> self.isErr)
+        |> std.test.ok;
       unwrapOkOrErr =
         (self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr) |> std.test.eq 8;
       swap = self.Ok 1 |> self.swap |> std.test.eq (self.Err 1);
       fromOptionSome = std.Option.Some 7 |> self.fromOption "missing" |> std.test.eq (self.Ok 7);
       fromOptionNone = std.Option.None |> self.fromOption "missing" |> std.test.eq (self.Err "missing");
+      toAndFromValidation =
+        (self.Ok 4 |> self.toValidation) == std.Validation.Valid 4
+        && (self.Err "e" |> self.toValidation) == std.Validation.Invalid "e"
+        && (std.Validation.Valid 4 |> self.fromValidation) == self.Ok 4
+        && (std.Validation.Invalid "e" |> self.fromValidation) == self.Err "e"
+        |> std.test.ok;
       toListErr = self.Err "e" |> self.toListErr |> std.test.eq [ "e" ];
-      flattenErr = self.Err (self.Ok 9) |> self.flattenErr |> std.test.eq (self.Ok 9);
       mapAndTraverseCases =
         (
           self.Ok 3
@@ -76,14 +88,14 @@ std.document ''
     };
   }
   <|
-    std.Value.Parameterized (Result: Result std.Any std.Any) (
+    std.Contract.Parameterized (Result: Result std.Any std.Any) (
       ok: err:
       std.Function.fix (
         Result:
-        std.Value.Variant { inherit (Result) Ok Err; }
+        std.Contract.Variant { inherit (Result) Ok Err; }
         // {
-          Ok = std.Value.Data "std.Result.Ok" ok;
-          Err = std.Value.Data "std.Result.Err" err;
+          Ok = std.Contract.Data "std.Result.Ok" ok;
+          Err = std.Contract.Data "std.Result.Err" err;
         }
       )
     )
@@ -94,12 +106,18 @@ std.document ''
 
       pure = self.Ok;
 
+      isOk = result: !(self.isEmpty result);
+      isErr = self.isEmpty;
+
       mapBoth =
-        okFn: errFn:
-        self.match {
-          Ok = value: self.Ok (okFn value);
-          Err = err: self.Err (errFn err);
-        };
+        std.alias [ "bimap" ]
+        <| (
+          okFn: errFn:
+          self.match {
+            Ok = value: self.Ok (okFn value);
+            Err = err: self.Err (errFn err);
+          }
+        );
 
       map = fn: self.mapBoth fn std.Function.id;
       mapErr = fn: self.mapBoth std.Function.id fn;
@@ -118,6 +136,14 @@ std.document ''
 
       fromOption = std.document "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `std.Result.toOption`)." std.Option.toResult;
 
+      toValidation =
+        std.document "Converts `Result<T, E>` into `Validation<T, E>` (dual of `std.Result.fromValidation`)."
+          std.Validation.fromResult;
+
+      fromValidation =
+        std.document "Converts `Validation<T, E>` into `Result<T, E>` (dual of `std.Result.toValidation`)."
+          std.Validation.toResult;
+
       unwrap' = self.expect' "std.Result.unwrap'";
 
       expect' =
@@ -127,7 +153,7 @@ std.document ''
           Err =
             err:
             throw "${message}: ${
-              err |> std.Value.lte std.String |> std.Bool.branch err (std.Value.describe err)
+              err |> std.Contract.lte std.String |> std.Bool.branch err (std.Contract.describe err)
             }";
         };
 
@@ -137,18 +163,24 @@ std.document ''
       };
 
       unwrapOr =
-        default:
-        self.match {
-          Ok = std.Function.id;
-          Err = std.Function.const default;
-        };
+        std.alias [ "unwrapOrElse" ]
+        <| (
+          default:
+          self.match {
+            Ok = std.Function.id;
+            Err = std.Function.const default;
+          }
+        );
 
       mapOr =
-        default: fn:
-        self.match {
-          Ok = fn;
-          Err = std.Function.const default;
-        };
+        std.alias [ "mapOrElse" ]
+        <| (
+          default: fn:
+          self.match {
+            Ok = fn;
+            Err = std.Function.const default;
+          }
+        );
 
       fold =
         init: fn:
@@ -197,6 +229,12 @@ std.document ''
           Err = std.Function.id;
         };
 
+      isOkAndIsErr =
+        (self.Ok 1 |> self.isOk)
+        && !(self.Err "e" |> self.isOk)
+        && (self.Err "e" |> self.isErr)
+        && !(self.Ok 1 |> self.isErr)
+        |> std.test.ok;
       unwrapOkOrErr = self.match {
         Ok = std.Function.id;
         Err = std.Function.id;
@@ -210,20 +248,14 @@ std.document ''
         };
 
       flatMapErr =
-        fn:
-        self.match {
-          inherit (self) Ok;
-          Err = fn;
-        };
-
-      flattenErr = self.flatMapErr (std.Value.check' self);
-
-      and =
-        other:
-        self.match {
-          Ok = std.Function.const other;
-          inherit (self) Err;
-        };
+        std.alias [ "orElse" ]
+        <| (
+          fn:
+          self.match {
+            inherit (self) Ok;
+            Err = fn;
+          }
+        );
 
       or =
         other:

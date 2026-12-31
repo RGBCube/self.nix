@@ -1,11 +1,11 @@
 { std, org }:
 std.document ''
-  JSON value type (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
+  JSON value contract (`null | Bool | Integer | Float | String | List<Json> | Attrs<Json>`) and `Codec` (`encode`, `decode'`, `roundtrip`).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    codec- = std.test.spec.of' std.Codec;
+  std.test {
+    codec- = std.test.of' std.Codec;
     target = self;
     values = [
       null
@@ -27,10 +27,10 @@ std.document ''
     ];
 
     cases = {
-      rejectsFunction = std.test.throws ((value: value) |> self.encode);
-      rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
-      encoderPreMap =
-        std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode |> std.test.eq "null";
+      rejectsFunction = (value: value) |> self.encode |> std.test.throws;
+      rejectsPath = ./Json.self.nix |> self.encode |> std.test.throws;
+      encoderMapInput =
+        std.Option.None |> (self.mapInput org.nixos.nix.Null.fromOption).encode |> std.test.eq "null";
       encodesSelfObject =
         std.object {
           base- = {
@@ -63,8 +63,8 @@ std.document ''
   }
   <| {
     codec- = std.Codec;
-    value- = std.Value.Named "std.Json" (
-      std.Value.Variant {
+    contract- = std.Contract.Named "std.Json" (
+      std.Contract.Variant {
         Null = org.nixos.nix.Null;
         Bool = std.Bool;
         Integer = std.Integer;
@@ -78,12 +78,12 @@ std.document ''
     encode = std.document "Validates `value` against `std.Json` and encodes it to a JSON string." (
       value:
       value
-      |> std.Value.check' self
+      |> std.Contract.check' self
       |> std.Function.fix (
         toPlain: value:
         std.Option.anyOf [
-          (value |> std.Value.lte std.Attrs |> std.Bool.thenSome (value |> std.Attrs.map toPlain))
-          (value |> std.Value.lte std.List |> std.Bool.thenSome (value |> std.List.map toPlain))
+          (value |> std.Contract.check std.Attrs |> std.Option.map (std.Attrs.map toPlain))
+          (value |> std.Contract.check std.List |> std.Option.map (std.List.map toPlain))
         ]
         |> std.Option.unwrapOr value
       )

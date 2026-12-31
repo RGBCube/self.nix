@@ -42,10 +42,10 @@ let
           rawRecipients = [ "ssh-ed25519 ADMIN" ];
           recipients =
             std.document "SSH public keys allowed to decrypt this secret."
-            <| std.final (self.rawRecipients |> std.List.unique |> std.Value.check' (std.List std.String));
+            <| std.final (self.rawRecipients |> std.List.deduplicate |> std.Contract.check' (std.List std.String));
           ciphertext = "";
 
-          edit = "rage --decrypt [${self.ciphertext |> std.Value.check' std.String}] --recipients ${
+          edit = "rage --decrypt [${self.ciphertext |> std.Contract.check' std.String}] --recipients ${
             self.recipients |> std.String.join ","
           }";
 
@@ -148,7 +148,7 @@ let
   builds = workspace |> buildsOf;
   runs = workspace |> runsOf;
 in
-std.test.suite {
+std.test {
   recipientsDeduped =
     workspace.be.rgbcu.secret.wifi.recipients
     |> std.test.eq [

@@ -4,12 +4,12 @@ std.document ''
 ''
 <| std.define (
   self:
-  std.test.suite {
-    reducible- = std.test.spec.of' std.Reducible;
-    orderable- = std.test.spec.of' std.Orderable;
-    codec- = std.test.spec.of' std.Codec;
-    displayable- = std.test.spec.of' std.Displayable;
-    describable- = std.test.spec.of' std.Describable;
+  std.test {
+    reducible- = std.test.of' std.Reducible;
+    orderable- = std.test.of' std.Orderable;
+    codec- = std.test.of' std.Codec;
+    displayable- = std.test.of' std.Displayable;
+    describable- = std.test.of' std.Describable;
     target = self;
     values = [
       [ ]
@@ -71,51 +71,131 @@ std.document ''
         && ([ "a" ] |> self.parent') == self.root
         && ([ "a" ] |> self.leaf') == "a"
         |> std.test.ok;
-      parentAndLeafBangThrowOnRoot =
-        (std.test.throws (self.root |> self.parent') == std.test.Outcome.Pass)
-        && (std.test.throws (self.root |> self.leaf') == std.test.Outcome.Pass)
-        |> std.test.ok;
-      startsWithAndStripStart =
-        (
-          [
-            "a"
-            "b"
-            "c"
-          ]
-          |> self.startsWith [
-            "a"
-            "b"
-          ]
-        )
-        && ([ "a" ] |> self.startsWith self.root)
-        && !(
-          [ "a" ]
-          |> self.startsWith [
-            "a"
-            "b"
-          ]
-        )
-        &&
+      parentAndLeafBangThrowOnRoot = {
+        parentThrows = self.root |> self.parent' |> std.test.throws;
+        leafThrows = self.root |> self.leaf' |> std.test.throws;
+      };
+      startsWithEndsWithAndStrip = {
+        matches =
           (
             [
               "a"
               "b"
               "c"
             ]
-            |> self.stripStart [
+            |> self.startsWith [
               "a"
               "b"
             ]
-          ) == std.Option.Some [ "c" ]
-        &&
-          (
+          )
+          && ([ "a" ] |> self.startsWith self.root)
+          && !(
             [ "a" ]
-            |> self.stripStart [
+            |> self.startsWith [
               "a"
               "b"
             ]
-          ) == std.Option.None
-        |> std.test.ok;
+          )
+          &&
+            (
+              [
+                "a"
+                "b"
+                "c"
+              ]
+              |> self.stripStart [
+                "a"
+                "b"
+              ]
+            ) == std.Option.Some [ "c" ]
+          &&
+            (
+              [
+                "a"
+                "b"
+                "c"
+              ]
+              |> self.stripStart' [
+                "a"
+                "b"
+              ]
+            ) == [ "c" ]
+          &&
+            (
+              [ "a" ]
+              |> self.stripStart [
+                "a"
+                "b"
+              ]
+            ) == std.Option.None
+          &&
+            (
+              [
+                "a"
+                "b"
+                "c"
+              ]
+              |> self.endsWith [
+                "b"
+                "c"
+              ]
+            )
+          && ([ "a" ] |> self.endsWith self.root)
+          && !(
+            [ "a" ]
+            |> self.endsWith [
+              "a"
+              "b"
+            ]
+          )
+          &&
+            (
+              [
+                "a"
+                "b"
+                "c"
+              ]
+              |> self.stripEnd [
+                "b"
+                "c"
+              ]
+            ) == std.Option.Some [ "a" ]
+          &&
+            (
+              [
+                "a"
+                "b"
+                "c"
+              ]
+              |> self.stripEnd' [
+                "b"
+                "c"
+              ]
+            ) == [ "a" ]
+          &&
+            (
+              [ "a" ]
+              |> self.stripEnd [
+                "a"
+                "b"
+              ]
+            ) == std.Option.None
+          |> std.test.ok;
+        stripStartBangThrows =
+          [ "a" ]
+          |> self.stripStart' [
+            "a"
+            "b"
+          ]
+          |> std.test.throws;
+        stripEndBangThrows =
+          [ "a" ]
+          |> self.stripEnd' [
+            "a"
+            "b"
+          ]
+          |> std.test.throws;
+      };
       displayAndParse =
         (self.root |> self.display) == "$"
         &&
@@ -138,7 +218,7 @@ std.document ''
         && ("$a" |> self.parse) == std.Option.None
         && ("a.b" |> self.parse) == std.Option.None
         |> std.test.ok;
-      parseBangThrowsOnInvalid = std.test.throws ("a.b" |> self.parse');
+      parseBangThrowsOnInvalid = "a.b" |> self.parse' |> std.test.throws;
       ofObject =
         (self |> self.of) == std.Option.Some [
           "std"
@@ -146,11 +226,11 @@ std.document ''
         ]
         && (42 |> self.of) == std.Option.None
         |> std.test.ok;
-      ofBangRejectsNonObject = std.test.throws (42 |> self.of');
+      ofBangRejectsNonObject = 42 |> self.of' |> std.test.throws;
     };
   }
   <| {
-    value- = std.Value.Named "std.Path" (std.List std.String);
+    contract- = std.Contract.Named "std.Path" (std.List std.String);
     reducible- = std.Reducible;
     orderable- = std.Orderable;
     codec- = std.Codec;
@@ -180,14 +260,38 @@ std.document ''
 
     startsWith =
       std.document "Returns whether `path` begins with `prefix` (`path |> std.Path.startsWith prefix`)."
-        (prefix: path: (path |> std.List.take (std.List.length prefix)) == prefix);
+        std.List.startsWith;
 
     stripStart =
       std.document
         "Strips leading `prefix` from `path` as `Option Path` (`path |> std.Path.stripStart prefix`)."
+        std.List.stripStart;
+
+    stripStart' =
+      std.document "Strips leading `prefix` from `path`, throwing if absent."
         (
           prefix: path:
-          path |> self.startsWith prefix |> std.Bool.thenSome (path |> std.List.drop (std.List.length prefix))
+          path
+          |> self.stripStart prefix
+          |> std.Option.expect' "std.Path.stripStart': path '${self.display path}' does not start with '${self.display prefix}'"
+        );
+
+    endsWith =
+      std.document "Returns whether `path` ends with `suffix` (`path |> std.Path.endsWith suffix`)."
+        std.List.endsWith;
+
+    stripEnd =
+      std.document
+        "Strips trailing `suffix` from `path` as `Option Path` (`path |> std.Path.stripEnd suffix`)."
+        std.List.stripEnd;
+
+    stripEnd' =
+      std.document "Strips trailing `suffix` from `path`, throwing if absent."
+        (
+          suffix: path:
+          path
+          |> self.stripEnd suffix
+          |> std.Option.expect' "std.Path.stripEnd': path '${self.display path}' does not end with '${self.display suffix}'"
         );
 
     compare =

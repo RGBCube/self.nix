@@ -2,16 +2,20 @@
 {
   Equatable =
     std.document ''
-      Equivalence relation trait (`eq`, deriving `ne` and `by`).
+      Equivalence relation (`eq`, deriving `ne` and `by`).
     ''
+    <| std.alias [
+      "Eq"
+      "PartialEq"
+    ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
 
           cases.std.Equatable = {
-            conforms = self.target |> std.test.implements std.Equatable;
+            implements = self.target |> std.test.implements std.Equatable;
             reflexivity =
               self.values |> std.test.forAll "std.Equatable.reflexivity" (value: value |> self.target.eq value);
             symmetry =
@@ -39,14 +43,17 @@
         })
       )
       <| {
-        eq = std.Value.abstract std.Function;
+        eq = std.Contract.abstract std.Function;
         ne = other: value: value |> self.eq other |> std.Bool.not;
         by =
-          key:
-          std.object {
-            equatable- = std.Equatable;
-            eq = other: value: key value |> self.eq (key other);
-          };
+          std.alias [ "equating" ]
+          <| (
+            key:
+            std.object {
+              equatable- = std.Equatable;
+              eq = other: value: key value |> self.eq (key other);
+            }
+          );
       }
     );
 
@@ -56,10 +63,10 @@
     ''
     <| std.define (
       self:
-      std.test.suite {
-        reducible- = std.test.spec.of' std.Reducible;
-        bounded- = std.test.spec.of' std.Bounded;
-        steppable- = std.test.spec.of' std.Steppable;
+      std.test {
+        reducible- = std.test.of' std.Reducible;
+        bounded- = std.test.of' std.Bounded;
+        steppable- = std.test.of' std.Steppable;
         target = self;
         values = [
           self.Less
@@ -78,7 +85,7 @@
             |> std.test.eq self.Less;
           stepRange =
             self.minBound
-            |> self.range self.maxBound
+            |> self.rangeInclusive self.maxBound
             |> std.test.eq [
               self.Less
               self.Equal
@@ -87,14 +94,14 @@
         };
       }
       <| {
-        variant- = std.Value.Variant { inherit (self) Less Equal Greater; };
+        contract- = std.Contract.Variant { inherit (self) Less Equal Greater; };
         reducible- = std.Reducible;
         bounded- = std.Bounded;
         steppable- = std.Steppable;
 
-        Less = std.Value.Unit "std.Ordering.Less";
-        Equal = std.Value.Unit "std.Ordering.Equal";
-        Greater = std.Value.Unit "std.Ordering.Greater";
+        Less = std.Contract.Unit "std.Ordering.Less";
+        Equal = std.Contract.Unit "std.Ordering.Equal";
+        Greater = std.Contract.Unit "std.Ordering.Greater";
 
         empty = self.Equal;
         combine =
@@ -153,16 +160,17 @@
 
   Orderable =
     std.document ''
-      Total ordering trait (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, and `chain`.
+      Total ordering (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, `chain`, and `Min`/`Max` Combinables.
     ''
+    <| std.alias [ "Ord" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          equatable- = std.test.spec.of' std.Equatable;
+          equatable- = std.test.of' std.Equatable;
 
           cases.std.Orderable = {
-            conforms = self.target |> std.test.implements std.Orderable;
+            implements = self.target |> std.test.implements std.Orderable;
             antisymmetry =
               self.values
               |> std.test.forAllPairs "std.Orderable.antisymmetry" (
@@ -205,7 +213,7 @@
       <| {
         equatable- = std.Equatable;
 
-        compare = std.Value.abstract std.Function;
+        compare = std.Contract.abstract std.Function;
         eq =
           other: value:
           value
@@ -236,11 +244,14 @@
         isSorted = list: list |> std.List.isSortedBy (left: right: left |> self.lt right);
 
         by =
-          key:
-          std.object {
-            orderable- = std.Orderable;
-            compare = other: value: key value |> self.compare (key other);
-          };
+          std.alias [ "comparing" ]
+          <| (
+            key:
+            std.object {
+              orderable- = std.Orderable;
+              compare = other: value: key value |> self.compare (key other);
+            }
+          );
 
         thenBy =
           second:
@@ -261,21 +272,35 @@
                 acc: ordering: acc |> std.Ordering.combine (value |> ordering.compare other)
               );
           };
+
+        Min =
+          std.document "Minimum `Combinable` view of `self` (`combine = min`)."
+          <| {
+            combinable- = std.Combinable;
+            combine = self.min;
+          };
+
+        Max =
+          std.document "Maximum `Combinable` view of `self` (`combine = max`)."
+          <| {
+            combinable- = std.Combinable;
+            combine = self.max;
+          };
       }
     );
 
   Bounded =
     std.document ''
-      Bounded totally-ordered trait (`orderable-`): `minBound` and `maxBound`.
+      Bounded total ordering (`orderable-`): `minBound` and `maxBound`, upgrading `Min`/`Max` to `Reducible` views.
     ''
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          orderable- = std.test.spec.of' std.Orderable;
+          orderable- = std.test.of' std.Orderable;
 
           cases.std.Bounded = {
-            conforms = self.target |> std.test.implements std.Bounded;
+            implements = self.target |> std.test.implements std.Bounded;
             minIsLeast =
               self.values
               |> std.test.forAll "std.Bounded.minIsLeast" (value: self.target.minBound |> self.target.lte value);
@@ -291,23 +316,43 @@
       <| {
         orderable- = std.Orderable;
 
-        minBound = std.Value.abstract std.Any;
-        maxBound = std.Value.abstract std.Any;
+        minBound = std.Contract.abstract std.Any;
+        maxBound = std.Contract.abstract std.Any;
+
+        Min =
+          std.document "Minimum `Reducible` view of `self` (`empty = maxBound`, `combine = min`)."
+          <| {
+            reducible- = std.Reducible;
+            empty = self.maxBound;
+            combine = self.min;
+          };
+
+        Max =
+          std.document "Maximum `Reducible` view of `self` (`empty = minBound`, `combine = max`)."
+          <| {
+            reducible- = std.Reducible;
+            empty = self.minBound;
+            combine = self.max;
+          };
       }
     );
 
   Steppable =
     std.document ''
-      Discrete steppable trait (`orderable-`): `next` and `prev` (`value -> Option value`), deriving `next'`, `prev'`, `range`, and `rangeUntil`.
+      Discrete steppable ordering (`orderable-`): `next` and `prev` (`value -> Option value`), deriving `next'`, `prev'`, `rangeInclusive`, and `rangeExclusive`.
     ''
+    <| std.alias [
+      "Enum"
+      "Step"
+    ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          orderable- = std.test.spec.of' std.Orderable;
+          orderable- = std.test.of' std.Orderable;
 
           cases.std.Steppable = {
-            conforms = self.target |> std.test.implements std.Steppable;
+            implements = self.target |> std.test.implements std.Steppable;
             nextPrev =
               self.values
               |> std.test.forAll "std.Steppable.nextPrev" (
@@ -340,35 +385,44 @@
       <| {
         orderable- = std.Orderable;
 
-        next = std.Value.abstract std.Function;
-        prev = std.Value.abstract std.Function;
+        next = std.Contract.abstract std.Function;
+        prev = std.Contract.abstract std.Function;
 
         next' = value: value |> self.next |> std.Option.expect' "std.Steppable.next': no next element";
         prev' = value: value |> self.prev |> std.Option.expect' "std.Steppable.prev': no previous element";
 
-        range =
-          hi: lo:
-          std.List.unfold (
-            curr:
-            curr
-            |> std.Option.filter (value: value |> self.lte hi)
-            |> std.Option.map (value: {
-              inherit value;
-              next = value |> self.next;
-            })
-          ) (std.Option.Some lo);
+        rangeInclusive =
+          std.alias [
+            "range"
+            "rangeThrough"
+          ]
+          <| (
+            hi: lo:
+            std.List.unfold (
+              curr:
+              curr
+              |> std.Option.filter (value: value |> self.lte hi)
+              |> std.Option.map (value: {
+                inherit value;
+                next = value |> self.next;
+              })
+            ) (std.Option.Some lo)
+          );
 
-        rangeUntil =
-          hi: lo:
-          std.List.unfold (
-            curr:
-            curr
-            |> std.Option.filter (value: value |> self.lt hi)
-            |> std.Option.map (value: {
-              inherit value;
-              next = value |> self.next;
-            })
-          ) (std.Option.Some lo);
+        rangeExclusive =
+          std.alias [ "rangeUntil" ]
+          <| (
+            hi: lo:
+            std.List.unfold (
+              curr:
+              curr
+              |> std.Option.filter (value: value |> self.lt hi)
+              |> std.Option.map (value: {
+                inherit value;
+                next = value |> self.next;
+              })
+            ) (std.Option.Some lo)
+          );
       }
     );
 }

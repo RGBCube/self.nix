@@ -5,7 +5,7 @@ let
       base = std.define (self: {
         x = 1;
         rawY = 0;
-        y = self.rawY |> std.Value.check' std.Integer;
+        y = self.rawY |> std.Contract.check' std.Integer;
         openSlot = std.Integer;
         maybePort = std.Option.Some 8080;
         leafToObject = 42;
@@ -14,7 +14,7 @@ let
         { base- = sandbox.base; }
         { x = std.resend (prev: prev + 10); }
         { rawY = 7; }
-        # Pure Self: parent slot (even a lattice schema!) can be freely overridden incompatibly:
+        # Pure Self: parent slot (even a contract!) can be freely overridden incompatibly:
         { openSlot = "anything-goes-in-self"; }
         { maybePort = std.Option.None; }
         # Object overriding a leaf parent slot must evaluate as a real Self object:
@@ -70,13 +70,82 @@ let
   };
 in
 {
+  define = std.metadata { std.document = "Marks a lambda (`self: ...`) as an open Self object definition."; } std.kernel.expression.define;
+  resend = std.metadata { std.document = "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition."; } std.kernel.expression.resend;
+  final = std.document "Marks a slot or object definition as final (forbids any child override, resend, or merge)." std.kernel.expression.final;
+
+  metadata =
+    std.kernel.expression.metadata {
+      std.document = "Attaches a Self metadata definition (evaluated into the object/slot's metadata Self tree, which also holds kernel-owned `std.object.{path,slots}`) to any value or Self object; provides `of` and `of'`.";
+    }
+    <| (
+      { __functor = _: std.kernel.expression.metadata; }
+      // {
+        of = std.document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)." std.kernel.metadataOf;
+        of' = std.document "Returns the metadata Self object of an object, throwing on non-objects." (
+          value: value |> std.metadata.of |> std.Option.expect' "std.metadata.of': expected an object"
+        );
+      }
+    );
+
+  atom =
+    std.document
+      "Marks a value or lazy thunk as an indivisible atom (neither inspected for tags nor evaluated as a Self object); provides `is` and `implicit`."
+      (
+        { __functor = _: std.kernel.expression.atom; }
+        // {
+          implicit = std.document "Stage-0 implicit atom predicates (`evaluated`, `tag`, `derivation`)." std.kernel.implicitAtoms;
+          is =
+            std.document "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`)."
+            <| std.test {
+              taggedIsAtom = std.Option.None |> std.atom.is |> std.test.ok;
+              objectIsAtom = std.Option |> std.atom.is |> std.test.ok;
+              plainAttrsNotAtom = !({ a = 1; } |> std.atom.is) |> std.test.ok;
+            }
+            <| std.kernel.isAtom;
+        }
+      );
+
+  merge =
+    std.document ''
+      Binary pipe-last merge monoid (`left |> std.merge right`, `std.merge.empty`, `std.merge.combine`, `std.merge.concat`, `std.merge.when`, `std.merge.times`).
+    ''
+    <| std.define (
+      self:
+      std.test {
+        implementsReducible = self |> std.test.implements std.Reducible;
+        emptyIdentity =
+          (std.object {
+            result = self.empty |> self 42 |> self self.empty;
+          }).result
+          |> std.test.eq 42;
+        concatCombinesLayers =
+          (std.object {
+            result = self.concat [
+              { first = 1; }
+              { second = 2; }
+            ];
+          }).result
+          |> ({ first, second, ... }: first + second)
+          |> std.test.eq 3;
+        whenFalseIsEmpty = self.when false 1 == self.empty |> std.test.ok;
+      }
+      <|
+        std.callable self.combine
+        // {
+          reducible- = std.Reducible;
+          empty = std.atom std.kernel.expression.empty;
+          combine = std.kernel.expression.merge;
+        }
+    );
+
   object =
     std.document "Instantiates a standalone local Self root object from `definition` (zero implicit globals); provides `is`."
-    <| std.test.suite {
+    <| std.test {
       resendChild = sandbox.child.x |> std.test.eq 11;
       overlayResend = overlaid.overlaidChild.x |> std.test.eq 22;
       templateMethodAccepts = sandbox.child.y |> std.test.eq 7;
-      templateMethodRejects = std.test.throws sandbox.badValue.y;
+      templateMethodRejects = sandbox.badValue.y |> std.test.throws;
       unguardedParentOverride = sandbox.child.openSlot |> std.test.eq "anything-goes-in-self";
       objectOverridesLeafParent =
         std.object.is sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15 |> std.test.ok;
@@ -86,12 +155,12 @@ in
         in
         sandbox.unwrappedChild.sub == 5 && !slots.sub.child or false |> std.test.ok;
       atomicTaggedReplacement = sandbox.child.maybePort |> std.test.eq std.Option.None;
-      ambiguousSiblingThrows = std.test.throws sandbox.ambiguousSibling.a;
-      dictNotLattice = !std.Value.isLattice std.Integer.Sum |> std.test.ok;
+      ambiguousSiblingThrows = sandbox.ambiguousSibling.a |> std.test.throws;
+      objectNotContract = !std.Contract.is std.Integer.Sum |> std.test.ok;
       incompleteReducibleFails =
-        !(sandbox.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
+        !(sandbox.incompleteReducible |> std.Contract.implements std.Reducible) |> std.test.ok;
       incompleteChainableFails =
-        !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
+        !(sandbox.incompleteChainable |> std.Contract.implements std.Chainable) |> std.test.ok;
       implicitAtomsPresent =
         std.object.is std.atom.implicit
         && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
@@ -288,8 +357,8 @@ in
         in
         {
           metadataIsFunction = isolated.child.__metadata |> std.test.fits std.Function;
-          rejectsEmptyKey = std.test.throws (isolated.child.__metadata { });
-          rejectsForgedKey = std.test.throws (isolated.child.__metadata { _ = _: null; });
+          rejectsEmptyKey = isolated.child.__metadata { } |> std.test.throws;
+          rejectsForgedKey = isolated.child.__metadata { _ = _: null; } |> std.test.throws;
           rejectsFakeMetadataLambda = !std.object.is { __metadata = value: value; } |> std.test.ok;
           rejectsEchoMetadataLambda =
             !std.object.is {
@@ -301,7 +370,7 @@ in
             |> std.test.ok;
           rejectsThrowingMetadataLambda = !std.object.is { __metadata = _: throw "boom"; } |> std.test.ok;
           metadataOfNonObjectReturnsNone = std.metadata.of 42 |> std.test.eq std.Option.None;
-          metadataOfBangRejectsNonObject = std.test.throws (std.metadata.of' 42);
+          metadataOfBangRejectsNonObject = 42 |> std.metadata.of' |> std.test.throws;
           documentOfNonObjectReturnsNone = std.document.of 42 |> std.test.eq std.Option.None;
           deepSeqSafe = isolated.child.value |> std.seq.deep isolated.child |> std.test.eq 42;
         };
@@ -364,12 +433,11 @@ in
           templateMethodStillWorks = sample.goodChild.validated |> std.test.eq 12;
           childCanSealInheritedSlot = sample.goodChild.openSlot |> std.test.eq 9;
           diamondInheritanceAllowed = sample.diamond.validated |> std.test.eq 13;
-          rejectsLeafOverride = std.test.throws sample.badLeafOverride.validated;
-          rejectsResendOverride = std.test.throws sample.badResendOverride.validated;
-          rejectsObjectMerge = std.test.throws sample.badObjectMerge.lockedObject;
-          rejectsReFinalOverride = std.test.throws sample.badReFinal.validated;
-          rejectsSpoofingKernelMetadata = std.test.throws (std.metadata.of' sample.spoofedMetadata)
-            .std.object;
+          rejectsLeafOverride = sample.badLeafOverride.validated |> std.test.throws;
+          rejectsResendOverride = sample.badResendOverride.validated |> std.test.throws;
+          rejectsObjectMerge = sample.badObjectMerge.lockedObject |> std.test.throws;
+          rejectsReFinalOverride = sample.badReFinal.validated |> std.test.throws;
+          rejectsSpoofingKernelMetadata = (sample.spoofedMetadata |> std.metadata.of').std.object |> std.test.throws;
         };
       overlayReRootsScope =
         let
@@ -411,16 +479,16 @@ in
           && !(std |> std.Attrs.containsKey "__builtins")
           && !(std.metadata.of' std).std.object.slots ? __builtins
           |> std.test.ok;
-        ambientBuiltinsDenied = std.test.throws builtins.isInt;
-        ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });
-        ambientPrimopReadFileDenied = std.test.throws (__readFile ./kernel.self.nix);
-        ambientFromTomlDenied = std.test.throws (fromTOML "");
-        ambientImportDenied = std.test.throws (import ./kernel.self.nix);
-        ambientBreakDenied = std.test.throws (break 1);
-        ambientLessThanDenied = std.test.throws (1 < 2);
-        ambientMulDenied = std.test.throws (2 * 3);
-        ambientDivDenied = std.test.throws (6 / 2);
-        ambientBinarySubDenied = std.test.throws (5 - 2);
+        ambientBuiltinsDenied = builtins.isInt |> std.test.throws;
+        ambientPrimopAttrNamesDenied = __attrNames { } |> std.test.throws;
+        ambientPrimopReadFileDenied = __readFile ./kernel.self.nix |> std.test.throws;
+        ambientFromTomlDenied = fromTOML "" |> std.test.throws;
+        ambientImportDenied = import ./kernel.self.nix |> std.test.throws;
+        ambientBreakDenied = break 1 |> std.test.throws;
+        ambientLessThanDenied = 1 < 2 |> std.test.throws;
+        ambientMulDenied = 2 * 3 |> std.test.throws;
+        ambientDivDenied = 6 / 2 |> std.test.throws;
+        ambientBinarySubDenied = 5 - 2 |> std.test.throws;
         unaryNegAllowed = -5 |> std.test.eq (std.Integer.neg 5);
       };
     }

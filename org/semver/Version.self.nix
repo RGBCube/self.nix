@@ -4,10 +4,10 @@ std.document ''
 ''
 <| std.define (
   self:
-  std.test.suite {
-    steppable- = std.test.spec.of' std.Steppable;
-    displayable- = std.test.spec.of' std.Displayable;
-    describable- = std.test.spec.of' std.Describable;
+  std.test {
+    steppable- = std.test.of' std.Steppable;
+    displayable- = std.test.of' std.Displayable;
+    describable- = std.test.of' std.Describable;
     target = self;
     values = [
       {

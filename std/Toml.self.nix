@@ -1,11 +1,11 @@
 { std }:
 std.document ''
-  TOML document value (top-level table of `Toml.Value`s, no `null`) and `Decoder` (`decode'`).
+  TOML document contract (top-level table of `Toml.Value`s, no `null`) and `Decoder` (`decode'`).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    decoder- = std.test.spec.of' std.Decoder;
+  std.test {
+    decoder- = std.test.of' std.Decoder;
     target = self;
     values = [ ];
 
@@ -20,22 +20,22 @@ std.document ''
         |> std.test.eq {
           pkg.name = "self";
         };
-      decoderPostMap =
+      decoderMapOutput =
         "[pkg]\nname = \"self\"\n"
-        |> ((self.postMap (doc: doc.pkg)).postMap (pkg: pkg.name)).decode'
+        |> ((self.mapOutput (doc: doc.pkg)).mapOutput (pkg: pkg.name)).decode'
         |> std.test.eq "self";
     };
   }
   <| {
     decoder- = std.Decoder;
-    value- = std.Value.Named "std.Toml" (std.Attrs self.Value);
+    contract- = std.Contract.Named "std.Toml" (std.Attrs self.Value);
 
     Value =
       std.document ''
-        TOML value (`Bool | Integer | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
+        TOML value contract (`Bool | Integer | Float | String | List<Toml.Value> | Attrs<Toml.Value>`, no `null`).
       ''
-      <| std.Value.Named "std.Toml.Value" (
-        std.Value.Variant {
+      <| std.Contract.Named "std.Toml.Value" (
+        std.Contract.Variant {
           Bool = std.Bool;
           Integer = std.Integer;
           Float = std.Float;

@@ -2,11 +2,11 @@
 { std }:
 std.define (
   example:
-  std.test.suite {
+  std.test {
     alice = example.alice.greeting |> std.test.eq "HELLO, ALICE!";
     bob = example.bob.greeting |> std.test.eq ">>> HELLO, BOB! <<<";
     charlie = example.charlie.greeting |> std.test.eq "hello, charlie / bonjour, charlie";
-    ambiguousThrows = std.test.throws example.ambiguous.greeting;
+    ambiguousThrows = example.ambiguous.greeting |> std.test.throws;
     colorVariant =
       example.Color.Rgb {
         r = 1;
@@ -57,22 +57,22 @@ std.define (
     };
 
     http.Error = std.define (self: {
-      variant- = std.Value.Variant {
+      contract- = std.Contract.Variant {
         inherit (self) NotFound Server;
       };
 
-      NotFound = std.Value.Unit "example.http.Error.NotFound";
-      Server = std.Value.Data "example.http.Error.Server" std.String;
+      NotFound = std.Contract.Unit "example.http.Error.NotFound";
+      Server = std.Contract.Data "example.http.Error.Server" std.String;
     });
 
     app.Error = std.define (self: {
-      variant- = std.Value.Variant {
+      contract- = std.Contract.Variant {
         http = example.http.Error;
         inherit (self) Io Cancelled;
       };
 
-      Io = std.Value.Data "example.app.Error.Io" std.String;
-      Cancelled = std.Value.Unit "example.app.Error.Cancelled";
+      Io = std.Contract.Data "example.app.Error.Io" std.String;
+      Cancelled = std.Contract.Unit "example.app.Error.Cancelled";
     });
 
     Color =
@@ -80,22 +80,22 @@ std.define (
         RGB or transparent color value.
       ''
       <| std.define (self: {
-        variant- = std.Value.Variant {
+        contract- = std.Contract.Variant {
           inherit (self) Rgb Transparent;
         };
 
         Rgb =
           std.document "24-bit RGB color (`{ r; g; b }`)."
-          <| std.Value.Data "example.Color.Rgb" {
+          <| std.Contract.Data "example.Color.Rgb" {
             r = std.Integer;
             g = std.Integer;
             b = std.Integer;
           };
-        Transparent = std.document "Fully transparent color." <| std.Value.Unit "example.Color.Transparent";
+        Transparent = std.document "Fully transparent color." <| std.Contract.Unit "example.Color.Transparent";
       });
 
     Scalar = {
-      variant- = std.Value.Variant {
+      contract- = std.Contract.Variant {
         inherit (std) String Integer Bool;
       };
     };
@@ -106,7 +106,7 @@ std.define (
           host = "localhost";
           port = std.Option.Some 8080;
         }
-        |> std.Value.check' {
+        |> std.Contract.check' {
           host = std.String;
           port = std.Option std.Integer;
         }
@@ -118,7 +118,7 @@ std.define (
           g = 128;
           b = 0;
         }
-        |> std.Value.check' example.Color;
+        |> std.Contract.check' example.Color;
     };
   }
 )

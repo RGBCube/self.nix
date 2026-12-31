@@ -1,12 +1,12 @@
 { std }:
 std.document ''
-  Unified callable value schema (`std.Function` matches raw lambdas and `__functor` objects; callable as `std.Function Arg Ret`), `Adapter`, core combinators (`id`, `const`, `flip`, `compose`, `pipe`, `chain`, `fanout`, `split`, `on`, `fix`, `adapt`, `branch*`, `applyIf*`), and composable typed function wrappers (`Typed`, `of`, `wrap`, `cast`).
+  Unified callable value contract (`std.Function` matches raw lambdas and `__functor` objects; callable as `std.Function Input Output`), `Adapter`, core combinators (`id`, `const`, `flip`, `compose`, `pipe`, `chain`, `fanout`, `fanoutAll`, `on`, `fix`, `adapt`, `branch*`, `applyIf*`, `Pipe` Reducible), and composable contract-checked function wrappers (`Contract`, `wrap`, `cast`).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    adapter- = std.test.spec.of' std.Adapter;
-    describable- = std.test.spec.of' std.Describable;
+  std.test {
+    adapter- = std.test.of' std.Adapter;
+    describable- = std.test.of' std.Describable;
     target = self;
     values = [
       (std.Integer.add 1)
@@ -42,7 +42,7 @@ std.document ''
       flip = self.flip (left: right: "${left}-${right}") "b" "a" |> std.test.eq "a-b";
       compose = self.compose (std.Integer.mul 2) (std.Integer.add 1) 4 |> std.test.eq 10;
       pipe = self.pipe (std.Integer.add 1) (std.Integer.mul 2) 4 |> std.test.eq 10;
-      chainFanoutSplitOn =
+      chainFanoutOn =
         (
           4
           |> self.chain [
@@ -53,27 +53,40 @@ std.document ''
         ) == 7
         &&
           self.fanout (std.Integer.add 1) (std.Integer.mul 2) 5 == {
-            fst = 6;
-            snd = 10;
+            _0 = 6;
+            _1 = 10;
           }
         &&
-          self.split (std.Integer.add 1) (std.Integer.mul 2) {
-            fst = 3;
-            snd = 4;
-          } == {
-            fst = 4;
-            snd = 8;
+          (
+            5
+            |> self.fanoutAll [
+              (std.Integer.add 1)
+              (std.Integer.mul 2)
+              (std.Integer.sub 3)
+            ]
+          ) == {
+            _0 = 6;
+            _1 = 10;
+            _2 = 2;
           }
+        &&
+          (
+            4
+            |> self.Pipe.concat [
+              (std.Integer.add 1)
+              (std.Integer.mul 2)
+            ]
+          ) == 10
         && self.on (left: right: left |> std.Integer.lt right) (user: user.age) { age = 20; } {
           age = 30;
         }
         |> std.test.ok;
-      typedFunctionComposable =
+      contractComposable =
         let
-          addOne = self.of std.Integer std.Integer (std.Integer.add 1);
-          double = self.of std.Integer std.Integer (std.Integer.mul 2);
-          display = self.of std.Integer std.String std.Integer.display;
-          pipeline = self.Typed.chain [
+          addOne = self.Contract std.Integer std.Integer (std.Integer.add 1);
+          double = self.Contract std.Integer std.Integer (std.Integer.mul 2);
+          display = self.Contract std.Integer std.String std.Integer.display;
+          pipeline = self.Contract.chain [
             addOne
             double
             display
@@ -83,40 +96,38 @@ std.document ''
         {
           composition =
             pipeline 4 == "10"
-            && (pipeline |> std.Value.lte (self std.Integer std.String))
-            && (pipeline |> std.Value.lte self)
+            && (pipeline |> std.Contract.lte (self std.Integer std.String))
+            && (pipeline |> std.Contract.lte self)
             && display.compose addOne 5 == "6"
             && adapted "abc" == 40
             && (self.wrap (std.Integer.add 1)).pipe (std.Integer.mul 3) 2 == 9
-            && (self.wrap addOne |> std.Value.lte (self std.Integer std.Integer))
+            && (self.wrap addOne |> std.Contract.lte (self std.Integer std.Integer))
             &&
-              self.Typed.chain [
+              self.Contract.chain [
                 addOne
-                (self.cast (std.Value.Bound.gte 0))
-                (self.of (std.Value.Bound.gte 0) std.Integer (std.Integer.mul 2))
+                (self.cast (std.Contract.Bound.gte 0))
+                (self.Contract (std.Contract.Bound.gte 0) std.Integer (std.Integer.mul 2))
               ] 4 == 10
-            && ((self.of std.String std.Never throw).pipe addOne |> std.Value.lte (self std.String std.Integer))
+            && ((self.Contract std.String std.Never throw).pipe addOne |> std.Contract.lte (self std.String std.Integer))
             &&
-              (self.of std.Integer std.Any std.Integer.display).pipe (self.of std.String std.String
+              (self.Contract std.Integer std.Any std.Integer.display).pipe (self.Contract std.String std.String
                 std.String.toUpper
               ) 7 == "7"
             |> std.test.ok;
-          badInputThrows = std.test.throws (pipeline "bad");
-          incompatiblePipeThrows = std.test.throws (
-            addOne.pipe (self.of std.String std.String std.String.toUpper)
-          );
-          narrowerInputPipeThrows = std.test.throws (
-            addOne.pipe (self.of (std.Value.Bound.gte 0) std.Integer self.id)
-          );
-          unionOutputPipeThrows = std.test.throws (
-            (self.of std.Integer (std.Integer |> std.Value.join std.String) self.id).pipe addOne
-          );
-          failedCastThrows = std.test.throws (
-            self.Typed.chain [
+          badInputThrows = pipeline "bad" |> std.test.throws;
+          incompatiblePipeThrows =
+            addOne.pipe (self.Contract std.String std.String std.String.toUpper) |> std.test.throws;
+          narrowerInputPipeThrows =
+            addOne.pipe (self.Contract (std.Contract.Bound.gte 0) std.Integer self.id) |> std.test.throws;
+          unionOutputPipeThrows =
+            (self.Contract std.Integer (std.Integer |> std.Contract.join std.String) self.id).pipe addOne
+            |> std.test.throws;
+          failedCastThrows =
+            self.Contract.chain [
               addOne
-              (self.cast (std.Value.Bound.gte 0))
+              (self.cast (std.Contract.Bound.gte 0))
             ] (-5)
-          );
+            |> std.test.throws;
         };
       fix =
         let
@@ -152,8 +163,8 @@ std.document ''
           )
           |> self.arguments
           |> std.test.eq {
-            a = false;
-            b = true;
+            a.required = true;
+            b.required = false;
           };
         positionalLambda = (value: value) |> self.arguments |> std.test.eq { };
         functor =
@@ -168,8 +179,8 @@ std.document ''
           }
           |> self.arguments
           |> std.test.eq {
-            a = false;
-            b = true;
+            a.required = true;
+            b.required = false;
           };
         explicitFunctionArgs =
           {
@@ -180,7 +191,7 @@ std.document ''
           }
           |> self.arguments
           |> std.test.eq {
-            x = false;
+            x.required = true;
           };
       };
       callWith =
@@ -218,13 +229,13 @@ std.document ''
             |> std.test.eq 7;
           worksWithFunctor = functor |> self.callWith { a = 2; } |> std.test.eq 12;
           worksWithSelfObject = fn |> self.callWith selfScope |> std.test.eq 15;
-          missingRequiredThrows = std.test.throws (fn |> self.callWith { b = 1; });
+          missingRequiredThrows = fn |> self.callWith { b = 1; } |> std.test.throws;
         };
     };
   }
   <|
-    std.Value.Parameterized (Function: Function std.Never std.Any) (
-      input: output: std.Value.Function input output
+    std.Contract.Parameterized (Function: Function std.Never std.Any) (
+      input: output: std.Contract.Function input output
     )
     // {
       adapter- = std.Adapter;
@@ -233,11 +244,14 @@ std.document ''
       id = value: value;
       const = value: _: value;
       fix =
-        fn:
-        let
-          fixed = fn fixed;
-        in
-        fixed;
+        std.alias [ "fixPoint" ]
+        <| (
+          fn:
+          let
+            fixed = fn fixed;
+          in
+          fixed
+        );
       flip =
         fn: right: left:
         fn left right;
@@ -247,8 +261,16 @@ std.document ''
 
       arguments =
         std.document
-          "Returns the declared destructured argument set `{ <name> = <hasDefault>; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
-          (fn: fn |> std.callable.argumentsOf |> std.Option.unwrapOr (std.__builtins.functionArgs fn));
+          "Returns the declared destructured argument set `{ <name> = { required = <Bool>; }; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
+        <| std.alias [ "functionArgs" ]
+        <| (
+          fn:
+          fn
+          |> std.callable.argumentsOf
+          |> std.Option.unwrapOr (
+            std.__builtins.functionArgs fn |> std.Attrs.map (hasDefault: { required = !hasDefault; })
+          )
+        );
 
       describe =
         std.document
@@ -262,7 +284,7 @@ std.document ''
             |> std.Bool.branch "<function>" "<function { ${
               arguments
               |> std.Attrs.entries
-              |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
+              |> std.List.map ({ name, value }: "${name}${!value.required |> std.Bool.thenString "?"}")
               |> std.String.join ", "
             } }>"
           );
@@ -270,21 +292,22 @@ std.document ''
       callWith =
         std.document
           "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
-          (
-            scope: fn:
-            let
-              arguments = self.arguments fn;
-              missing =
-                arguments
-                |> std.Attrs.filter std.Bool.not
-                |> std.Attrs.keys
-                |> std.List.filter (name: !(scope |> std.Attrs.containsKey name));
-            in
-            fn (scope |> std.Attrs.intersect arguments)
-            |>
-              std.throwIf (!std.List.isEmpty missing)
-                "std.Function.callWith: missing required argument(s): ${missing |> std.String.join ", "}"
-          );
+        <| std.alias [ "callPackage" ]
+        <| (
+          scope: fn:
+          let
+            arguments = self.arguments fn;
+            missing =
+              arguments
+              |> std.Attrs.filter ({ required, ... }: required)
+              |> std.Attrs.difference scope
+              |> std.Attrs.keys;
+          in
+          fn (scope |> std.Attrs.intersect arguments)
+          |>
+            std.throwIf (!std.List.isEmpty missing)
+              "std.Function.callWith: missing required argument(s): ${missing |> std.String.join ", "}"
+        );
 
       adapt =
         pre: post: fn: value:
@@ -305,24 +328,27 @@ std.document ''
 
       fanout =
         std.document
-          "Applies two functions to the same input, returning `{ fst = left value; snd = right value; }`."
+          "Applies two functions to the same input, returning `{ _0 = left value; _1 = right value; }`."
           (
             left: right: value: {
-              fst = left value;
-              snd = right value;
+              _0 = left value;
+              _1 = right value;
             }
           );
 
-      split =
-        std.document "Applies `left` to `pair.fst` and `right` to `pair.snd`, returning `{ fst; snd; }`."
-          (
-            left: right:
-            { fst, snd }:
-            {
-              fst = left fst;
-              snd = right snd;
-            }
-          );
+      fanoutAll =
+        std.document
+          "Applies a list of functions to the same input, returning an N-tuple `{ _0; _1; ...; }`."
+          (fns: value: fns |> std.List.map (fn: fn value) |> std.Tuple.fromList);
+
+      Pipe =
+        std.document "Endomorphism `Reducible` view of functions (`empty = id`, `left |> combine right == pipe left right`)."
+        <| std.alias [ "Endo" ]
+        <| {
+          reducible- = std.Reducible;
+          empty = self.id;
+          combine = second: first: self.pipe first second;
+        };
 
       on =
         std.document
@@ -366,19 +392,20 @@ std.document ''
           "Applies `fn` to `value` when `pred value` is false, otherwise returns `value` unchanged."
           (pred: fn: self.branchBy pred self.id fn);
 
-      Typed =
+      Contract =
         std.document ''
-          Prototype for a contract-checked, composable callable Self object (`composable-`, `__functor`, `input`, `output`, `raw`, `pipe`, `compose`, `chain`, `adapt`, `mapInput`, `mapOutput`).
+          Contract-checked, composable callable Self object (`std.Function.Contract Input Output raw`, `composable-`, `prototype-`, `id`, `pipe`, `compose`, `chain`, `adapt`, `mapInput`, `mapOutput`).
         ''
+        <| std.alias [ "Typed" ]
         <| std.define (
-          self:
-          std.test.suite {
-            composable- = std.test.spec.of' std.Composable;
-            target = self;
+          contractSelf:
+          std.test {
+            composable- = std.test.of' std.Composable;
+            target = contractSelf;
             values = [
-              self.id
-              (std.Function.of std.Integer std.Integer (value: value + 1))
-              (std.Function.of std.Integer std.Integer (std.Integer.mul 2))
+              contractSelf.id
+              (contractSelf std.Integer std.Integer (value: value + 1))
+              (contractSelf std.Integer std.Integer (std.Integer.mul 2))
             ];
             same =
               left: right:
@@ -391,72 +418,80 @@ std.document ''
           }
           <|
             std.callable (
-              std.Value.isAny self.input
-              |> std.Bool.branch self.run (value: self.run (value |> std.Value.check' self.input))
+              input: output: raw:
+              std.object {
+                functionContract- = contractSelf.prototype-;
+                inherit input output raw;
+              }
             )
             // {
-              composable- = std.Composable;
-              value- = std.Value.Function self.input self.output;
+              prototype- = std.define (
+                instance:
+                std.callable (
+                  instance.input == std.Any
+                  |> std.Bool.branch instance.run (
+                    value: instance.run (value |> std.Contract.check' instance.input)
+                  )
+                )
+                // {
+                  composable- = std.Composable;
+                  contract- = std.Contract.Function instance.input instance.output;
 
-              input = std.Any;
-              output = std.Any;
-              raw = std.Function.id;
-
-              # Assumes `value` already satisfies `self.input`; checks `self.output` unless `output == Any`.
-              run =
-                std.Value.isAny self.output
-                |> std.Bool.branch self.raw (value: self.raw value |> std.Value.check' self.output);
-
-              id = std.atom std.Function.Typed;
-
-              pipe =
-                next:
-                let
-                  right = std.Function.wrap next;
-                  proven = self.output |> std.Value.lte right.input;
-                  invalid = !proven && !std.Value.isAny self.output;
-                in
-                std.object {
-                  typed- = std.Function.Typed;
-                  inherit (self) input;
-                  inherit (right) output;
-                  raw = std.Function.pipe self.raw right.raw;
-                  run = std.Function.pipe self.run (proven |> std.Bool.branch right.run right);
-                }
-                |> std.throwIf invalid "std.Function.Typed.pipe: incompatible types ${std.Value.describe self} |> ${std.Value.describe right}";
-
-              adapt =
-                pre: post:
-                std.object {
-                  typed- = std.Function.Typed;
                   input = std.Any;
                   output = std.Any;
-                  raw = value: post (self (pre value));
-                };
+                  raw = std.Function.id;
 
-              mapInput = pre: self.adapt pre std.Function.id;
-              mapOutput = post: self.adapt std.Function.id post;
+                  # Assumes `value` already satisfies `instance.input`; checks `instance.output` unless `output == Any`.
+                  run =
+                    instance.output == std.Any
+                    |> std.Bool.branch instance.raw (
+                      value: instance.raw value |> std.Contract.check' instance.output
+                    );
+
+                  id = std.atom contractSelf.id;
+
+                  pipe =
+                    next:
+                    let
+                      right = std.Function.wrap next;
+                      proven = instance.output |> std.Contract.lte right.input;
+                      invalid = !proven && instance.output != std.Any;
+                    in
+                    std.object {
+                      functionContract- = contractSelf.prototype-;
+                      inherit (instance) input;
+                      inherit (right) output;
+                      raw = std.Function.pipe instance.raw right.raw;
+                      run = std.Function.pipe instance.run (proven |> std.Bool.branch right.run right);
+                    }
+                    |> std.throwIf invalid "std.Function.Contract.pipe: incompatible contracts ${std.Contract.describe instance} |> ${std.Contract.describe right}";
+
+                  adapt =
+                    pre: post:
+                    std.object {
+                      functionContract- = contractSelf.prototype-;
+                      input = std.Any;
+                      output = std.Any;
+                      raw = value: post (instance (pre value));
+                    };
+
+                  mapInput = pre: instance.adapt pre std.Function.id;
+                  mapOutput = post: instance.adapt std.Function.id post;
+                }
+              );
+
+              id = std.atom (std.object { functionContract- = contractSelf.prototype-; });
             }
         );
 
-      of =
-        std.document "Wraps `raw` into a contract-checked, composable callable Self object (`std.Function.of Input Output raw`)."
-        <| (
-          input: output: raw:
-          std.object {
-            typed- = self.Typed;
-            inherit input output raw;
-          }
-        );
-
       wrap =
-        std.document "Idempotently wraps any callable `raw` into a composable Self object (preserves existing `Typed` contracts)."
+        std.document "Idempotently wraps any callable `raw` into a composable contract-checked Self object (preserves existing `Contract` wrappers)."
         <| self.applyIfNotBy (raw: raw ? run && raw ? raw && raw ? input && raw ? output) (
-          self.of std.Any std.Any
+          self.Contract std.Any std.Any
         );
 
       cast =
-        std.document "Explicit runtime contract cast (`Any -> schema`), for narrowing overlapping types in a `Typed` pipeline."
-        <| (schema: self.of std.Any schema self.id);
+        std.document "Explicit runtime contract cast (`Any -> targetContract`), for narrowing overlapping contracts in a `Contract` pipeline."
+        <| (targetContract: self.Contract std.Any targetContract self.id);
     }
 )

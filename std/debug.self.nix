@@ -1,21 +1,17 @@
 { std, org }:
 std.document ''
-  Tracing and warning helpers (`trace*`, `warn*`).
+  Tracing helpers (`trace*`).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    conditionalTracesAndWarningsAreNoOpsWhenInactive =
+  std.test {
+    conditionalTracesAreNoOpsWhenInactive =
       (42 |> self.traceIf false "silent") == 42
-      && (42 |> self.warnIf false "silent") == 42
-      && (42 |> self.warnIfNot true "silent") == 42
-      && (42 |> self.warnAll [ ]) == 42
-      && (self.trace |> std.Value.lte std.Function)
-      && (self.traceVal |> std.Value.lte std.Function)
-      && (self.traceWith |> std.Value.lte std.Function)
-      && (self.traceDescribe |> std.Value.lte std.Function)
-      && (self.traceCall |> std.Value.lte std.Function)
-      && (self.warn |> std.Value.lte std.Function)
+      && (self.trace |> std.Contract.lte std.Function)
+      && (self.traceValue |> std.Contract.lte std.Function)
+      && (self.traceWith |> std.Contract.lte std.Function)
+      && (self.traceDescribe |> std.Contract.lte std.Function)
+      && (self.traceCall |> std.Contract.lte std.Function)
       |> std.test.ok;
   }
   <| {
@@ -26,8 +22,8 @@ std.document ''
         "Prints `message` to stderr when `cond` is true, returning `value` (`value |> std.debug.traceIf cond message`)."
         (cond: message: std.Function.applyIf cond (self.trace message));
 
-    traceVal =
-      std.document "Prints `value` to stderr and returns `value` (`value |> std.debug.traceVal`)."
+    traceValue =
+      std.document "Prints `value` to stderr and returns `value` (`value |> std.debug.traceValue`)."
         (value: self.trace value value);
 
     traceWith =
@@ -70,22 +66,5 @@ std.document ''
               );
         }
       );
-
-    warn = std.document "Emits a Nix evaluation warning `message` and returns `value` (`value |> std.debug.warn message`)." std.__builtins.warn;
-
-    warnIf =
-      std.document
-        "Emits a Nix evaluation warning `message` when `cond` is true, returning `value` (`value |> std.debug.warnIf cond message`)."
-        (cond: message: std.Function.applyIf cond (self.warn message));
-
-    warnIfNot =
-      std.document
-        "Emits a Nix evaluation warning `message` when `cond` is false, returning `value` (`value |> std.debug.warnIfNot cond message`)."
-        (cond: message: std.Function.applyIfNot cond (self.warn message));
-
-    warnAll =
-      std.document
-        "Emits every warning in `messages` (in order) and returns `value` (`value |> std.debug.warnAll messages`)."
-        (messages: value: messages |> std.List.fold value (acc: message: acc |> self.warn message));
   }
 )

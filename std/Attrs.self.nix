@@ -1,13 +1,13 @@
 { std }:
 std.document ''
-  Attribute set type (`Reducible`, `Filterable`, `IndexedTraversable`, callable as `std.Attrs Value`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `imap`/`ifilter`/`ifilterMap` and `kmap`/`kfilter`/`kfilterMap` pass keys).
+  Attribute set contract (`Reducible`, `KeyedFilterable`, `KeyedTraversable`, callable as `std.Attrs Value`) and pipe-last attrs operations (`map`/`filter`/`filterMap` act on values; `*WithKey` pass keys).
 ''
 <| std.define (
   self:
-  std.test.suite {
-    reducible- = std.test.spec.of' std.Reducible;
-    filterable- = std.test.spec.of' std.Filterable;
-    traversable- = std.test.spec.of' std.IndexedTraversable;
+  std.test {
+    reducible- = std.test.of' std.Reducible;
+    keyedFilterable- = std.test.of' std.KeyedFilterable;
+    keyedTraversable- = std.test.of' std.KeyedTraversable;
     target = self;
     values = [
       { }
@@ -83,6 +83,32 @@ std.document ''
           k_a = 1;
           k_b = 2;
         };
+      keyedFoldsAndFilters =
+        let
+          scores = {
+            alice = 10;
+            bob = 20;
+            carol = 15;
+          };
+        in
+        (scores |> self.allWithKey (key: value: !(std.String.isEmpty key) && (value |> std.Integer.gte 10)))
+        &&
+          (scores |> self.findWithKey (key: value: key == "bob" && value == 20)) == std.Option.Some {
+            key = "bob";
+            value = 20;
+          }
+        && (scores |> self.partitionWithKey (key: _: key != "bob")) == {
+          matched = {
+            alice = 10;
+            carol = 15;
+          };
+          rest = {
+            bob = 20;
+          };
+        }
+        && (scores |> self.max) == std.Option.Some 20
+        && (scores |> self.min) == std.Option.Some 10
+        |> std.test.ok;
       traverseValidation =
         let
           checkPositive =
@@ -128,7 +154,7 @@ std.document ''
             option = std.Option.Some {
               keep = 1;
             };
-            schema = std.Value.Attrs {
+            contract = std.Contract.Attrs {
               fields.a = std.Integer;
             };
             lazyOverridden = throw "must not force overridden field";
@@ -152,7 +178,7 @@ std.document ''
               name = "new";
             };
             option = std.Option.None;
-            schema = std.Value.Attrs {
+            contract = std.Contract.Attrs {
               fields.b = std.String;
             };
             lazyOverridden = "safe";
@@ -196,8 +222,8 @@ std.document ''
             }
             && merged.option == std.Option.None
             |> std.test.ok;
-          doesNotRecurseIntoLattices =
-            merged.schema |> std.test.eq (std.Value.Attrs { fields.b = std.String; });
+          doesNotRecurseIntoContracts =
+            merged.contract |> std.test.eq (std.Contract.Attrs { fields.b = std.String; });
           lazyOnOverriddenAndUntouched = merged.lazyOverridden |> std.test.eq "safe";
           projectsSelfObjects =
             selfBase
@@ -228,7 +254,151 @@ std.document ''
           b = 20;
           c = 30;
         };
-      zipWithMergesByKey =
+      flatMapCombineWithDifferenceUpdatePathMapRecursive =
+        (
+          {
+            a = 1;
+            b = 2;
+          }
+          |> self.flatMapWithKey (key: value: {
+            "${key}" = value;
+            "${key}2" = value |> std.Integer.mul 2;
+          })
+        ) == {
+          a = 1;
+          a2 = 2;
+          b = 2;
+          b2 = 4;
+        }
+        &&
+          (
+            {
+              a = 1;
+              b = 2;
+            }
+            |> self.combineWith (_: left: right: left + right) {
+              b = 10;
+              c = 3;
+            }
+          ) == {
+            a = 1;
+            b = 12;
+            c = 3;
+          }
+        &&
+          (
+            {
+              a = 1;
+              b = 2;
+              c = 3;
+            }
+            |> self.difference { b = 99; }
+          ) == {
+            a = 1;
+            c = 3;
+          }
+        &&
+          (
+            { a.b = 5; }
+            |> self.updatePath [
+              "a"
+              "b"
+            ] (std.Integer.add 1)
+          ) == { a.b = 6; }
+        &&
+          (
+            { a.b = 5; }
+            |> self.updatePath [
+              "a"
+              "missing"
+            ] (std.Integer.add 1)
+          ) == { a.b = 5; }
+        &&
+          (
+            {
+              a = {
+                x = 1;
+                opt = std.Option.Some 2;
+              };
+              b = 3;
+            }
+            |> self.mapRecursiveWithPath (path: value: "${std.Path.display path}=${std.Contract.describe value}")
+          ) == {
+            a = {
+              x = "$.a.x=1";
+              opt = "$.a.opt=std.Option.Some<2>";
+            };
+            b = "$.b=3";
+          }
+        &&
+          (
+            {
+              a = 1;
+              b = 2;
+            }
+            |> self.filterKeys (std.cmp.eq "a")
+          ) == { a = 1; }
+        &&
+          (
+            {
+              a = 1;
+              b = 2;
+            }
+            |> self.keyOf 2
+          ) == std.Option.Some "b"
+        |> std.test.ok;
+      recursiveFoldFilterAndFlattenPaths =
+        let
+          nested = {
+            a = {
+              b = 3;
+              c = 4;
+            };
+            d = 5;
+          };
+        in
+        (nested |> self.flattenPaths) == [
+          {
+            path = [
+              "a"
+              "b"
+            ];
+            value = 3;
+          }
+          {
+            path = [
+              "a"
+              "c"
+            ];
+            value = 4;
+          }
+          {
+            path = [ "d" ];
+            value = 5;
+          }
+        ]
+        && (nested |> self.flattenPaths |> self.unflattenPaths) == nested
+        && (nested |> self.foldRecursive 0 std.Integer.add) == 12
+        && (nested |> self.filterRecursive std.Integer.isOdd) == {
+          a.b = 3;
+          d = 5;
+        }
+        && (
+          {
+            a.b = 2;
+            c = 3;
+          }
+          |> self.filterRecursive std.Integer.isOdd
+        ) == { c = 3; }
+        |> std.test.ok;
+      updatePathBangMissingThrows =
+        { a.b = 5; }
+        |> self.updatePath' [
+          "a"
+          "missing"
+        ] (std.Integer.add 1)
+        |> std.test.throws;
+      concatWithMergesByKey =
         [
           {
             a = 1;
@@ -239,7 +409,7 @@ std.document ''
             c = 4;
           }
         ]
-        |> self.zipWith (_: std.Integer.sum)
+        |> self.concatWith (_: std.Integer.sum)
         |> std.test.eq {
           a = 1;
           b = 5;
@@ -254,7 +424,7 @@ std.document ''
             b = 2;
             __hidden = 99;
           };
-          updated = sample |> self.upsert "c" 3;
+          updated = sample |> self.set "c" 3;
           removed = sample |> self.remove "a";
         in
         (sample |> self.keys) == [
@@ -312,73 +482,78 @@ std.document ''
         attrs: self.keys attrs |> self.fromKeys (key: attrs.${key})
       );
     in
-    std.Value.Parameterized (Attrs: Attrs std.Any) (type: std.Value.Attrs { rest = type; })
+    std.Contract.Parameterized (Attrs: Attrs std.Any) (value: std.Contract.Attrs { rest = value; })
     // {
       reducible- = std.Reducible;
-      filterable- = std.Filterable;
-      traversable- = std.IndexedTraversable;
+      keyedFilterable- = std.KeyedFilterable;
+      keyedTraversable- = std.KeyedTraversable;
 
       empty = std.atom { };
       keys =
-        attrs:
-        std.object.is attrs
-        |> std.Bool.branch (
-          (std.metadata.of' attrs).std.object.slots
-          |> std.__builtins.attrNames
-          |> std.List.filter (name: !std.kernel.slot.isParent name)
-        ) (std.__builtins.attrNames attrs);
-      values =
-        attrs:
-        std.object.is attrs
-        |> std.Bool.branch (self.keys attrs |> std.List.map (key: attrs.${key})) (
-          std.__builtins.attrValues attrs
+        std.alias [ "attrNames" ]
+        <| (
+          attrs:
+          std.object.is attrs
+          |> std.Bool.branch (
+            (std.metadata.of' attrs).std.object.slots
+            |> std.__builtins.attrNames
+            |> std.List.filter (name: !std.kernel.slot.isParent name)
+          ) (std.__builtins.attrNames attrs)
         );
-      fromEntries = std.__builtins.listToAttrs;
-      imap =
+      values =
+        std.alias [ "attrValues" ]
+        <| (
+          attrs:
+          std.object.is attrs
+          |> std.Bool.branch (self.keys attrs |> std.List.map (key: attrs.${key})) (
+            std.__builtins.attrValues attrs
+          )
+        );
+      fromEntries = std.alias [ "listToAttrs" ] <| std.__builtins.listToAttrs;
+      mapWithKey =
         fn: attrs:
         std.object.is attrs
         |> std.Bool.branch (self.keys attrs |> self.fromKeys (key: fn key attrs.${key})) (
           std.__builtins.mapAttrs fn attrs
         );
-      kmap = self.imap;
-      map = fn: self.imap (_: fn);
+      map = fn: self.mapWithKey (_: fn);
 
       fromKeys =
-        fn: keys:
-        keys
-        |> std.List.map (name: {
-          inherit name;
-          value = fn name;
-        })
-        |> self.fromEntries;
+        std.alias [ "genAttrs" ]
+        <| (
+          fn: keys:
+          keys
+          |> std.List.map (name: {
+            inherit name;
+            value = fn name;
+          })
+          |> self.fromEntries
+        );
 
-      entries = attrs: attrs |> self.imap (name: value: { inherit name value; }) |> self.values;
+      entries =
+        std.alias [ "attrsToList" ]
+        <| (attrs: attrs |> self.mapWithKey (name: value: { inherit name value; }) |> self.values);
 
       containsKey =
-        key: attrs:
-        std.object.is attrs
-        |> std.Bool.branch (std.kernel.slot.isRegular key && attrs ? ${key}) (attrs ? ${key});
+        std.alias [ "hasAttr" ]
+        <| (
+          key: attrs:
+          std.object.is attrs
+          |> std.Bool.branch (std.kernel.slot.isRegular key && attrs ? ${key}) (attrs ? ${key})
+        );
       get = key: attrs: attrs |> self.containsKey key |> std.Bool.thenSome attrs.${key};
 
       length = attrs: attrs |> self.keys |> std.List.length;
       isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
       remove = key: self.omit [ key ];
-      omit = std.document "Drops the listed `keys` from `attrs` (dual of `std.Attrs.select`)." (
-        keys: attrs: std.__builtins.removeAttrs (toPlain attrs) keys
-      );
-      containsValue = value: attrs: attrs |> self.values |> std.List.contains value;
+      omit =
+        std.document "Drops the listed `keys` from `attrs` (dual of `std.Attrs.select`)."
+        <| std.alias [ "removeAttrs" ]
+        <| (keys: attrs: std.__builtins.removeAttrs (toPlain attrs) keys);
       get' =
         key: attrs: attrs |> self.get key |> std.Option.expect' "std.Attrs.get': missing key '${key}'";
 
-      ifilter =
-        pred: attrs:
-        attrs
-        |> self.omit (
-          attrs |> self.keys |> std.List.filter (name: pred name attrs.${name} |> std.Bool.not)
-        );
-      kfilter = self.ifilter;
-
-      ifilterMap =
+      filterMapWithKey =
         fn: attrs:
         attrs
         |> self.entries
@@ -391,15 +566,12 @@ std.document ''
           })
         )
         |> self.fromEntries;
-      kfilterMap = self.ifilterMap;
-
-      filterMap = fn: self.ifilterMap (_: fn);
 
       fold =
         init: fn: attrs:
         attrs |> self.values |> std.List.fold init fn;
 
-      itraverse =
+      traverseWithKey =
         applicable: transform: attrs:
         attrs
         |> self.entries
@@ -415,25 +587,58 @@ std.document ''
 
       combineRecursive =
         std.document
-          "Recursively merges `overrides` into `base` (right-biased: nested attrsets merge, while scalars, lists, atoms, and lattices in `overrides` replace `base`)."
-          (
-            overrides: base:
-            let
-              isMergeable = value: !std.Value.isLattice value && (value |> std.Value.lte self);
-            in
-            base
-            |> self.combine (
-              overrides
-              |> self.imap (
-                key: value:
-                base
-                |> self.get key
-                |> std.Option.filter (_: isMergeable value)
-                |> std.Option.filter isMergeable
-                |> std.Option.mapOr value (self.combineRecursive value)
-              )
+          "Recursively merges `overrides` into `base` (right-biased: nested attrsets merge, while scalars, lists, atoms, and contracts in `overrides` replace `base`)."
+        <| std.alias [
+          "recursiveUpdate"
+          "deepMerge"
+        ]
+        <| (
+          overrides: base:
+          let
+            isMergeable = value: !std.Contract.is value && (value |> std.Contract.lte self);
+          in
+          base
+          |> self.combine (
+            overrides
+            |> self.mapWithKey (
+              key: value:
+              base
+              |> self.get key
+              |> std.Option.filter (_: isMergeable value)
+              |> std.Option.filter isMergeable
+              |> std.Option.mapOr value (self.combineRecursive value)
             )
-          );
+          )
+        );
+
+      combineWith =
+        std.document
+          "Merges two attrsets, resolving duplicate keys via `fn key leftValue rightValue` (`left |> std.Attrs.combineWith fn right`)."
+        <| std.alias [ "unionWith" ]
+        <| (
+          fn: right: left:
+          [
+            left
+            right
+          ]
+          |> self.concatWith (
+            key: values:
+            values |> std.List.length |> std.Integer.eq 1
+            |> std.Bool.branch (std.List.head' values) (
+              fn key (values |> std.List.get' 0) (values |> std.List.get' 1)
+            )
+          )
+        );
+
+      flatMapWithKey =
+        std.document
+          "Maps each `key -> value` to an attrset and merges all results right-biased (`attrs |> std.Attrs.flatMapWithKey fn`)."
+        <| std.alias [ "concatMapAttrs" ]
+        <| (fn: attrs: attrs |> self.mapWithKey fn |> self.values |> self.concat);
+
+      flatMap =
+        std.document "Maps each value to an attrset and merges all results right-biased."
+        <| (fn: self.flatMapWithKey (_: fn));
 
       concat =
         std.document
@@ -455,39 +660,60 @@ std.document ''
           );
 
       select =
-        keys: attrs:
-        keys |> std.List.filter (key: attrs |> self.containsKey key) |> self.fromKeys (key: attrs.${key});
+        std.alias [
+          "getAttrs"
+          "pick"
+        ]
+        <| (
+          keys: attrs:
+          keys |> std.List.filter (key: attrs |> self.containsKey key) |> self.fromKeys (key: attrs.${key})
+        );
 
-      intersect = mask: attrs: std.__builtins.intersectAttrs (toPlain mask) (toPlain attrs);
+      intersect =
+        std.alias [ "intersectAttrs" ]
+        <| (mask: attrs: std.__builtins.intersectAttrs (toPlain mask) (toPlain attrs));
 
-      zipWith =
+      difference =
+        std.document "Drops all keys present in `mask` from `attrs` (dual of `std.Attrs.intersect`)."
+        <| (mask: attrs: attrs |> self.omit (self.keys mask));
+
+      concatWith =
         std.document
           "Merges a list of attrsets by applying `fn key values` to all values present for each key."
-          (fn: list: std.__builtins.zipAttrsWith fn (list |> std.List.map toPlain));
+        <| std.alias [
+          "zipWith"
+          "zipAttrsWith"
+        ]
+        <| (fn: list: std.__builtins.zipAttrsWith fn (list |> std.List.map toPlain));
 
-      upsert =
+      set =
         key: value: attrs:
         toPlain attrs // { ${key} = value; };
 
-      default = key: value: std.Function.applyIfNotBy (self.containsKey key) (self.upsert key value);
+      default = key: value: std.Function.applyIfNotBy (self.containsKey key) (self.set key value);
 
       update =
         key: fn: attrs:
-        attrs |> self.get key |> std.Option.mapOr attrs (value: attrs |> self.upsert key (fn value));
+        attrs |> self.get key |> std.Option.mapOr attrs (value: attrs |> self.set key (fn value));
 
       update' =
         key: fn: attrs:
-        attrs |> self.upsert key (fn (attrs |> self.get' key));
+        attrs
+        |> self.set key (fn (attrs |> self.get' key))
+        |> std.throwIf (!(attrs |> self.containsKey key)) "std.Attrs.update': missing key '${key}'";
 
       rename =
         old: new: attrs:
         attrs
         |> self.get old
-        |> std.Option.mapOr attrs (value: attrs |> self.remove old |> self.upsert new value);
+        |> std.Option.mapOr attrs (value: attrs |> self.remove old |> self.set new value);
 
       getPath =
-        path: attrs:
-        path |> std.List.fold (std.Option.Some attrs) (acc: key: acc |> std.Option.flatMap (self.get key));
+        std.alias [ "attrByPath" ]
+        <| (
+          path: attrs:
+          path |> std.List.fold (std.Option.Some attrs) (acc: key: acc |> std.Option.flatMap (self.get key))
+        );
 
       getPath' =
         path: attrs:
@@ -495,39 +721,58 @@ std.document ''
         |> self.getPath path
         |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.display path}'";
 
-      containsPath = path: attrs: !(attrs |> self.getPath path |> std.Option.isEmpty);
+      containsPath =
+        std.alias [ "hasAttrByPath" ]
+        <| (path: attrs: !(attrs |> self.getPath path |> std.Option.isEmpty));
 
       setPath =
         std.document
           "Sets `value` at nested `path` inside `attrs`, creating intermediate attrsets as needed."
-          (
-            path: value: attrs:
-            std.Function.fix
-              (
-                step:
-                { remaining, curr }:
-                remaining
-                |> std.List.head
-                |> std.Option.match {
-                  None = std.Function.const value;
-                  Some =
-                    key:
-                    let
-                      base = curr |> std.Value.lte self |> std.Bool.branch curr self.empty;
-                      child = base |> self.get key |> std.Option.unwrapOr self.empty;
-                    in
-                    base
-                    |> self.upsert key (step {
-                      remaining = remaining |> std.List.tail';
-                      curr = child;
-                    });
-                }
-              )
-              {
-                remaining = path;
-                curr = attrs;
+        <| std.alias [ "setAttrByPath" ]
+        <| (
+          path: value: attrs:
+          std.Function.fix
+            (
+              step:
+              { remaining, curr }:
+              remaining
+              |> std.List.head
+              |> std.Option.match {
+                None = std.Function.const value;
+                Some =
+                  key:
+                  let
+                    base = curr |> std.Contract.lte self |> std.Bool.branch curr self.empty;
+                    child = base |> self.get key |> std.Option.unwrapOr self.empty;
+                  in
+                  base
+                  |> self.set key (step {
+                    remaining = remaining |> std.List.tail';
+                    curr = child;
+                  });
               }
-          );
+            )
+            {
+              remaining = path;
+              curr = attrs;
+            }
+        );
+
+      updatePath =
+        std.document "Updates the value at nested `path` using `fn` if present, otherwise returns `attrs` unchanged."
+        <| (
+          path: fn: attrs:
+          attrs |> self.getPath path |> std.Option.mapOr attrs (value: attrs |> self.setPath path (fn value))
+        );
+
+      updatePath' =
+        std.document "Updates the value at nested `path` using `fn`, throwing if absent."
+        <| (
+          path: fn: attrs:
+          attrs
+          |> self.setPath path (fn (attrs |> self.getPath' path))
+          |> std.throwIf (!(attrs |> self.containsPath path)) "std.Attrs.updatePath': missing path '${std.Path.display path}'"
+        );
 
       fromPath =
         std.document
@@ -544,7 +789,7 @@ std.document ''
                 step:
                 { remaining, curr }:
                 curr
-                |> std.Value.lte self
+                |> std.Contract.lte self
                 |> std.Bool.branch (
                   remaining
                   |> std.List.head
@@ -562,7 +807,7 @@ std.document ''
                         std.List.isEmpty rest
                         |> std.Bool.branch (curr |> self.remove key) (
                           curr
-                          |> self.upsert key (step {
+                          |> self.set key (step {
                             remaining = rest;
                             curr = child;
                           })
@@ -577,25 +822,131 @@ std.document ''
               }
           );
 
-      mapKeys = std.document "Maps a function over attrset keys (`attrs |> std.Attrs.mapKeys fn`)." (
-        fn: attrs:
-        attrs
-        |> self.entries
-        |> std.List.map (
-          { name, value }: {
-            name = fn name;
-            inherit value;
-          }
-        )
-        |> self.fromEntries
-      );
+      mapKeys =
+        std.document "Maps a function over attrset keys (`attrs |> std.Attrs.mapKeys fn`)."
+        <| std.alias [ "mapAttrs'" ]
+        <| (
+          fn: attrs:
+          attrs
+          |> self.entries
+          |> std.List.map (
+            { name, value }: {
+              name = fn name;
+              inherit value;
+            }
+          )
+          |> self.fromEntries
+        );
 
       mapEntries =
-        fn: attrs:
-        attrs
-        |> self.imap fn
-        |> self.values
-        |> self.fromEntries;
+        std.alias [ "mapAttrs'" ]
+        <| (
+          fn: attrs:
+          attrs
+          |> self.mapWithKey fn
+          |> self.values
+          |> self.fromEntries
+        );
+
+      mapRecursiveWithPath =
+        std.document
+          "Recursively maps `fn path value` over leaf values of nested attrsets (stops at atoms and contracts)."
+        <| std.alias [ "mapAttrsRecursive" ]
+        <| (
+          fn:
+          let
+            isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
+          in
+          std.Function.fix (
+            step: path: attrs:
+            attrs
+            |> self.mapWithKey (
+              key: value:
+              let
+                nextPath = path ++ [ key ];
+              in
+              isRecurse value |> std.Bool.branch (step nextPath value) (fn nextPath value)
+            )
+          ) std.Path.root
+        );
+
+      mapRecursive =
+        std.document
+          "Recursively maps `fn value` over leaf values of nested attrsets (stops at atoms and contracts)."
+        <| std.alias [ "mapAttrsRecursive" ]
+        <| (fn: self.mapRecursiveWithPath (_: fn));
+
+      foldRecursiveWithPath =
+        std.document
+          "Recursively folds leaf values of nested attrsets with their `std.Path` (`attrs |> std.Attrs.foldRecursiveWithPath init (acc: path: value: ...)`)."
+        <| (
+          init: fn:
+          let
+            isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
+          in
+          std.Function.fix (
+            step: path: acc: attrs:
+            attrs
+            |> self.foldWithKey acc (
+              acc': key: value:
+              let
+                nextPath = path ++ [ key ];
+              in
+              isRecurse value |> std.Bool.branch (step nextPath acc' value) (fn acc' nextPath value)
+            )
+          ) std.Path.root init
+        );
+
+      foldRecursive =
+        std.document
+          "Recursively folds leaf values of nested attrsets (`attrs |> std.Attrs.foldRecursive init (acc: value: ...)`)."
+        <| std.alias [ "collect" ]
+        <| (init: fn: self.foldRecursiveWithPath init (acc: _: fn acc));
+
+      flattenPaths =
+        std.document
+          "Flattens nested attrsets into a list of `{ path; value; }` entries (`{ a.b = 3; } -> [ { path = [ \"a\" \"b\" ]; value = 3; } ]`)."
+        <| std.alias [ "collect" ]
+        <| self.foldRecursiveWithPath std.List.empty (acc: path: value: acc ++ [ { inherit path value; } ]);
+
+      unflattenPaths =
+        std.document
+          "Reconstructs a nested attrset from a list of `{ path; value; }` entries (dual of `std.Attrs.flattenPaths`)."
+        <| std.List.fold self.empty (acc: { path, value }: acc |> self.setPath path value);
+
+      filterRecursiveWithPath =
+        std.document
+          "Recursively filters leaf values of nested attrsets by `pred path value`, pruning nested attrsets that become empty."
+        <| std.alias [ "filterAttrsRecursive" ]
+        <| (
+          pred:
+          let
+            isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
+          in
+          std.Function.fix (
+            step: path: attrs:
+            attrs
+            |> self.filterMapWithKey (
+              key: value:
+              let
+                nextPath = path ++ [ key ];
+              in
+              isRecurse value
+              |> std.Bool.branch (
+                let
+                  filtered = step nextPath value;
+                in
+                !self.isEmpty filtered |> std.Bool.thenSome filtered
+              ) (pred nextPath value |> std.Bool.thenSome value)
+            )
+          ) std.Path.root
+        );
+
+      filterRecursive =
+        std.document
+          "Recursively filters leaf values of nested attrsets by `pred value`, pruning nested attrsets that become empty."
+        <| std.alias [ "filterAttrsRecursive" ]
+        <| (pred: self.filterRecursiveWithPath (_: pred));
     }
   )
 )

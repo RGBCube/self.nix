@@ -32,9 +32,6 @@ directory:
           fixed;
         id = value: value;
         const = value: _: value;
-        applyIf =
-          cond: fn: value:
-          cond |> std.Bool.branch (fn value) value;
         applyIfBy =
           pred: fn: value:
           pred value |> std.Bool.branch (fn value) value;
@@ -110,7 +107,7 @@ directory:
               rest = wrong;
             }
           );
-        unique = std.List.fold [ ] (
+        deduplicate = std.List.fold [ ] (
           acc: item: std.List.contains item acc |> std.Bool.branch acc (acc ++ [ item ])
         );
         minBy =
@@ -122,31 +119,20 @@ directory:
           );
         min = std.List.minBy (left: right: left < right);
         take = count: list: std.List.generate (index: list |> std.List.get' index) count;
-        enumerate =
+        toListWithKey =
           list:
-          std.List.generate (index: {
-            inherit index;
-            value = list |> std.List.get' index;
+          std.List.generate (key: {
+            inherit key;
+            value = list |> std.List.get' key;
           }) (std.List.length list);
-        find =
-          pred: list:
-          let
-            length = std.List.length list;
-          in
-          std.Function.fix (
-            step: index:
-            index < length
-            |> std.Bool.thenSome (list |> std.List.get' index)
-            |> std.Option.flatMap (item: pred item |> std.Bool.branch (std.Option.Some item) (step (index + 1)))
-          ) 0;
       };
 
       std.Attrs = {
         keys = builtins.attrNames;
         values = builtins.attrValues;
         fromEntries = builtins.listToAttrs;
-        map = fn: std.Attrs.imap (_: fn);
-        imap = builtins.mapAttrs;
+        map = fn: std.Attrs.mapWithKey (_: fn);
+        mapWithKey = builtins.mapAttrs;
         containsKey = key: attrs: attrs ? ${key};
         get = key: attrs: attrs ? ${key} |> std.Bool.thenSome attrs.${key};
         fromKeys =
@@ -157,8 +143,14 @@ directory:
             value = fn name;
           })
           |> std.Attrs.fromEntries;
-        entries = attrs: attrs |> std.Attrs.imap (name: value: { inherit name value; }) |> std.Attrs.values;
+        entries = attrs: attrs |> std.Attrs.mapWithKey (name: value: { inherit name value; }) |> std.Attrs.values;
         intersect = builtins.intersectAttrs;
+        fromPath =
+          path: value:
+          std.List.isEmpty path
+          |> std.Bool.branch value {
+            ${std.List.head' path} = std.Attrs.fromPath (std.List.tail' path) value;
+          };
       };
 
       std.String = {
@@ -248,7 +240,6 @@ directory:
         root = std.List.empty;
         display = path: [ "$" ] ++ path |> std.String.join ".";
         of = std.kernel.pathOf;
-        of' = value: std.Path.of value |> std.Option.expect' "std.Path.of': expected an object";
       };
 
       std.kernel =
@@ -329,7 +320,7 @@ directory:
                 { body, ... }: body.kind == "attrs" |> std.Bool.thenSome (body.value |> std.Attrs.keys)
               )
               |> std.List.flatten
-              |> std.List.unique;
+              |> std.List.deduplicate;
 
             definitions =
               slotName: layers:
@@ -430,7 +421,7 @@ directory:
 
             attachMetadata =
               extraMetadata:
-              std.Function.applyIfNotBy (entries: std.List.isEmpty extraMetadata || std.List.isEmpty entries) (
+              std.Function.applyIfNotBy std.List.isEmpty (
                 entries:
                 [ (std.List.head' entries // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
                 ++ std.List.tail' entries
@@ -586,14 +577,7 @@ directory:
 
           metadataOf = metadata.public;
 
-          metadataOf' =
-            value:
-            std.kernel.metadataOf value |> std.Option.expect' "std.kernel.metadataOf': expected an object";
-
           pathOf = value: value |> metadata.private |> std.Option.map ({ path, ... }: path);
-
-          pathOf' =
-            value: std.kernel.pathOf value |> std.Option.expect' "std.kernel.pathOf': expected an object";
 
           object =
             definition:
@@ -807,7 +791,7 @@ directory:
                             entry: entry.body.kind == "attrs" && (entry.body.value |> std.Attrs.containsKey slotName)
                           )
                         );
-                      sourcesOf = list: list |> std.List.filterMap ({ source, ... }: source) |> std.List.unique;
+                      sourcesOf = list: list |> std.List.filterMap ({ source, ... }: source) |> std.List.deduplicate;
                       provenance =
                         !std.List.isEmpty entries
                         |> std.Bool.thenAttrs (
@@ -881,7 +865,7 @@ directory:
                             inherit path;
                             slots =
                               (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
-                              // (collected.resolvedParents |> std.Attrs.imap parentSlotInfo);
+                              // (collected.resolvedParents |> std.Attrs.mapWithKey parentSlotInfo);
                           }
                         );
                       }
@@ -970,17 +954,13 @@ directory:
                     parts = stem |> std.String.split ".";
                   in
                   parts
-                  |> std.List.enumerate
-                  |> std.List.find ({ value, ... }: value == "self")
-                  |> std.Option.map ({ index, ... }: parts |> std.List.take index)
+                  |> std.List.toListWithKey
+                  |> std.List.fold std.Option.None (
+                    acc: entry:
+                    acc |> std.Option.mapOr (entry.value == "self" |> std.Bool.thenSome entry.key) std.Option.Some
+                  )
+                  |> std.Option.map (index: parts |> std.List.take index)
                 );
-
-              nestPath =
-                path: value:
-                std.List.isEmpty path
-                |> std.Bool.branch value {
-                  ${std.List.head' path} = std.kernel.discover.nestPath (std.List.tail' path) value;
-                };
 
               walkWith =
                 {
@@ -1023,7 +1003,7 @@ directory:
                                 loaded = load value;
                               in
                               root:
-                              std.kernel.discover.nestPath relativePath (
+                              std.Attrs.fromPath relativePath (
                                 loaded
                                 |> std.Function.applyIfBy builtins.isFunction (std.Function.callWith root)
                                 |> onFile entryPath

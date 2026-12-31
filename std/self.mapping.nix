@@ -2,18 +2,19 @@
 {
   Producer =
     std.document ''
-      Covariant producer trait (`wrapped |> map fn`), deriving `as`, `void`, `feed`.
+      Covariant producer (`wrapped |> map fn`), deriving `as`, `void`.
     ''
+    <| std.alias [ "Functor" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
-          fn1 = std.Value.abstract std.Function;
-          fn2 = std.Value.abstract std.Function;
+          test- = std.Test;
+          fn1 = std.Contract.abstract std.Function;
+          fn2 = std.Contract.abstract std.Function;
 
           cases.std.Producer = {
-            conforms = self.target |> std.test.implements std.Producer;
+            implements = self.target |> std.test.implements std.Producer;
             identity =
               self.values
               |> std.test.forAll "std.Producer.identity" (
@@ -31,33 +32,33 @@
         })
       )
       <| {
-        map = std.Value.abstract std.Function;
+        map = std.Contract.abstract std.Function;
 
         as = value: wrapped: wrapped |> self.map (std.Function.const value);
         void = wrapped: wrapped |> self.as std.Unit;
-        feed = value: wrapped: wrapped |> self.map (fn: fn value);
       }
     );
 
   Consumer =
     std.document ''
-      Contravariant consumer trait (`consumer |> mapInput fn`): adapts inputs before feeding them into `consumer`.
+      Contravariant consumer (`consumer |> mapInput fn`): adapts inputs before feeding them into `consumer`.
     ''
+    <| std.alias [ "Contravariant" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
-          inputs = std.Value.abstract std.List;
+          test- = std.Test;
+          inputs = std.Contract.abstract std.List;
           observe = std.Function.id;
           __sameOn =
             inputs: left: right:
             inputs |> std.List.all (input: self.observe left input == self.observe right input);
-          fn1 = std.Value.abstract std.Function;
-          fn2 = std.Value.abstract std.Function;
+          fn1 = std.Contract.abstract std.Function;
+          fn2 = std.Contract.abstract std.Function;
 
           cases.std.Consumer = {
-            conforms = self.target |> std.test.implements std.Consumer;
+            implements = self.target |> std.test.implements std.Consumer;
             identity =
               self.values
               |> std.test.forAll "std.Consumer.identity" (
@@ -75,31 +76,32 @@
         })
       )
       <| {
-        mapInput = std.Value.abstract std.Function;
+        mapInput = std.Contract.abstract std.Function;
       }
     );
 
   Adapter =
     std.document ''
-      Profunctor / input-output adapter trait (`adapter |> adapt pre post`), deriving `mapInput` and `mapOutput`.
+      Input-output adapter (`adapter |> adapt pre post`), deriving `mapInput` and `mapOutput`.
     ''
+    <| std.alias [ "Profunctor" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
-          inputs = std.Value.abstract std.List;
+          test- = std.Test;
+          inputs = std.Contract.abstract std.List;
           observe = std.Function.id;
           __sameOn =
             inputs: left: right:
             inputs |> std.List.all (input: self.observe left input == self.observe right input);
-          pre1 = std.Value.abstract std.Function;
-          pre2 = std.Value.abstract std.Function;
-          post1 = std.Value.abstract std.Function;
-          post2 = std.Value.abstract std.Function;
+          pre1 = std.Contract.abstract std.Function;
+          pre2 = std.Contract.abstract std.Function;
+          post1 = std.Contract.abstract std.Function;
+          post2 = std.Contract.abstract std.Function;
 
           cases.std.Adapter = {
-            conforms = self.target |> std.test.implements std.Adapter;
+            implements = self.target |> std.test.implements std.Adapter;
             identity =
               self.values
               |> std.test.forAll "std.Adapter.identity" (
@@ -139,7 +141,7 @@
         })
       )
       <| {
-        adapt = std.Value.abstract std.Function;
+        adapt = std.Contract.abstract std.Function;
         mapInput = pre: self.adapt pre std.Function.id;
         mapOutput = post: self.adapt std.Function.id post;
       }
@@ -147,17 +149,18 @@
 
   Composable =
     std.document ''
-      Category / composable morphism trait (`id`, `pipe`), deriving `compose` and `chain`.
+      Composable morphism (`id`, `pipe`), deriving `compose` and `chain`.
     ''
+    <| std.alias [ "Category" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
           same = left: right: left == right;
 
           cases.std.Composable = {
-            conforms = self.target |> std.test.implements std.Composable;
+            implements = self.target |> std.test.implements std.Composable;
             leftIdentity =
               self.values
               |> std.test.forAll "std.Composable.leftIdentity" (
@@ -183,8 +186,8 @@
         })
       )
       <| {
-        id = std.Value.abstract std.Any;
-        pipe = std.Value.abstract std.Function;
+        id = std.Contract.abstract std.Any;
+        pipe = std.Contract.abstract std.Function;
 
         compose = prev: prev.pipe self;
         chain = list: list |> std.List.fold self.id (acc: next: acc.pipe next);

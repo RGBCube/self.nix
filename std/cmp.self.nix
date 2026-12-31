@@ -4,7 +4,7 @@ std.document ''
 ''
 <| std.define (
   self:
-  std.test.suite {
+  std.test {
     eq = 3 |> self.eq 3 |> std.test.ok;
     ne = 3 |> self.ne 4 |> std.test.ok;
     gt = 5 |> self.gt 3 |> std.test.ok;

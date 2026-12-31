@@ -2,16 +2,17 @@
 {
   Combinable =
     std.document ''
-      Associative binary combination trait (`a |> combine b`), deriving `concat` (on `std.List.NonEmpty`) and `times` (on `std.Integer.Positive`).
+      Associative binary combination (`a |> combine b`), deriving `concat` (on `std.List.NonEmpty`) and `times` (on `std.Integer.Positive`).
     ''
+    <| std.alias [ "Semigroup" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
 
           cases.std.Combinable = {
-            conforms = self.target |> std.test.implements std.Combinable;
+            implements = self.target |> std.test.implements std.Combinable;
             associativity =
               self.values
               |> std.test.forAllTriples "std.Combinable.associativity" (
@@ -25,13 +26,13 @@
         })
       )
       <| {
-        combine = std.Value.abstract std.Function;
+        combine = std.Contract.abstract std.Function;
 
-        concat = std.Function.of std.List.NonEmpty std.Any (
-          std.List.NonEmpty.reduce (acc: value: acc |> self.combine value)
+        concat = std.Function.Contract std.List.NonEmpty std.Any (
+          std.List.NonEmpty.reduce' (acc: value: acc |> self.combine value)
         );
 
-        times = std.Function.of std.Integer.Positive std.Function (
+        times = std.Function.Contract std.Integer.Positive std.Function (
           count: value:
           std.List.repeat (count |> std.Integer.sub 1) value
           |> std.List.fold value (acc: item: acc |> self.combine item)
@@ -43,14 +44,15 @@
     std.document ''
       Combinable with identity (`combinable-`): `empty` + associative `combine`, deriving `concat`, `when`, `times`, and `Dual`.
     ''
+    <| std.alias [ "Monoid" ]
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          combinable- = std.test.spec.of' std.Combinable;
+          combinable- = std.test.of' std.Combinable;
 
           cases.std.Reducible = {
-            conforms = self.target |> std.test.implements std.Reducible;
+            implements = self.target |> std.test.implements std.Reducible;
             leftIdentity =
               self.values
               |> std.test.forAll "std.Reducible.leftIdentity" (
@@ -73,7 +75,7 @@
       <| {
         combinable- = std.Combinable;
 
-        empty = std.Value.abstract std.Any;
+        empty = std.Contract.abstract std.Any;
         concat = list: list |> std.List.fold self.empty (acc: value: acc |> self.combine value);
         when = cond: value: cond |> std.Bool.branch value self.empty;
         times = count: value: std.List.repeat count value |> self.concat;
@@ -92,16 +94,16 @@
 
   Lattice =
     std.document ''
-      Bounded lattice trait (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` Reducible views.
+      Bounded lattice (`top`, `bottom`, `meet`, `join`, `lte`), deriving `gte`, `eq`, `meetAll`, `joinAll`, and `Meet`/`Join` Reducible views.
     ''
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          spec- = std.test.Spec;
+          test- = std.Test;
 
           cases.std.Lattice = {
-            conforms = self.target |> std.test.implements std.Lattice;
+            implements = self.target |> std.test.implements std.Lattice;
             topBound =
               self.values
               |> std.test.forAll "std.Lattice.topBound" (
@@ -184,11 +186,11 @@
         })
       )
       <| {
-        top = std.Value.abstract std.Any;
-        bottom = std.Value.abstract std.Any;
-        lte = std.Value.abstract std.Function;
-        meet = std.Value.abstract std.Function;
-        join = std.Value.abstract std.Function;
+        top = std.Contract.abstract std.Any;
+        bottom = std.Contract.abstract std.Any;
+        lte = std.Contract.abstract std.Function;
+        meet = std.Contract.abstract std.Function;
+        join = std.Contract.abstract std.Function;
 
         gte = right: left: right |> self.lte left;
         eq = right: left: left |> self.lte right |> std.Bool.and (right |> self.lte left);
@@ -215,23 +217,23 @@
 
   Numeric =
     std.document ''
-      Ordered commutative ring trait (`orderable-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Reducibles.
+      Ordered commutative ring (`orderable-`): `zero`, `one`, `add`, `mul`, `neg`, deriving `sub`, `abs`, `signum`, `sum`, `product`, and `Sum`/`Product` Reducibles.
     ''
     <| std.define (
       self:
-      std.test.spec (
+      std.test (
         std.define (self: {
-          orderable- = std.test.spec.of' std.Orderable;
+          orderable- = std.test.of' std.Orderable;
 
           cases.std.Numeric = {
-            conforms = self.target |> std.test.implements std.Numeric;
+            implements = self.target |> std.test.implements std.Numeric;
             sumReducible = {
-              reducible- = std.test.spec.of' std.Reducible;
+              reducible- = std.test.of' std.Reducible;
               target = self.target.Sum;
               inherit (self) values;
             };
             productReducible = {
-              reducible- = std.test.spec.of' std.Reducible;
+              reducible- = std.test.of' std.Reducible;
               target = self.target.Product;
               inherit (self) values;
             };
@@ -275,11 +277,11 @@
       <| {
         orderable- = std.Orderable;
 
-        zero = std.Value.abstract std.Any;
-        one = std.Value.abstract std.Any;
-        add = std.Value.abstract std.Function;
-        mul = std.Value.abstract std.Function;
-        neg = std.Value.abstract std.Function;
+        zero = std.Contract.abstract std.Any;
+        one = std.Contract.abstract std.Any;
+        add = std.Contract.abstract std.Function;
+        mul = std.Contract.abstract std.Function;
+        neg = std.Contract.abstract std.Function;
 
         sub = right: left: left |> self.add (self.neg right);
         abs = std.Function.applyIfBy (self.lt self.zero) self.neg;

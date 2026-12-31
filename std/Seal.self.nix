@@ -16,7 +16,7 @@ std.document ''
       _ = _: self.error;
     };
   in
-  std.test.suite {
+  std.test {
     roundtrip = self.seal 42 |> self.unseal |> std.test.eq (std.Option.Some 42);
     inheritedObjectIsFreshSelfObject =
       let
@@ -62,7 +62,7 @@ std.document ''
         })
         |> self.unseal
         |> std.test.eq std.Option.None;
-      directCallThrows = std.test.throws (self.seal 42 { });
+      directCallThrows = self.seal 42 { } |> std.test.throws;
     };
     lazyAndDeepSeqSafe =
       let
@@ -112,12 +112,12 @@ std.document ''
           (
             box:
             box
-            |> std.Value.lte std.Function
+            |> std.Contract.lte std.Function
             |> std.Bool.branch (
               box challenge
               |> org.nixos.nix.eval.try
               |> std.Option.filter (
-                result: (result |> std.Value.lte std.Attrs) && result ? response && result.response == response
+                result: (result |> std.Contract.lte std.Attrs) && result ? response && result.response == response
               )
               |> std.Option.map ({ payload, ... }: payload)
             ) std.Option.None

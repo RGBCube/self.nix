@@ -2,13 +2,14 @@
 std.document ''
   Optional value (`std.Option.Some` or `std.Option.None`, callable as `std.Option T`, `Chainable`, `FallbackEmpty`, `Filterable`, `Traversable`, `First`/`Last` Reducibles).
 ''
+<| std.alias [ "Maybe" ]
 <| std.define (
   self:
-  std.test.suite {
-    chainable- = std.test.spec.of' std.Chainable;
-    fallbackEmpty- = std.test.spec.of' std.FallbackEmpty;
-    filterable- = std.test.spec.of' std.Filterable;
-    traversable- = std.test.spec.of' std.Traversable;
+  std.test {
+    chainable- = std.test.of' std.Chainable;
+    fallbackEmpty- = std.test.of' std.FallbackEmpty;
+    filterable- = std.test.of' std.Filterable;
+    traversable- = std.test.of' std.Traversable;
 
     target = self;
     values = [
@@ -59,23 +60,33 @@ std.document ''
           (self.Some 9)
         ]
         |> std.test.eq (self.Some 7);
+      isSomeAndIsNone =
+        (self.Some 1 |> self.isSome)
+        && !(self.None |> self.isSome)
+        && (self.None |> self.isNone)
+        && !(self.Some 1 |> self.isNone)
+        |> std.test.ok;
       takeIfAndNot =
-        (5 |> self.takeIf (std.Integer.gt 0)) == self.Some 5
-        && (-1 |> self.takeIf (std.Integer.gt 0)) == self.None
-        && (5 |> self.takeIfNot (std.Integer.lt 0)) == self.Some 5
-        && (-1 |> self.takeIfNot (std.Integer.lt 0)) == self.None
+        (5 |> self.takeIf true) == self.Some 5
+        && (5 |> self.takeIf false) == self.None
+        && (5 |> self.takeIfNot false) == self.Some 5
+        && (5 |> self.takeIfNot true) == self.None
+        && (5 |> self.takeIfBy (std.Integer.gt 0)) == self.Some 5
+        && (-1 |> self.takeIfBy (std.Integer.gt 0)) == self.None
+        && (5 |> self.takeIfNotBy (std.Integer.lt 0)) == self.Some 5
+        && (-1 |> self.takeIfNotBy (std.Integer.lt 0)) == self.None
         |> std.test.ok;
     };
   }
   <|
-    std.Value.Parameterized (Option: Option std.Any) (
-      type:
+    std.Contract.Parameterized (Option: Option std.Any) (
+      value:
       std.Function.fix (
         Option:
-        std.Value.Variant { inherit (Option) Some None; }
+        std.Contract.Variant { inherit (Option) Some None; }
         // {
-          None = std.Value.Unit "std.Option.None";
-          Some = std.Value.Data "std.Option.Some" type;
+          None = std.Contract.Unit "std.Option.None";
+          Some = std.Contract.Data "std.Option.Some" value;
         }
       )
     )
@@ -88,6 +99,9 @@ std.document ''
       pure = self.Some;
       empty = self.None;
       filterMap = self.flatMap;
+
+      isSome = option: !(self.isEmpty option);
+      isNone = self.isEmpty;
 
       unwrap' = self.match {
         Some = std.Function.id;
@@ -102,11 +116,17 @@ std.document ''
         };
 
       unwrapOr =
-        default:
-        self.match {
-          Some = std.Function.id;
-          None = std.Function.const default;
-        };
+        std.alias [
+          "unwrapOrElse"
+          "fromMaybe"
+        ]
+        <| (
+          default:
+          self.match {
+            Some = std.Function.id;
+            None = std.Function.const default;
+          }
+        );
 
       map =
         fn:
@@ -116,11 +136,17 @@ std.document ''
         };
 
       mapOr =
-        default: fn:
-        self.match {
-          Some = fn;
-          None = std.Function.const default;
-        };
+        std.alias [
+          "mapOrElse"
+          "maybe"
+        ]
+        <| (
+          default: fn:
+          self.match {
+            Some = fn;
+            None = std.Function.const default;
+          }
+        );
 
       flatMap =
         fn:
@@ -141,13 +167,22 @@ std.document ''
         None = std.Function.const std.List.empty;
       };
 
-      takeIf = std.document "Returns `Some value` if `pred value` is true, else `None`." (
-        pred: value: pred value |> std.Bool.thenSome value
+      takeIf = std.document "Returns `Some value` if `cond` is true, else `None` (`value |> std.Option.takeIf cond`)." (
+        cond: value: cond |> std.Bool.thenSome value
       );
 
-      takeIfNot = std.document "Returns `Some value` if `pred value` is false, else `None`." (
-        pred: value: pred value |> std.Bool.not |> std.Bool.thenSome value
-      );
+      takeIfNot =
+        std.document "Returns `Some value` if `cond` is false, else `None` (`value |> std.Option.takeIfNot cond`)."
+          (cond: value: !cond |> std.Bool.thenSome value);
+
+      takeIfBy =
+        std.document "Returns `Some value` if `pred value` is true, else `None` (`value |> std.Option.takeIfBy pred`)."
+        <| std.alias [ "fromPredicate" ]
+        <| (pred: value: pred value |> std.Bool.thenSome value);
+
+      takeIfNotBy =
+        std.document "Returns `Some value` if `pred value` is false, else `None` (`value |> std.Option.takeIfNotBy pred`)."
+          (pred: value: pred value |> std.Bool.not |> std.Bool.thenSome value);
 
       or =
         other:
@@ -168,13 +203,6 @@ std.document ''
         self.match {
           Some = value: fn value |> applicable.map self.Some;
           None = std.Function.const (applicable.pure self.None);
-        };
-
-      and =
-        other:
-        self.match {
-          Some = std.Function.const other;
-          None = std.Function.const self.None;
         };
 
       xor =
@@ -206,8 +234,8 @@ std.document ''
         std.document "Left-biased `Option` Reducible (keeps the first `Some`)."
         <| std.define (
           self:
-          std.test.suite {
-            reducible- = std.test.spec.of' std.Reducible;
+          std.test {
+            reducible- = std.test.of' std.Reducible;
             target = self;
             values = [
               std.Option.None
@@ -226,8 +254,8 @@ std.document ''
         std.document "Right-biased `Option` Reducible (keeps the last `Some`)."
         <| std.define (
           self:
-          std.test.suite {
-            reducible- = std.test.spec.of' std.Reducible;
+          std.test {
+            reducible- = std.test.of' std.Reducible;
             target = self;
             values = [
               std.Option.None

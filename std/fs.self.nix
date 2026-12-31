@@ -1,11 +1,12 @@
 { std, org }:
 std.document ''
-  Anchored, capability-confined virtual filesystem (`File`, `Dir`, `file`, `dir`, `isFile`, `isDir`, `discover`).
+  Anchored, capability-confined virtual filesystem (`File`, `Dir`, `file`, `dir`, `kind`, `discover`).
 
   Directories are lazy Self objects whose slots are their child entries — no unanchored `/foo` paths,
-  no string path joining, and no upward `..`/`dirOf` escape. Host Nix directories mount into `std.Filesystem`
-  via `org.nixos.nix.Path.toFilesystem`.
+  no string path joining, and no upward `..`/`dirOf` escape. Host Nix directories mount into `std.fs`
+  via `org.nixos.nix.Path.toFs`.
 ''
+<| std.alias [ "Filesystem" ]
 <| std.define (
   self:
   let
@@ -56,15 +57,21 @@ std.document ''
       "notes.txt" = self.file {
         read = "hello\nworld\n";
       };
+      "lazy.txt" = self.file {
+        read = throw "must stay lazy on contract check";
+      };
     };
   in
-  std.test.suite {
-    fileAndDirPredicates =
-      self.isDir memTree
-      && !self.isFile memTree
-      && self.isFile memTree."notes.txt"
-      && !self.isDir memTree."notes.txt"
-      && self.isDir memTree.nested
+  std.test {
+    fileAndDirContracts =
+      (memTree |> std.Contract.lte self.Dir)
+      && !(memTree |> std.Contract.lte self.File)
+      && (memTree."notes.txt" |> std.Contract.lte self.File)
+      && !(memTree."notes.txt" |> std.Contract.lte self.Dir)
+      && (memTree."lazy.txt" |> std.Contract.lte self.File)
+      && (memTree.nested |> std.Contract.lte self.Dir)
+      && !(42 |> std.Contract.lte self.File)
+      && !(42 |> std.Contract.lte self.Dir)
       |> std.test.ok;
     fileReadHelpers =
       memTree."notes.txt".readTrimmed == "hello\nworld"
@@ -94,64 +101,71 @@ std.document ''
   <| {
     kind =
       std.document
-        "Metadata annotation tagging a `std.Filesystem` node's kind (`\"file\"` or `\"dir\"`)."
+        "Metadata annotation tagging a `std.fs` node's kind (`\"file\"` or `\"dir\"`)."
       <| {
         annotation- = std.Annotation;
       };
 
     File =
-      std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
+      std.document "Contract & prototype for a `std.fs` file (`read`, deriving `readTrimmed` and `readLines`)."
       <| self.kind "file"
-      <| std.define (self: {
-        read = std.Value.abstract std.String;
-        readTrimmed = std.atom (
-          let
-            content = self.read |> std.Value.check' std.String;
-          in
-          content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
-        );
-        readLines = std.atom (self.read |> std.Value.check' std.String |> std.String.lines);
-      });
+      <| {
+        contract- = std.Contract.Refine "std.fs.File" (
+          node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "file")
+        ) std.Any;
+
+        prototype- = std.define (fileSelf: {
+          read = std.Contract.abstract std.String;
+          readTrimmed = std.atom (
+            fileSelf.read == std.Contract.Abstract
+            |> std.Bool.branch std.Contract.Abstract (
+              let
+                content = fileSelf.read |> std.Contract.check' std.String;
+              in
+              content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
+            )
+          );
+          readLines = std.atom (
+            fileSelf.read == std.Contract.Abstract
+            |> std.Bool.branch std.Contract.Abstract (
+              fileSelf.read |> std.Contract.check' std.String |> std.String.lines
+            )
+          );
+        });
+      };
 
     Dir =
-      std.document "Prototype for an anchored `std.Filesystem` directory whose regular slots are its child entries."
+      std.document "Contract for an anchored `std.fs` directory whose regular slots are its child entries."
       <| self.kind "dir"
-      <| { };
+      <| {
+        contract- = std.Contract.Refine "std.fs.Dir" (
+          node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "dir")
+        ) std.Any;
+      };
 
     file =
-      std.document "Constructs a lazy `std.Filesystem.File` object from `{ read; ... }` (idempotent)."
+      std.document "Constructs a lazy `std.fs.File` object from `{ read; ... }` (idempotent)."
         (
-          std.Function.applyIfNotBy self.isFile (
+          std.Function.applyIfNotBy (node: std.object.is node && (node |> std.Contract.lte self.File)) (
             spec:
             std.object (
-              self.kind "file" <| ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
+              self.kind "file" <| ({ file- = self.File.prototype-; } // (spec |> std.Attrs.map std.atom))
             )
           )
         );
 
     dir =
       std.document
-        "Constructs a lazy, anchored `std.Filesystem.Dir` object from `{ <name> = <File | Dir>; }` (idempotent)."
+        "Constructs a lazy, anchored `std.fs.Dir` object from `{ <name> = <File | Dir>; }` (idempotent)."
         (
-          std.Function.applyIfNotBy self.isDir (
-            entries:
-            std.object (
-              self.kind "dir" <| ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
-            )
+          std.Function.applyIfNotBy (node: std.object.is node && (node |> std.Contract.lte self.Dir)) (
+            entries: std.object (self.kind "dir" <| (entries |> std.Attrs.map std.atom))
           )
         );
 
-    isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
-      node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "file")
-    );
-
-    isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
-      node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "dir")
-    );
-
     discover =
       std.document ''
-        Lazily discovers a `std.Filesystem.Dir` tree of `self`-delimited Nix files (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`) into a Self object hierarchy.
+        Lazily discovers a `std.fs.Dir` tree of `self`-delimited Nix files (`self.nix`, `self.<label>.nix`, `<path>.self.<label>.nix`) into a Self object hierarchy.
         Skips dotfiles (`.*`), plain `.nix` files without a `self` segment, and empty directories.
       ''
       <| std.kernel.discover.walkWith {
@@ -165,14 +179,16 @@ std.document ''
             { name, value }:
             std.Option.anyOf [
               (
-                self.isDir value
+                value
+                |> std.Contract.lte self.Dir
                 |> std.Bool.thenSome {
                   inherit name value;
                   kind = "directory";
                 }
               )
               (
-                self.isFile value
+                value
+                |> std.Contract.lte self.File
                 |> std.Bool.thenSome {
                   inherit name value;
                   kind = "file";

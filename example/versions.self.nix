@@ -25,7 +25,7 @@ let
 in
 std.define (
   self:
-  std.test.suite {
+  std.test {
     sorted =
       self.sorted
       |> std.List.map org.semver.Version.display
@@ -57,7 +57,7 @@ std.define (
         minor = 2;
         patch = 1;
       }
-      |> org.semver.Version.range {
+      |> org.semver.Version.rangeInclusive {
         major = 1;
         minor = 2;
         patch = 3;
