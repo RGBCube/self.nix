@@ -80,13 +80,13 @@
     );
 
   Foldable =
-    std.document ''
-      Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldReducible`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.
-    ''
-    <| std.define (
+    std.kernel.expression.metadata {
+      std.document = "Foldable container trait (`fold` / `foldMap`), deriving `foldMap`, `foldReducible`, `toList`, `length`, `isEmpty`, `any`, `all`, `contains`, `find`.";
+    }
+    <| std.kernel.expression.define (
       self:
-      std.test.spec (
-        std.define (self: {
+      std.kernel.expression.metadata {
+        std.test.spec = std.define (self: {
           spec- = std.test.Spec;
           fn1 = std.Value.abstract std.Function;
 
@@ -113,13 +113,13 @@
                 container |> self.target.isEmpty |> std.cmp.eq (container |> self.target.toList |> std.List.isEmpty)
               );
           };
-        })
-      )
+        });
+      }
       <| {
         fold = std.Value.abstract std.Function;
 
         foldMap =
-          std.metadata { std.Value.requires = std.Function; }
+          std.Value.requires std.Function
           <| (
             reducible: fn: container:
             container |> self.fold reducible.empty (acc: item: acc |> reducible.combine (fn item))

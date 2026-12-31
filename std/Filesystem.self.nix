@@ -92,9 +92,16 @@ std.document ''
     discoverEmptyDir = self.discover memTree.emptyDir |> std.test.eq std.merge.empty;
   }
   <| {
+    kind =
+      std.document
+        "Metadata annotation tagging a `std.Filesystem` node's kind (`\"file\"` or `\"dir\"`)."
+      <| {
+        annotation- = std.Annotation;
+      };
+
     File =
       std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
-      <| std.metadata { std.Filesystem.kind = "file"; }
+      <| self.kind "file"
       <| std.define (self: {
         read = std.Value.abstract std.String;
         readTrimmed = std.atom (
@@ -108,7 +115,7 @@ std.document ''
 
     Dir =
       std.document "Prototype for an anchored `std.Filesystem` directory whose regular slots are its child entries."
-      <| std.metadata { std.Filesystem.kind = "dir"; }
+      <| self.kind "dir"
       <| { };
 
     file =
@@ -117,8 +124,7 @@ std.document ''
           std.Function.applyIfNotBy self.isFile (
             spec:
             std.object (
-              std.metadata { std.Filesystem.kind = "file"; }
-              <| ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
+              self.kind "file" <| ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
             )
           )
         );
@@ -130,24 +136,17 @@ std.document ''
           std.Function.applyIfNotBy self.isDir (
             entries:
             std.object (
-              std.metadata { std.Filesystem.kind = "dir"; }
-              <| ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
+              self.kind "dir" <| ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
             )
           )
         );
 
     isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
-      node:
-      node
-      |> std.metadata.of
-      |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "file")
+      node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "file")
     );
 
     isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
-      node:
-      node
-      |> std.metadata.of
-      |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "dir")
+      node: node |> self.kind.of |> std.cmp.eq (std.Option.Some "dir")
     );
 
     discover =

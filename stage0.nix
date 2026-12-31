@@ -247,7 +247,7 @@ directory:
       std.Path = {
         root = std.List.empty;
         display = path: [ "$" ] ++ path |> std.String.join ".";
-        of = value: value |> std.kernel.metadataOf |> std.Option.map (meta: meta.std.object.path);
+        of = std.kernel.pathOf;
         of' = value: std.Path.of value |> std.Option.expect' "std.Path.of': expected an object";
       };
 
@@ -590,6 +590,11 @@ directory:
             value:
             std.kernel.metadataOf value |> std.Option.expect' "std.kernel.metadataOf': expected an object";
 
+          pathOf = value: value |> metadata.private |> std.Option.map ({ path, ... }: path);
+
+          pathOf' =
+            value: std.kernel.pathOf value |> std.Option.expect' "std.kernel.pathOf': expected an object";
+
           object =
             definition:
             let
@@ -865,7 +870,7 @@ directory:
                 // parentViews
                 // metadata.attach {
                   private = {
-                    inherit identity definitions;
+                    inherit identity definitions path;
                     root.identity = rootIdentity;
                   };
                   public = evaluateMetadata path (
@@ -902,7 +907,7 @@ directory:
             in
             evaluateObject rootIdentity std.Path.root (definition |> std.kernel.definition.flatten { });
 
-          moduleScope = std.kernel.expression.atom (
+          __moduleScope = std.kernel.expression.atom (
             let
               deny = name: throw "self.nix: ambient '${name}' is disabled in modules; use std";
             in
@@ -950,7 +955,7 @@ directory:
                       };
                     }
                   );
-                load = filePath: builtins.scopedImport std.kernel.moduleScope.value filePath;
+                load = filePath: builtins.scopedImport std.kernel.__moduleScope.value filePath;
               }
             )
             // {

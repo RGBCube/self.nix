@@ -105,7 +105,7 @@ in
         in
         std.document.of sandbox.metadataDoc == std.Option.Some "Custom doc"
         && metadata.org.example.tag == "v1"
-        && slots.slot.metadata.org.markdown.documentation == "Slot A"
+        && slots.slot.metadata.std.document == "Slot A"
         && !slots.pruned ? metadata
         # Child object metadata lives only on `child.__metadata`, not duplicated on the parent's slot entry:
         && !slots.nested ? metadata

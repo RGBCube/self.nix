@@ -219,7 +219,7 @@ std.document ''
                       inherit name;
                       value = std.Filesystem.file {
                         read = self.read filePath;
-                        load = std.__builtins.scopedImport std.kernel.moduleScope filePath;
+                        load = std.__builtins.scopedImport std.kernel.__moduleScope filePath;
                       };
                     };
                 }

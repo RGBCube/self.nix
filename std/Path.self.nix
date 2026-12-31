@@ -199,7 +199,7 @@ std.document ''
 
     of =
       std.document "Returns the root-relative path (`Option Path`) of an object (`None` for non-objects)."
-        (value: value |> std.metadata.of |> std.Option.map (metadata: metadata.std.object.path));
+        std.kernel.pathOf;
     of' =
       std.document "Returns the root-relative path (`Path`) of an object, throwing on non-objects."
         (value: value |> self.of |> std.Option.expect' "std.Path.of': expected an object");

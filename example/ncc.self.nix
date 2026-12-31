@@ -1,28 +1,37 @@
 # Self-hosted mini-`ncc` demo (domain traits, partial overrides, CoW `MOUNT` via parent delegation,
-# and purely local `buildsOf`/`runsOf` metadata aggregators — zero global root leakage!).
+# and purely local `buildsOf`/`runsOf` `std.Annotation.aggregate`ors — zero global root leakage!).
 { std }:
 let
-  buildsOf = std.aggregate {
-    select = metadata: metadata ? org.nixos.build |> std.Bool.thenSome metadata.org.nixos.build;
-    combine = keyPath: items: {
-      kind = "build-farm";
-      key = keyPath |> std.String.join ".";
-      inherit items;
-    };
-  };
+  buildsOf =
+    workspace:
+    workspace
+    |> workspace.org.nixos.build.aggregate (
+      keyPath: items: {
+        kind = "build-farm";
+        key = keyPath |> std.String.join ".";
+        inherit items;
+      }
+    );
 
-  runsOf = std.aggregate {
-    select = metadata: metadata ? org.nixos.run |> std.Bool.thenSome metadata.org.nixos.run;
-    combine = keyPath: items: {
-      kind = "run-sequence";
-      key = keyPath |> std.String.join ".";
-      inherit items;
-    };
-  };
+  runsOf =
+    workspace:
+    workspace
+    |> workspace.org.nixos.run.aggregate (
+      keyPath: items: {
+        kind = "run-sequence";
+        key = keyPath |> std.String.join ".";
+        inherit items;
+      }
+    );
 
   # Local mini-`ncc` workspace evaluated with `std.object` + parent delegation overlay.
   baseWorkspace = std.object (
     std.define (workspace: {
+      org.nixos = {
+        build.annotation- = std.Annotation;
+        run.annotation- = std.Annotation;
+      };
+
       org.age-encryption.secret =
         std.document ''
           Reusable trait for age-encrypted secrets.
@@ -41,10 +50,10 @@ let
           }";
 
           verify =
-            std.metadata { org.nixos.build.org.age-encryption.verify = true; }
+            workspace.org.nixos.build { org.age-encryption.verify = true; }
             <| std.merge.when self.enable "verify-secret(${self.name})";
           rekey =
-            std.metadata { org.nixos.run.org.age-encryption.rekey = true; }
+            workspace.org.nixos.run { org.age-encryption.rekey = true; }
             <| std.merge.when self.enable "rekey-secret(${self.name})";
         });
 
@@ -75,30 +84,30 @@ let
           hash = "sha256-SOMEHASH-OF-0.54-WAS-NOT-OVERRIDEN";
         };
         package = "ktfmt-${self.release.version} (${self.release.hash})";
-        fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-ktfmt-${self.release.version}";
+        fmt = workspace.org.nixos.build { std.fmt = true; } <| "fmt-ktfmt-${self.release.version}";
         update.release =
-          std.metadata { org.nixos.run.std.update.source.release = true; }
+          workspace.org.nixos.run { std.update.source.release = true; }
           <| "update-ktfmt-from-${self.release.version}";
       });
 
       org.rust-lang = {
         cargo.update =
-          std.metadata {
-            org.nixos.run.std.update.source.cargo = true;
-            org.nixos.run.org.rust-lang.cargo.update = true;
+          workspace.org.nixos.run {
+            std.update.source.cargo = true;
+            org.rust-lang.cargo.update = true;
           }
           <| "update-cargo-lock";
-        fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-rust";
+        fmt = workspace.org.nixos.build { std.fmt = true; } <| "fmt-rust";
       };
 
-      com.deno.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-deno";
-      org.nixos.nix.fmt = std.metadata { org.nixos.build.std.fmt = true; } <| "fmt-nix";
+      com.deno.fmt = workspace.org.nixos.build { std.fmt = true; } <| "fmt-deno";
+      org.nixos.nix.fmt = workspace.org.nixos.build { std.fmt = true; } <| "fmt-nix";
       org.nixos.nixpkgs = {
         source = {
           ref = "github:NixOS/nixpkgs/nixos-unstable";
           rev = "08188e722768";
         };
-        update.flake = std.metadata { org.nixos.run.std.update.source.flake = true; } <| "update-nixpkgs";
+        update.flake = workspace.org.nixos.run { std.update.source.flake = true; } <| "update-nixpkgs";
       };
 
       # Self-hosted CoW `MOUNT` using an isolated `std.object` root (zero host-lobby leakage!)
@@ -112,9 +121,9 @@ let
               computer.helium = std.define (self: {
                 package = "helium-browser-1.0 (nixpkgs=${mounted.org.nixos.nixpkgs.source.rev})";
                 version = "1.0";
-                check = std.metadata { org.nixos.build.std.check = true; } <| "check-helium-${self.version}";
+                check = workspace.org.nixos.build { std.check = true; } <| "check-helium-${self.version}";
                 update.flake =
-                  std.metadata { org.nixos.run.std.update.source.flake = true; }
+                  workspace.org.nixos.run { std.update.source.flake = true; }
                   <| "WRONG: mutate /nix/store/fake-helium";
               });
             })
@@ -147,8 +156,7 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    (std.metadata.of' workspace.be.rgbcu.secret.wifi)
-    .std.object.slots.recipients.metadata.org.markdown.documentation
+    (std.metadata.of' workspace.be.rgbcu.secret.wifi).std.object.slots.recipients.metadata.std.document
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
   ownDocAbsent = std.document.of workspace.be.rgbcu.secret.wifi |> std.test.eq std.Option.None;
   verifyAggregated =

@@ -1330,10 +1330,16 @@ in
 
         Abstract = abstractUnit;
 
+        requires =
+          std.document "Metadata annotation declaring a required slot schema (`std.Value.requires schema`)."
+          <| {
+            annotation- = std.Annotation;
+          };
+
         abstract =
           std.document
-            "Declares a required abstract trait slot carrying `std.Value.requires = schema` in metadata."
-            (schema: std.metadata { std.Value.requires = schema; } <| abstractUnit);
+            "Declares a required abstract trait slot carrying `std.Value.requires schema` in metadata."
+            (schema: self.requires schema <| abstractUnit);
 
         interfaceOf =
           interface:
@@ -1341,17 +1347,8 @@ in
           |> std.metadata.of
           |> std.Option.mapOr interface (
             metadata:
-            let
-              fields =
-                metadata.std.object.slots
-                |> std.Attrs.filterMap (
-                  slot:
-                  slot ? metadata && slot.metadata ? std.Value.requires
-                  |> std.Bool.thenSome slot.metadata.std.Value.requires
-                );
-            in
             self.Attrs {
-              inherit fields;
+              fields = metadata.std.object.slots |> std.Attrs.filterMap self.requires.ofSlot;
               rest = anyNode;
             }
           );
