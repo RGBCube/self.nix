@@ -59,6 +59,8 @@ std.document ''
         );
     parse' =
       text:
-      text |> self.parse |> std.Option.expect' "std.Float.parse': invalid float '${std.Value.describe text}'";
+      text
+      |> self.parse
+      |> std.Option.expect' "std.Float.parse': invalid float '${std.Value.describe text}'";
   }
 )

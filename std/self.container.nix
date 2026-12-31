@@ -7,53 +7,51 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-            filterFn1 = value: self.pred value |> std.Bool.thenSome (self.fn1 value);
-            filterFn2 = value: self.pred value |> std.Bool.thenSome (self.fn2 value);
-          in
-          {
-            producer- = (std.metadataOf' std.Producer).std.test.spec;
-            pred = std.Value.abstract std.Function;
+        std.object (self: {
+          producer- = (std.metadataOf' std.Producer).std.test.spec;
+          pred = std.Value.abstract std.Function;
+          __filterFn1 = value: self.pred value |> std.Bool.thenSome (self.fn1 value);
+          __filterFn2 = value: self.pred value |> std.Bool.thenSome (self.fn2 value);
 
-            cases.std.Filterable = {
-              conforms = target |> std.test.implements std.Filterable;
-              identity =
-                self.values
-                |> std.test.forAll "std.Filterable.identity" (
-                  value: (value |> target.filterMap std.Option.Some) |> std.cmp.eq value
-                );
-              mapConsistency =
-                self.values
-                |> std.test.forAll "std.Filterable.mapConsistency" (
-                  value:
-                  (value |> target.filterMap (item: std.Option.Some (self.fn1 item)))
-                  |> std.cmp.eq (value |> target.map self.fn1)
-                );
-              filterConsistency =
-                self.values
-                |> std.test.forAll "std.Filterable.filterConsistency" (
-                  value:
-                  (value |> target.filter self.pred)
-                  |> std.cmp.eq (value |> target.filterMap (item: self.pred item |> std.Bool.thenSome item))
-                );
-              compactConsistency =
-                self.values
-                |> std.test.forAll "std.Filterable.compactConsistency" (
-                  value: (value |> target.map std.Option.Some |> target.compact) |> std.cmp.eq value
-                );
-              composition =
-                self.values
-                |> std.test.forAll "std.Filterable.composition" (
-                  value:
-                  (value |> target.filterMap (item: filterFn2 item |> std.Option.flatMap filterFn1))
-                  |> std.cmp.eq (value |> target.filterMap filterFn2 |> target.filterMap filterFn1)
-                );
-            };
-          }
-        )
+          cases.std.Filterable = {
+            conforms = self.target |> std.test.implements std.Filterable;
+            identity =
+              self.values
+              |> std.test.forAll "std.Filterable.identity" (
+                value: (value |> self.target.filterMap std.Option.Some) |> std.cmp.eq value
+              );
+            mapConsistency =
+              self.values
+              |> std.test.forAll "std.Filterable.mapConsistency" (
+                value:
+                (value |> self.target.filterMap (item: std.Option.Some (self.fn1 item)))
+                |> std.cmp.eq (value |> self.target.map self.fn1)
+              );
+            filterConsistency =
+              self.values
+              |> std.test.forAll "std.Filterable.filterConsistency" (
+                value:
+                (value |> self.target.filter self.pred)
+                |> std.cmp.eq (value |> self.target.filterMap (item: self.pred item |> std.Bool.thenSome item))
+              );
+            compactConsistency =
+              self.values
+              |> std.test.forAll "std.Filterable.compactConsistency" (
+                value: (value |> self.target.map std.Option.Some |> self.target.compact) |> std.cmp.eq value
+              );
+            composition =
+              self.values
+              |> std.test.forAll "std.Filterable.composition" (
+                value:
+                (
+                  value |> self.target.filterMap (item: self.__filterFn2 item |> std.Option.flatMap self.__filterFn1)
+                )
+                |> std.cmp.eq (
+                  value |> self.target.filterMap self.__filterFn2 |> self.target.filterMap self.__filterFn1
+                )
+              );
+          };
+        })
       )
       <| {
         producer- = std.Producer;
@@ -83,39 +81,34 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
-            fn1 = std.Value.abstract std.Function;
+        std.object (self: {
+          spec- = std.test.Spec;
+          fn1 = std.Value.abstract std.Function;
 
-            cases.std.Foldable = {
-              conforms = target |> std.test.implements std.Foldable;
-              foldMapConsistency =
-                self.values
-                |> std.test.forAll "std.Foldable.foldMap" (
-                  container:
-                  (container |> target.foldMap std.List (item: [ (self.fn1 item) ]))
-                  |> std.cmp.eq (container |> target.toList |> std.List.map self.fn1)
-                );
-              lengthConsistency =
-                self.values
-                |> std.test.forAll "std.Foldable.length" (
-                  container:
-                  (container |> target.length) |> std.cmp.eq (container |> target.toList |> std.List.length)
-                );
-              isEmptyConsistency =
-                self.values
-                |> std.test.forAll "std.Foldable.isEmpty" (
-                  container:
-                  (container |> target.isEmpty) |> std.cmp.eq (container |> target.toList |> std.List.isEmpty)
-                );
-            };
-          }
-        )
+          cases.std.Foldable = {
+            conforms = self.target |> std.test.implements std.Foldable;
+            foldMapConsistency =
+              self.values
+              |> std.test.forAll "std.Foldable.foldMap" (
+                container:
+                (container |> self.target.foldMap std.List (item: [ (self.fn1 item) ]))
+                |> std.cmp.eq (container |> self.target.toList |> std.List.map self.fn1)
+              );
+            lengthConsistency =
+              self.values
+              |> std.test.forAll "std.Foldable.length" (
+                container:
+                (container |> self.target.length) |> std.cmp.eq (container |> self.target.toList |> std.List.length)
+              );
+            isEmptyConsistency =
+              self.values
+              |> std.test.forAll "std.Foldable.isEmpty" (
+                container:
+                (container |> self.target.isEmpty)
+                |> std.cmp.eq (container |> self.target.toList |> std.List.isEmpty)
+              );
+          };
+        })
       )
       <| {
         fold = std.Value.abstract std.Function;
@@ -151,25 +144,20 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            producer- = (std.metadataOf' std.Producer).std.test.spec;
-            foldable- = (std.metadataOf' std.Foldable).std.test.spec;
+        std.object (self: {
+          producer- = (std.metadataOf' std.Producer).std.test.spec;
+          foldable- = (std.metadataOf' std.Foldable).std.test.spec;
 
-            cases.std.Traversable = {
-              conforms = target |> std.test.implements std.Traversable;
-              identity =
-                self.values
-                |> std.test.forAll "std.Traversable.identity" (
-                  container: (container |> target.traverse std.Id std.Id.pure) |> std.cmp.eq (std.Id.pure container)
-                );
-            };
-          }
-        )
+          cases.std.Traversable = {
+            conforms = self.target |> std.test.implements std.Traversable;
+            identity =
+              self.values
+              |> std.test.forAll "std.Traversable.identity" (
+                container:
+                (container |> self.target.traverse std.Id std.Id.pure) |> std.cmp.eq (std.Id.pure container)
+              );
+          };
+        })
       )
       <| {
         producer- = std.Producer;
@@ -190,37 +178,32 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        std.object (self: {
+          traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
-            cases.std.IndexedTraversable = {
-              conforms = target |> std.test.implements std.IndexedTraversable;
-              identity =
-                self.values
-                |> std.test.forAll "std.IndexedTraversable.identity" (
-                  container:
-                  (container |> target.itraverse std.Id (_: std.Id.pure)) |> std.cmp.eq (std.Id.pure container)
-                );
-              imapConsistency =
-                self.values
-                |> std.test.forAll "std.IndexedTraversable.imap" (
-                  container: (container |> target.imap (_: self.fn1)) |> std.cmp.eq (container |> target.map self.fn1)
-                );
-              itoListConsistency =
-                self.values
-                |> std.test.forAll "std.IndexedTraversable.itoList" (
-                  container:
-                  (container |> target.itoList |> std.List.map ({ value, ... }: value))
-                  |> std.cmp.eq (container |> target.toList)
-                );
-            };
-          }
-        )
+          cases.std.IndexedTraversable = {
+            conforms = self.target |> std.test.implements std.IndexedTraversable;
+            identity =
+              self.values
+              |> std.test.forAll "std.IndexedTraversable.identity" (
+                container:
+                (container |> self.target.itraverse std.Id (_: std.Id.pure)) |> std.cmp.eq (std.Id.pure container)
+              );
+            imapConsistency =
+              self.values
+              |> std.test.forAll "std.IndexedTraversable.imap" (
+                container:
+                (container |> self.target.imap (_: self.fn1)) |> std.cmp.eq (container |> self.target.map self.fn1)
+              );
+            itoListConsistency =
+              self.values
+              |> std.test.forAll "std.IndexedTraversable.itoList" (
+                container:
+                (container |> self.target.itoList |> std.List.map ({ value, ... }: value))
+                |> std.cmp.eq (container |> self.target.toList)
+              );
+          };
+        })
       )
       <| {
         traversable- = std.Traversable;

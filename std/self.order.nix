@@ -7,38 +7,33 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
+        std.object (self: {
+          spec- = std.test.Spec;
 
-            cases.std.Equatable = {
-              conforms = target |> std.test.implements std.Equatable;
-              reflexivity =
-                self.values |> std.test.forAll "std.Equatable.reflexivity" (value: value |> target.eq value);
-              symmetry =
-                self.values
-                |> std.test.forAllPairs "std.Equatable.symmetry" (
-                  left: right: (left |> target.eq right) |> std.cmp.eq (right |> target.eq left)
-                );
-              transitivity =
-                self.values
-                |> std.test.forAllTriples "std.Equatable.transitivity" (
-                  first: second: third:
-                  ((first |> target.eq second) |> std.Bool.and (second |> target.eq third) |> std.Bool.not)
-                  |> std.Bool.or (first |> target.eq third)
-                );
-              negation =
-                self.values
-                |> std.test.forAllPairs "std.Equatable.negation" (
-                  left: right: (left |> target.ne right) |> std.cmp.eq (left |> target.eq right |> std.Bool.not)
-                );
-            };
-          }
-        )
+          cases.std.Equatable = {
+            conforms = self.target |> std.test.implements std.Equatable;
+            reflexivity =
+              self.values |> std.test.forAll "std.Equatable.reflexivity" (value: value |> self.target.eq value);
+            symmetry =
+              self.values
+              |> std.test.forAllPairs "std.Equatable.symmetry" (
+                left: right: (left |> self.target.eq right) |> std.cmp.eq (right |> self.target.eq left)
+              );
+            transitivity =
+              self.values
+              |> std.test.forAllTriples "std.Equatable.transitivity" (
+                first: second: third:
+                ((first |> self.target.eq second) |> std.Bool.and (second |> self.target.eq third) |> std.Bool.not)
+                |> std.Bool.or (first |> self.target.eq third)
+              );
+            negation =
+              self.values
+              |> std.test.forAllPairs "std.Equatable.negation" (
+                left: right:
+                (left |> self.target.ne right) |> std.cmp.eq (left |> self.target.eq right |> std.Bool.not)
+              );
+          };
+        })
       )
       <| {
         eq = std.Value.abstract std.Function;
@@ -157,49 +152,46 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            equatable- = (std.metadataOf' std.Equatable).std.test.spec;
+        std.object (self: {
+          equatable- = (std.metadataOf' std.Equatable).std.test.spec;
 
-            cases.std.Orderable = {
-              conforms = target |> std.test.implements std.Orderable;
-              antisymmetry =
-                self.values
-                |> std.test.forAllPairs "std.Orderable.antisymmetry" (
-                  left: right:
-                  (left |> target.compare right) |> std.cmp.eq (right |> target.compare left |> std.Ordering.invert)
-                );
-              eqConsistency =
-                self.values
-                |> std.test.forAllPairs "std.Orderable.eqConsistency" (
-                  left: right:
-                  (left |> target.eq right)
-                  |> std.cmp.eq ((left |> target.compare right) |> std.cmp.eq std.Ordering.Equal)
-                );
-              totality =
-                self.values
-                |> std.test.forAllPairs "std.Orderable.totality" (
-                  left: right: (left |> target.lte right) |> std.Bool.or (right |> target.lte left)
-                );
-              transitivity =
-                self.values
-                |> std.test.forAllTriples "std.Orderable.transitivity" (
-                  first: second: third:
-                  ((first |> target.lte second) |> std.Bool.and (second |> target.lte third) |> std.Bool.not)
-                  |> std.Bool.or (first |> target.lte third)
-                );
-              sortIsSorted =
-                self.values
-                |> target.sort
-                |> target.isSorted
-                |> std.test.ok;
-            };
-          }
-        )
+          cases.std.Orderable = {
+            conforms = self.target |> std.test.implements std.Orderable;
+            antisymmetry =
+              self.values
+              |> std.test.forAllPairs "std.Orderable.antisymmetry" (
+                left: right:
+                (left |> self.target.compare right)
+                |> std.cmp.eq (right |> self.target.compare left |> std.Ordering.invert)
+              );
+            eqConsistency =
+              self.values
+              |> std.test.forAllPairs "std.Orderable.eqConsistency" (
+                left: right:
+                (left |> self.target.eq right)
+                |> std.cmp.eq ((left |> self.target.compare right) |> std.cmp.eq std.Ordering.Equal)
+              );
+            totality =
+              self.values
+              |> std.test.forAllPairs "std.Orderable.totality" (
+                left: right: (left |> self.target.lte right) |> std.Bool.or (right |> self.target.lte left)
+              );
+            transitivity =
+              self.values
+              |> std.test.forAllTriples "std.Orderable.transitivity" (
+                first: second: third:
+                (
+                  (first |> self.target.lte second) |> std.Bool.and (second |> self.target.lte third) |> std.Bool.not
+                )
+                |> std.Bool.or (first |> self.target.lte third)
+              );
+            sortIsSorted =
+              self.values
+              |> self.target.sort
+              |> self.target.isSorted
+              |> std.test.ok;
+          };
+        })
       )
       <| {
         equatable- = std.Equatable;
@@ -270,26 +262,22 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            orderable- = (std.metadataOf' std.Orderable).std.test.spec;
+        std.object (self: {
+          orderable- = (std.metadataOf' std.Orderable).std.test.spec;
 
-            cases.std.Bounded = {
-              conforms = target |> std.test.implements std.Bounded;
-              minIsLeast =
-                self.values
-                |> std.test.forAll "std.Bounded.minIsLeast" (value: target.minBound |> target.lte value);
-              maxIsGreatest =
-                self.values
-                |> std.test.forAll "std.Bounded.maxIsGreatest" (value: value |> target.lte target.maxBound);
-              boundsOrdered = (target.minBound |> target.lte target.maxBound) |> std.test.ok;
-            };
-          }
-        )
+          cases.std.Bounded = {
+            conforms = self.target |> std.test.implements std.Bounded;
+            minIsLeast =
+              self.values
+              |> std.test.forAll "std.Bounded.minIsLeast" (value: self.target.minBound |> self.target.lte value);
+            maxIsGreatest =
+              self.values
+              |> std.test.forAll "std.Bounded.maxIsGreatest" (
+                value: value |> self.target.lte self.target.maxBound
+              );
+            boundsOrdered = (self.target.minBound |> self.target.lte self.target.maxBound) |> std.test.ok;
+          };
+        })
       )
       <| {
         orderable- = std.Orderable;
@@ -306,45 +294,39 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            orderable- = (std.metadataOf' std.Orderable).std.test.spec;
+        std.object (self: {
+          orderable- = (std.metadataOf' std.Orderable).std.test.spec;
 
-            cases.std.Steppable = {
-              conforms = target |> std.test.implements std.Steppable;
-              nextPrev =
-                self.values
-                |> std.test.forAll "std.Steppable.nextPrev" (
-                  value:
-                  value
-                  |> target.next
-                  |> std.Option.all (nextValue: (nextValue |> target.prev) |> std.cmp.eq (std.Option.Some value))
-                );
-              prevNext =
-                self.values
-                |> std.test.forAll "std.Steppable.prevNext" (
-                  value:
-                  value
-                  |> target.prev
-                  |> std.Option.all (prevValue: (prevValue |> target.next) |> std.cmp.eq (std.Option.Some value))
-                );
-              nextIncreases =
-                self.values
-                |> std.test.forAll "std.Steppable.nextIncreases" (
-                  value: value |> target.next |> std.Option.all (nextValue: value |> target.lt nextValue)
-                );
-              prevDecreases =
-                self.values
-                |> std.test.forAll "std.Steppable.prevDecreases" (
-                  value: value |> target.prev |> std.Option.all (prevValue: prevValue |> target.lt value)
-                );
-            };
-          }
-        )
+          cases.std.Steppable = {
+            conforms = self.target |> std.test.implements std.Steppable;
+            nextPrev =
+              self.values
+              |> std.test.forAll "std.Steppable.nextPrev" (
+                value:
+                value
+                |> self.target.next
+                |> std.Option.all (nextValue: (nextValue |> self.target.prev) |> std.cmp.eq (std.Option.Some value))
+              );
+            prevNext =
+              self.values
+              |> std.test.forAll "std.Steppable.prevNext" (
+                value:
+                value
+                |> self.target.prev
+                |> std.Option.all (prevValue: (prevValue |> self.target.next) |> std.cmp.eq (std.Option.Some value))
+              );
+            nextIncreases =
+              self.values
+              |> std.test.forAll "std.Steppable.nextIncreases" (
+                value: value |> self.target.next |> std.Option.all (nextValue: value |> self.target.lt nextValue)
+              );
+            prevDecreases =
+              self.values
+              |> std.test.forAll "std.Steppable.prevDecreases" (
+                value: value |> self.target.prev |> std.Option.all (prevValue: prevValue |> self.target.lt value)
+              );
+          };
+        })
       )
       <| {
         orderable- = std.Orderable;

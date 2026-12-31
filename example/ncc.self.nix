@@ -36,11 +36,9 @@ let
             <| (self.rawRecipients |> std.List.unique |> std.Value.check' (std.List std.String));
           ciphertext = "";
 
-          edit =
-            let
-              ciphertext = self.ciphertext |> std.Value.check' std.String;
-            in
-            "rage --decrypt [${ciphertext}] --recipients ${self.recipients |> std.String.join ","}";
+          edit = "rage --decrypt [${self.ciphertext |> std.Value.check' std.String}] --recipients ${
+            self.recipients |> std.String.join ","
+          }";
 
           verify =
             std.metadata { org.nixos.build.org.age-encryption.verify = true; }
@@ -149,7 +147,8 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    ((std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation)
+    ((std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation
+    )
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
   ownDocAbsent = (std.documentOf workspace.be.rgbcu.secret.wifi) |> std.test.eq std.Option.None;
   verifyAggregated =

@@ -392,60 +392,63 @@ std.document ''
               ]
               |> std.List.all (value: left value == right value);
           }
-          <| {
-            composable- = std.Composable;
-
-            input = std.Any;
-            output = std.Any;
-            raw = std.Function.id;
-
-            # Assumes `value` already satisfies `self.input`; checks `self.output` unless `output == Any`.
-            run =
-              if std.Value.isAny self.output then
-                self.raw
-              else
-                value: self.raw value |> std.Value.check' self.output;
-
-            __functor =
+          <| (
+            std.callable (
               if std.Value.isAny self.input then
-                _: self.run
+                self.run
               else
-                _: value: self.run (value |> std.Value.check' self.input);
-            __lattice = std.atom {
-              kind = "function";
-              inherit (self) input output;
-            };
+                value: self.run (value |> std.Value.check' self.input)
+            )
+            // {
+              composable- = std.Composable;
 
-            id = std.atom std.Function.Typed;
+              input = std.Any;
+              output = std.Any;
+              raw = std.Function.id;
 
-            pipe =
-              next:
-              let
-                right = std.Function.wrap next;
-                proven = self.output |> std.Value.lte right.input;
-                invalid = !proven && !std.Value.isAny self.output;
-              in
-              std.evaluate {
-                typed- = std.Function.Typed;
-                inherit (self) input;
-                inherit (right) output;
-                raw = std.Function.pipe self.raw right.raw;
-                run = std.Function.pipe self.run (if proven then right.run else right);
-              }
-              |> std.throwIf invalid "std.Function.Typed.pipe: incompatible types ${std.Value.describe self} |> ${std.Value.describe right}";
+              # Assumes `value` already satisfies `self.input`; checks `self.output` unless `output == Any`.
+              run =
+                if std.Value.isAny self.output then
+                  self.raw
+                else
+                  value: self.raw value |> std.Value.check' self.output;
 
-            adapt =
-              pre: post:
-              std.evaluate {
-                typed- = std.Function.Typed;
-                input = std.Any;
-                output = std.Any;
-                raw = value: post (self (pre value));
+              __lattice = std.atom {
+                kind = "function";
+                inherit (self) input output;
               };
 
-            mapInput = pre: self.adapt pre std.Function.id;
-            mapOutput = post: self.adapt std.Function.id post;
-          }
+              id = std.atom std.Function.Typed;
+
+              pipe =
+                next:
+                let
+                  right = std.Function.wrap next;
+                  proven = self.output |> std.Value.lte right.input;
+                  invalid = !proven && !std.Value.isAny self.output;
+                in
+                std.evaluate {
+                  typed- = std.Function.Typed;
+                  inherit (self) input;
+                  inherit (right) output;
+                  raw = std.Function.pipe self.raw right.raw;
+                  run = std.Function.pipe self.run (if proven then right.run else right);
+                }
+                |> std.throwIf invalid "std.Function.Typed.pipe: incompatible types ${std.Value.describe self} |> ${std.Value.describe right}";
+
+              adapt =
+                pre: post:
+                std.evaluate {
+                  typed- = std.Function.Typed;
+                  input = std.Any;
+                  output = std.Any;
+                  raw = value: post (self (pre value));
+                };
+
+              mapInput = pre: self.adapt pre std.Function.id;
+              mapOutput = post: self.adapt std.Function.id post;
+            }
+          )
         );
 
       of =

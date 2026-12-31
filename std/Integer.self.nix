@@ -111,7 +111,11 @@ std.document ''
             "30:b:1"
           ]
           &&
-            (users |> byAgeThenId.sort |> std.List.map (user: "${self.toString user.age}:${self.toString user.id}")) == [
+            (
+              users
+              |> byAgeThenId.sort
+              |> std.List.map (user: "${self.toString user.age}:${self.toString user.id}")
+            ) == [
               "20:2"
               "30:1"
               "30:1"
@@ -147,9 +151,7 @@ std.document ''
       right: left:
       right
       |> std.Option.takeIf (self.ne 0)
-      |> std.Option.map (
-        divisor: left |> self.sub ((left |> self.div' divisor) |> self.mul divisor)
-      )
+      |> std.Option.map (divisor: left |> self.sub ((left |> self.div' divisor) |> self.mul divisor))
     );
     mod' =
       right: left: left |> self.mod right |> std.Option.expect' "std.Integer.mod': division by zero";
@@ -169,6 +171,8 @@ std.document ''
     );
     parse' =
       text:
-      text |> self.parse |> std.Option.expect' "std.Integer.parse': invalid integer '${std.Value.describe text}'";
+      text
+      |> self.parse
+      |> std.Option.expect' "std.Integer.parse': invalid integer '${std.Value.describe text}'";
   }
 )

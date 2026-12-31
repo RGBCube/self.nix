@@ -399,13 +399,14 @@ std.document ''
 
       partition =
         pred: list:
-        let
-          split = std.__builtins.partition pred list;
-        in
-        {
-          matched = split.right;
-          rest = split.wrong;
-        };
+        std.__builtins.partition pred list
+        |> (
+          { right, wrong }:
+          {
+            matched = right;
+            rest = wrong;
+          }
+        );
 
       unique = self.fold self.empty (
         acc: item: (acc |> self.contains item) |> std.Bool.branch acc (acc |> self.append [ item ])

@@ -73,211 +73,211 @@ in
   evaluate =
     std.document "Evaluates a standalone local Self root object from `definition` (zero implicit globals)."
     <| std.test.suite {
-  resendChild = sandbox.child.x |> std.test.eq 11;
-  overlayResend = overlaid.overlaidChild.x |> std.test.eq 22;
-  templateMethodAccepts = sandbox.child.y |> std.test.eq 7;
-  templateMethodRejects = std.test.throws sandbox.badValue.y;
-  unguardedParentOverride = sandbox.child.openSlot |> std.test.eq "anything-goes-in-self";
-  objectOverridesLeafParent =
-    (std.isObject sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15) |> std.test.ok;
-  resendUnwrapsChildOutOfChildren =
-    let
-      mirror = std.mirrorOf' sandbox.unwrappedChild;
-    in
-    (sandbox.unwrappedChild.sub == 5 && !(mirror.slots.sub.child or false)) |> std.test.ok;
-  atomicTaggedReplacement = sandbox.child.maybePort |> std.test.eq std.Option.None;
-  ambiguousSiblingThrows = std.test.throws sandbox.ambiguousSibling.a;
-  dictNotLattice = !(std.Value.isLattice std.Integer.Sum) |> std.test.ok;
-  incompleteReducibleFails =
-    !(sandbox.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
-  incompleteChainableFails =
-    !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
-  implicitAtomsPresent =
-    (
-      std.isObject std.atom.implicit
-      && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
-      && (std.atom.implicit |> std.Attrs.containsKey "tag")
-      && (std.atom.implicit |> std.Attrs.containsKey "derivation")
-    )
-    |> std.test.ok;
-  metadataTree =
-    let
-      mirror = std.mirrorOf' sandbox.metadataDoc;
-    in
-    (
-      std.documentOf sandbox.metadataDoc == std.Option.Some "Custom doc"
-      && mirror.metadata.org.example.tag == "v1"
-      && mirror.slots.slot.metadata.org.markdown.documentation == "Slot A"
-      && !(mirror.slots.pruned ? metadata)
-      # Child object metadata lives only on `child.__mirror`, not duplicated on the parent's slot entry:
-      && !(mirror.slots.nested ? metadata)
-      && (mirror.slots.nested.child or false)
-      && std.documentOf sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
-    )
-    |> std.test.ok;
-  mirrorSlotsShape =
-    let
-      sample = std.evaluate (
-        std.object (root: {
-          base = {
-            greeting = "hi";
-            label = "base";
-            count = 1;
-          };
-          child = {
-            base- = root.base;
-            inline- = {
-              extra = 1;
-            };
-            __internal = {
-              value = 7;
-            };
-            __raw = std.atom {
-              raw = true;
-            };
-            name = "alice";
-            label = "child";
-            count = std.resend (prev: prev + 1);
-            nested = {
-              value = 1;
-            };
-          };
-        })
-      );
-      mirror = std.mirrorOf' sample.child;
-    in
-    (
-      (mirror.slots |> std.debug.inspect) == {
-        base- = {
-          target = ".base";
-        };
-        count = {
-          resent = [ ".base" ];
-        };
-        extra = {
-          inherited = [ "inline-" ];
-        };
-        greeting = {
-          inherited = [ ".base" ];
-        };
-        inline- = { };
-        label = {
-          overrides = [ ".base" ];
-        };
-        name = { };
-        nested = {
-          child = true;
-        };
-      }
-      &&
-        (sample.child |> std.Attrs.keys) == [
-          "count"
-          "extra"
-          "greeting"
-          "label"
-          "name"
-          "nested"
-        ]
-      && std.isObject sample.child.__internal
-      && sample.child.__internal.value == 7
-      && !std.isObject sample.child.__raw
-      && sample.child.__raw.raw
-    )
-    |> std.test.ok;
-  mirrorIsLocal =
-    let
-      mirror = std.mirrorOf' sandbox.metadataDoc;
-    in
-    (
-      (mirror |> std.Attrs.keys) == [
-        "metadata"
-        "slots"
-      ]
-    )
-    |> std.test.ok;
-  mirrorIsSealedAndDeepSeqSafe =
-    let
-      isolated = std.evaluate {
-        boom = throw "must not force sibling";
-        child = {
-          value = 42;
-        };
-      };
-    in
-    {
-      mirrorIsFunction = std.__builtins.isFunction isolated.child.__mirror |> std.test.ok;
-      rejectsEmptyKey = std.test.throws (isolated.child.__mirror { });
-      rejectsForgedKey = std.test.throws (isolated.child.__mirror { _ = _: null; });
-      rejectsFakeMirrorLambda = !(std.isObject { __mirror = value: value; }) |> std.test.ok;
-      rejectsEchoMirrorLambda =
-        !(std.isObject {
-          __mirror = candidate: {
-            token = candidate;
-            payload = { };
-          };
-        })
+      resendChild = sandbox.child.x |> std.test.eq 11;
+      overlayResend = overlaid.overlaidChild.x |> std.test.eq 22;
+      templateMethodAccepts = sandbox.child.y |> std.test.eq 7;
+      templateMethodRejects = std.test.throws sandbox.badValue.y;
+      unguardedParentOverride = sandbox.child.openSlot |> std.test.eq "anything-goes-in-self";
+      objectOverridesLeafParent =
+        (std.isObject sandbox.child.leafToObject && sandbox.child.leafToObject.b == 15) |> std.test.ok;
+      resendUnwrapsChildOutOfChildren =
+        let
+          mirror = std.mirrorOf' sandbox.unwrappedChild;
+        in
+        (sandbox.unwrappedChild.sub == 5 && !(mirror.slots.sub.child or false)) |> std.test.ok;
+      atomicTaggedReplacement = sandbox.child.maybePort |> std.test.eq std.Option.None;
+      ambiguousSiblingThrows = std.test.throws sandbox.ambiguousSibling.a;
+      dictNotLattice = !(std.Value.isLattice std.Integer.Sum) |> std.test.ok;
+      incompleteReducibleFails =
+        !(sandbox.incompleteReducible |> std.Value.implements std.Reducible) |> std.test.ok;
+      incompleteChainableFails =
+        !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
+      implicitAtomsPresent =
+        (
+          std.isObject std.atom.implicit
+          && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
+          && (std.atom.implicit |> std.Attrs.containsKey "tag")
+          && (std.atom.implicit |> std.Attrs.containsKey "derivation")
+        )
         |> std.test.ok;
-      rejectsThrowingMirrorLambda = !(std.isObject { __mirror = _: throw "boom"; }) |> std.test.ok;
-      mirrorOfNonObjectReturnsNone = (std.mirrorOf 42) |> std.test.eq std.Option.None;
-      mirrorOfBangRejectsNonObject = std.test.throws (std.mirrorOf' 42);
-      metadataOfNonObjectReturnsNone = (std.metadataOf 42) |> std.test.eq std.Option.None;
-      documentOfNonObjectReturnsNone = (std.documentOf 42) |> std.test.eq std.Option.None;
-      deepSeqSafe = (isolated.child.value |> std.seq.deep isolated.child) |> std.test.eq 42;
-    };
-  overlayReRootsScope =
-    let
-      base = std.evaluate (
-        std.object (root: {
-          num = 1;
-          read = {
-            value = root.num;
+      metadataTree =
+        let
+          mirror = std.mirrorOf' sandbox.metadataDoc;
+        in
+        (
+          std.documentOf sandbox.metadataDoc == std.Option.Some "Custom doc"
+          && mirror.metadata.org.example.tag == "v1"
+          && mirror.slots.slot.metadata.org.markdown.documentation == "Slot A"
+          && !(mirror.slots.pruned ? metadata)
+          # Child object metadata lives only on `child.__mirror`, not duplicated on the parent's slot entry:
+          && !(mirror.slots.nested ? metadata)
+          && (mirror.slots.nested.child or false)
+          && std.documentOf sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
+        )
+        |> std.test.ok;
+      mirrorSlotsShape =
+        let
+          sample = std.evaluate (
+            std.object (root: {
+              base = {
+                greeting = "hi";
+                label = "base";
+                count = 1;
+              };
+              child = {
+                base- = root.base;
+                inline- = {
+                  extra = 1;
+                };
+                __internal = {
+                  value = 7;
+                };
+                __raw = std.atom {
+                  raw = true;
+                };
+                name = "alice";
+                label = "child";
+                count = std.resend (prev: prev + 1);
+                nested = {
+                  value = 1;
+                };
+              };
+            })
+          );
+          mirror = std.mirrorOf' sample.child;
+        in
+        (
+          (mirror.slots |> std.debug.inspect) == {
+            base- = {
+              target = ".base";
+            };
+            count = {
+              resent = [ ".base" ];
+            };
+            extra = {
+              inherited = [ "inline-" ];
+            };
+            greeting = {
+              inherited = [ ".base" ];
+            };
+            inline- = { };
+            label = {
+              overrides = [ ".base" ];
+            };
+            name = { };
+            nested = {
+              child = true;
+            };
+          }
+          &&
+            (sample.child |> std.Attrs.keys) == [
+              "count"
+              "extra"
+              "greeting"
+              "label"
+              "name"
+              "nested"
+            ]
+          && std.isObject sample.child.__internal
+          && sample.child.__internal.value == 7
+          && !std.isObject sample.child.__raw
+          && sample.child.__raw.raw
+        )
+        |> std.test.ok;
+      mirrorIsLocal =
+        let
+          mirror = std.mirrorOf' sandbox.metadataDoc;
+        in
+        (
+          (mirror |> std.Attrs.keys) == [
+            "metadata"
+            "slots"
+          ]
+        )
+        |> std.test.ok;
+      mirrorIsSealedAndDeepSeqSafe =
+        let
+          isolated = std.evaluate {
+            boom = throw "must not force sibling";
+            child = {
+              value = 42;
+            };
           };
-        })
-      );
-      layer1 = std.evaluate {
-        base- = base;
-        num = 10;
+        in
+        {
+          mirrorIsFunction = std.__builtins.isFunction isolated.child.__mirror |> std.test.ok;
+          rejectsEmptyKey = std.test.throws (isolated.child.__mirror { });
+          rejectsForgedKey = std.test.throws (isolated.child.__mirror { _ = _: null; });
+          rejectsFakeMirrorLambda = !(std.isObject { __mirror = value: value; }) |> std.test.ok;
+          rejectsEchoMirrorLambda =
+            !(std.isObject {
+              __mirror = candidate: {
+                token = candidate;
+                payload = { };
+              };
+            })
+            |> std.test.ok;
+          rejectsThrowingMirrorLambda = !(std.isObject { __mirror = _: throw "boom"; }) |> std.test.ok;
+          mirrorOfNonObjectReturnsNone = (std.mirrorOf 42) |> std.test.eq std.Option.None;
+          mirrorOfBangRejectsNonObject = std.test.throws (std.mirrorOf' 42);
+          metadataOfNonObjectReturnsNone = (std.metadataOf 42) |> std.test.eq std.Option.None;
+          documentOfNonObjectReturnsNone = (std.documentOf 42) |> std.test.eq std.Option.None;
+          deepSeqSafe = (isolated.child.value |> std.seq.deep isolated.child) |> std.test.eq 42;
+        };
+      overlayReRootsScope =
+        let
+          base = std.evaluate (
+            std.object (root: {
+              num = 1;
+              read = {
+                value = root.num;
+              };
+            })
+          );
+          layer1 = std.evaluate {
+            base- = base;
+            num = 10;
+          };
+          layer2 = std.evaluate {
+            base- = layer1;
+            num = std.resend (prev: prev + 89);
+          };
+        in
+        (base.read.value == 1 && layer1.read.value == 10 && layer2.read.value == 99) |> std.test.ok;
+      atomAndObjectIdempotent =
+        let
+          local = std.evaluate {
+            atomValue = std.atom (std.atom 42);
+            lazyAtom = std.atom (throw "lazy");
+            obj = std.object (
+              std.object (_: {
+                value = 7;
+              })
+            );
+          };
+        in
+        (local.atomValue == 42 && local.obj.value == 7 && (local |> std.Attrs.containsKey "lazyAtom"))
+        |> std.test.ok;
+      moduleScopeConfinesAmbientBuiltinsAndOperators = {
+        builtinsHiddenAndAtomic =
+          (
+            !std.isObject std.__builtins
+            && !(std |> std.Attrs.containsKey "__builtins")
+            && !((std.mirrorOf' std).slots ? __builtins)
+          )
+          |> std.test.ok;
+        ambientBuiltinsDenied = std.test.throws builtins.isInt;
+        ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });
+        ambientPrimopReadFileDenied = std.test.throws (__readFile ./kernel.self.nix);
+        ambientFromTomlDenied = std.test.throws (fromTOML "");
+        ambientImportDenied = std.test.throws (import ./kernel.self.nix);
+        ambientBreakDenied = std.test.throws (break 1);
+        ambientLessThanDenied = std.test.throws (1 < 2);
+        ambientMulDenied = std.test.throws (2 * 3);
+        ambientDivDenied = std.test.throws (6 / 2);
+        ambientBinarySubDenied = std.test.throws (5 - 2);
+        unaryNegAllowed = (-5) |> std.test.eq (std.Integer.neg 5);
       };
-      layer2 = std.evaluate {
-        base- = layer1;
-        num = std.resend (prev: prev + 89);
-      };
-    in
-    (base.read.value == 1 && layer1.read.value == 10 && layer2.read.value == 99) |> std.test.ok;
-  atomAndObjectIdempotent =
-    let
-      local = std.evaluate {
-        atomValue = std.atom (std.atom 42);
-        lazyAtom = std.atom (throw "lazy");
-        obj = std.object (
-          std.object (_: {
-            value = 7;
-          })
-        );
-      };
-    in
-    (local.atomValue == 42 && local.obj.value == 7 && (local |> std.Attrs.containsKey "lazyAtom"))
-    |> std.test.ok;
-  moduleScopeConfinesAmbientBuiltinsAndOperators = {
-    builtinsHiddenAndAtomic =
-      (
-        !std.isObject std.__builtins
-        && !(std |> std.Attrs.containsKey "__builtins")
-        && !((std.mirrorOf' std).slots ? __builtins)
-      )
-      |> std.test.ok;
-    ambientBuiltinsDenied = std.test.throws builtins.isInt;
-    ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });
-    ambientPrimopReadFileDenied = std.test.throws (__readFile ./kernel.self.nix);
-    ambientFromTomlDenied = std.test.throws (fromTOML "");
-    ambientImportDenied = std.test.throws (import ./kernel.self.nix);
-    ambientBreakDenied = std.test.throws (break 1);
-    ambientLessThanDenied = std.test.throws (1 < 2);
-    ambientMulDenied = std.test.throws (2 * 3);
-    ambientDivDenied = std.test.throws (6 / 2);
-    ambientBinarySubDenied = std.test.throws (5 - 2);
-    unaryNegAllowed = (-5) |> std.test.eq (std.Integer.neg 5);
-  };
     }
     <| std.kernel.evaluate;
 }

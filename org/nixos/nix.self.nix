@@ -268,13 +268,7 @@ std.document ''
         try =
           std.document
             "Catches `throw`/`assert` while forcing `value` to WHNF, returning `Option` (`Some value` or `None`)."
-            (
-              value:
-              let
-                result = std.__builtins.tryEval value;
-              in
-              result.success |> std.Bool.thenSome result.value
-            );
+            (value: std.__builtins.tryEval value |> ({ success, value }: success |> std.Bool.thenSome value));
 
         attrPos =
           std.document

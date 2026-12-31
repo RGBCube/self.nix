@@ -9,7 +9,8 @@ let
   isLattice =
     value: value |> hasAnd "__lattice" (lattice: lattice |> hasAnd "kind" std.__builtins.isString);
 
-  isCallable = value: std.__builtins.isFunction value || (value |> hasAnd "__functor" std.__builtins.isFunction);
+  isCallable =
+    value: std.__builtins.isFunction value || (value |> hasAnd "__functor" std.__builtins.isFunction);
 
   mkLattice = node: {
     __lattice = node // {
@@ -24,7 +25,8 @@ let
   };
 
   # Strict value equality preserving Nix `Integer` vs `Float` distinction (`1 != 1.0`).
-  sameScalar = left: right: std.__builtins.typeOf left == std.__builtins.typeOf right && left == right;
+  sameScalar =
+    left: right: std.__builtins.typeOf left == std.__builtins.typeOf right && left == right;
 
   atomKindOf =
     value:
@@ -40,7 +42,8 @@ let
 
   valueKindOf = value: atomKindOf value |> std.Option.unwrapOr (std.__builtins.typeOf value);
 
-  isOrderable = value: std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value;
+  isOrderable =
+    value: std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value;
 
   # For Integer, normalize strict bounds: `>n` ≡ `>=(n+1)` and `<n` ≡ `<=(n-1)`.
   normIntegerBound =
@@ -958,9 +961,9 @@ in
                 kind = "bound";
                 inherit op value;
               }
-              |>
-                std.throwIf (!(value |> std.Value.lte std.String))
-                  "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
+              |> std.throwIf (
+                !(value |> std.Value.lte std.String)
+              ) "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
           in
           {
             lt = mkOrder "lt";
@@ -1023,7 +1026,8 @@ in
         Parameterized =
           let
             mapReturn =
-              fn: value: if std.__builtins.isFunction value then argument: mapReturn fn (value argument) else fn value;
+              fn: value:
+              if std.__builtins.isFunction value then argument: mapReturn fn (value argument) else fn value;
           in
           default: fn:
           (default fn)

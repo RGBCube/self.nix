@@ -130,8 +130,7 @@ std.document ''
         self.match {
           Ok = std.Function.id;
           Err =
-            err:
-            throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
+            err: throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
         };
 
       unwrapErr' = self.match {

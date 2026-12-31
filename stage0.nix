@@ -12,11 +12,7 @@ directory:
     { std, org }:
     {
       org.nixos.nix.eval.try =
-        value:
-        let
-          result = builtins.tryEval value;
-        in
-        result.success |> std.Bool.thenSome result.value;
+        value: builtins.tryEval value |> ({ success, value }: success |> std.Bool.thenSome value);
 
       std.__builtins = std.kernel.expression.atom builtins;
 
@@ -86,13 +82,14 @@ directory:
         filterMap = fn: std.List.flatMap (item: fn item |> std.Option.toList);
         partition =
           pred: list:
-          let
-            split = builtins.partition pred list;
-          in
-          {
-            matched = split.right;
-            rest = split.wrong;
-          };
+          builtins.partition pred list
+          |> (
+            { right, wrong }:
+            {
+              matched = right;
+              rest = wrong;
+            }
+          );
         unique = std.List.fold [ ] (acc: item: if std.List.contains item acc then acc else acc ++ [ item ]);
         minBy =
           lt: list:
@@ -370,47 +367,50 @@ directory:
               entries:
               let
                 minLayer = entries |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
-                split = entries |> std.List.partition (std.kernel.definition.sameDepth minLayer);
               in
-              {
-                inherit minLayer;
-                top = split.matched;
-                rest = split.rest;
-              };
+              entries
+              |> std.List.partition (std.kernel.definition.sameDepth minLayer)
+              |> (
+                { matched, rest }:
+                {
+                  inherit minLayer rest;
+                  top = matched;
+                }
+              );
 
             # Classifies a slot's definitions: if all non-resend definitions at the shallowest depth are objects,
             # returns `Some { objectDefinitions; resends; }` (shadowing any deeper non-object definitions).
             classifyObject =
               definitions:
-              let
-                split = definitions |> std.List.partition std.kernel.definition.isResend;
-                resends = split.matched;
-                nonResends = split.rest;
-              in
-              if std.List.isEmpty nonResends then
-                std.Option.None
-              else
-                let
-                  shallow = std.kernel.definition.splitShallowest nonResends;
-                in
-                if shallow.top |> std.List.all std.kernel.definition.isObject then
+              definitions
+              |> std.List.partition std.kernel.definition.isResend
+              |> (
+                { matched, rest }:
+                if std.List.isEmpty rest then
+                  std.Option.None
+                else if
+                  (std.kernel.definition.splitShallowest rest).top |> std.List.all std.kernel.definition.isObject
+                then
                   let
-                    nonObjects = nonResends |> std.List.filter (entry: !std.kernel.definition.isObject entry);
+                    nonObjects = rest |> std.List.filter (entry: !std.kernel.definition.isObject entry);
+                  in
+                  std.Option.Some {
+                    resends = matched;
                     objectDefinitions =
                       if std.List.isEmpty nonObjects then
-                        nonResends
+                        rest
                       else
                         let
                           barrier = nonObjects |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
                         in
-                        nonResends
+                        rest
                         |> std.List.filter (
                           entry: std.kernel.definition.isObject entry && std.kernel.definition.lessDepth entry barrier
                         );
-                  in
-                  std.Option.Some { inherit objectDefinitions resends; }
+                  }
                 else
-                  std.Option.None;
+                  std.Option.None
+              );
 
             collectMetadata = definitions: definitions |> std.List.flatMap ({ metadata, ... }: metadata);
 
@@ -419,11 +419,8 @@ directory:
               if std.List.isEmpty extraMetadata || std.List.isEmpty entries then
                 entries
               else
-                let
-                  first = std.List.head' entries;
-                  rest = std.List.tail' entries;
-                in
-                [ (first // { metadata = extraMetadata ++ first.metadata; }) ] ++ rest;
+                [ ((std.List.head' entries) // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
+                ++ std.List.tail' entries;
 
             flatten =
               {
@@ -457,11 +454,15 @@ directory:
                   object = [ (entry (std.kernel.definition.body.object value.fn)) ];
                   module = [ (entry (std.kernel.definition.body.module value.fn)) ];
                   resend = [ (entry (std.kernel.definition.body.resend value.fn)) ];
-                  atom =
-                    let
-                      unwrap = inner: if (inner ? __self) && inner.__self == "atom" then unwrap inner.value else inner;
-                    in
-                    [ (entry (std.kernel.definition.body.atom (unwrap value.value))) ];
+                  atom = [
+                    (entry (
+                      std.kernel.definition.body.atom (
+                        std.Function.fix (
+                          unwrap: inner: if (inner ? __self) && inner.__self == "atom" then unwrap inner.value else inner
+                        ) value.value
+                      )
+                    ))
+                  ];
                   merge =
                     let
                       next = {
@@ -474,13 +475,11 @@ directory:
                     )
                     |> std.kernel.definition.attachMetadata metadata;
                   metadata =
-                    let
-                      addedMetadata = value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; };
-                    in
                     value.value
                     |> std.kernel.definition.flatten {
                       inherit parentDepth source;
-                      metadata = metadata ++ addedMetadata;
+                      metadata =
+                        metadata ++ (value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; });
                     };
                 }
                 |> std.Option.expect' "std.kernel.definition.flatten: unknown __self kind '${toString value.__self}'";
@@ -610,29 +609,25 @@ directory:
                       |> std.List.flatMap (
                         { name, value }:
                         let
-                          resolved = value;
-                          childParentDepth = baseParentDepth + resolved.parentDepth + 1;
-                          targetMirror = unsealMirror resolved.target;
-                          childIdentity = targetMirror |> std.Option.map ({ identity, ... }: identity);
-                          parentSource =
-                            targetMirror
-                            |> std.Option.flatMap (
-                              { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
-                            )
-                            |> std.Option.unwrapOr name;
-                          subtree = collectTree childParentDepth (std.kernel.definition.ofParent resolved);
-                          nodeOwnDepth =
-                            subtree.expanded
-                            |> std.List.map ({ parentDepth, ... }: parentDepth)
-                            |> std.List.min
-                            |> std.Option.unwrapOr 0;
+                          childParentDepth = baseParentDepth + value.parentDepth + 1;
+                          targetMirror = unsealMirror value.target;
+                          subtree = collectTree childParentDepth (std.kernel.definition.ofParent value);
                         in
                         [
                           {
-                            identity = childIdentity;
+                            identity = targetMirror |> std.Option.map ({ identity, ... }: identity);
                             parentDepth = childParentDepth;
-                            ownDepth = nodeOwnDepth;
-                            source = parentSource;
+                            ownDepth =
+                              subtree.expanded
+                              |> std.List.map ({ parentDepth, ... }: parentDepth)
+                              |> std.List.min
+                              |> std.Option.unwrapOr 0;
+                            source =
+                              targetMirror
+                              |> std.Option.flatMap (
+                                { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
+                              )
+                              |> std.Option.unwrapOr name;
                             entries = subtree.expanded;
                           }
                         ]
@@ -738,16 +733,19 @@ directory:
                       if std.List.isEmpty resends then
                         childObject
                       else
-                        let
-                          minObject =
-                            objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
-                          baseNode = {
-                            inherit (minObject) parentDepth source;
-                            metadata = std.List.empty;
-                            body = std.kernel.definition.body.atom childObject;
-                          };
-                        in
-                        std.kernel.definition.resolve slotPath ([ baseNode ] ++ resends)
+                        std.kernel.definition.resolve slotPath (
+                          [
+                            {
+                              inherit (objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap')
+                                parentDepth
+                                source
+                                ;
+                              metadata = std.List.empty;
+                              body = std.kernel.definition.body.atom childObject;
+                            }
+                          ]
+                          ++ resends
+                        )
                     )
                   );
 
@@ -848,16 +846,14 @@ directory:
                 parentSlotInfo =
                   slotName: resolved:
                   let
-                    targetPath =
-                      unsealMirror resolved.target
-                      |> std.Option.flatMap (
-                        { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
-                      );
                     metadataDefinitions =
                       collected.expanded |> std.kernel.slot.definitions slotName |> std.kernel.definition.collectMetadata;
                   in
                   (
-                    targetPath
+                    unsealMirror resolved.target
+                    |> std.Option.flatMap (
+                      { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
+                    )
                     |> std.Option.mapOr { } (target: {
                       inherit target;
                     })
@@ -931,36 +927,35 @@ directory:
 
           moduleScope = std.kernel.expression.atom (
             let
-              allow = [
-                "true"
-                "false"
-                "null"
-                "throw"
-              ];
               deny = name: throw "self.nix: ambient '${name}' is disabled in modules; use std";
-              denied =
-                builtins.attrNames builtins
-                |> std.List.flatMap (
-                  name:
-                  (
-                    !(std.List.contains name allow)
-                    |> std.Bool.branch [
-                      {
-                        inherit name;
-                        value = deny name;
-                      }
-                    ] std.List.empty
-                  )
-                  ++ [
-                    {
-                      name = "__${name}";
-                      value = deny "__${name}";
-                    }
-                  ]
-                )
-                |> std.Attrs.fromEntries;
             in
-            denied
+            (
+              builtins.attrNames builtins
+              |> std.List.flatMap (
+                name:
+                (
+                  !(std.List.contains name [
+                    "true"
+                    "false"
+                    "null"
+                    "throw"
+                  ])
+                  |> std.Bool.branch [
+                    {
+                      inherit name;
+                      value = deny name;
+                    }
+                  ] std.List.empty
+                )
+                ++ [
+                  {
+                    name = "__${name}";
+                    value = deny "__${name}";
+                  }
+                ]
+              )
+              |> std.Attrs.fromEntries
+            )
             // {
               __sub = left: right: (left == 0) |> std.Bool.branch (builtins.sub 0 right) (deny "-");
             }
@@ -1026,50 +1021,50 @@ directory:
                   onDirectory ? (_: std.Function.id),
                   onFile ? (_: std.Function.id),
                 }:
-                let
-                  wrapModule = raw: if builtins.isFunction raw then std.kernel.expression.module raw else raw;
-
-                  walk =
-                    prefix: directory:
+                std.Function.fix (
+                  walk: prefix: directory:
+                  entries directory
+                  |> std.List.filterMap (
+                    {
+                      name,
+                      kind,
+                      value,
+                    }:
                     let
-                      definitions =
-                        entries directory
-                        |> std.List.filterMap (
-                          {
-                            name,
-                            kind,
-                            value,
-                          }:
-                          let
-                            entryPath = if prefix == "" then name else "${prefix}/${name}";
-                          in
-                          if std.String.startsWith "." name then
-                            std.Option.None
-                          else if kind == "directory" then
-                            walk entryPath value
-                            |> onDirectory entryPath
-                            |> std.Option.map (subtree: {
-                              ${name} = subtree;
-                            })
-                          else if kind == "file" then
-                            std.kernel.discover.parseSelfFile name
-                            |> std.Option.map (
-                              relativePath:
-                              std.kernel.discover.nestPath relativePath (wrapModule (load value) |> onFile entryPath)
-                            )
-                          else
-                            std.Option.None
-                        );
+                      entryPath = if prefix == "" then name else "${prefix}/${name}";
                     in
-                    if std.List.isEmpty definitions then
+                    if std.String.startsWith "." name then
                       std.Option.None
+                    else if kind == "directory" then
+                      walk entryPath value
+                      |> onDirectory entryPath
+                      |> std.Option.map (subtree: {
+                        ${name} = subtree;
+                      })
+                    else if kind == "file" then
+                      std.kernel.discover.parseSelfFile name
+                      |> std.Option.map (
+                        relativePath:
+                        let
+                          raw = load value;
+                        in
+                        std.kernel.discover.nestPath relativePath (
+                          (if builtins.isFunction raw then std.kernel.expression.module raw else raw) |> onFile entryPath
+                        )
+                      )
                     else
-                      std.Option.Some (
-                        definitions
-                        |> std.List.fold std.kernel.expression.empty (acc: item: acc |> std.kernel.expression.merge item)
-                      );
-                in
-                directory: walk "" directory |> std.Option.unwrapOr std.kernel.expression.empty;
+                      std.Option.None
+                  )
+                  |> (
+                    definitions:
+                    (!std.List.isEmpty definitions)
+                    |> std.Bool.thenSome (
+                      definitions
+                      |> std.List.fold std.kernel.expression.empty (acc: item: acc |> std.kernel.expression.merge item)
+                    )
+                  )
+                ) ""
+                |> (walkRoot: directory: walkRoot directory |> std.Option.unwrapOr std.kernel.expression.empty);
             };
         };
     }

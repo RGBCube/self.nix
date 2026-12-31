@@ -10,8 +10,6 @@ std.document ''
 <| std.object (
   self:
   let
-    renderRelativePath = path: "." + (path |> std.String.join ".");
-
     collectSuite =
       prefix: keys: node:
       let
@@ -44,10 +42,12 @@ std.document ''
       let
         getTests = metadata: (metadata ? std.test.suite) |> std.Bool.thenSome metadata.std.test.suite;
         mirror = std.mirrorOf' object;
-        path = renderRelativePath relativePath;
-        ownTests =
-          getTests mirror.metadata |> std.Option.mapOr std.List.empty (collectSuite path std.List.empty);
         slotEntries = mirror.slots |> std.Attrs.entries;
+        ownTests =
+          getTests mirror.metadata
+          |> std.Option.mapOr std.List.empty (
+            collectSuite (std.kernel.slot.renderPath relativePath) std.List.empty
+          );
         slotTests =
           slotEntries
           |> std.List.flatMap (
@@ -55,7 +55,7 @@ std.document ''
             if value ? metadata then
               getTests value.metadata
               |> std.Option.mapOr std.List.empty (
-                collectSuite (renderRelativePath (relativePath ++ [ name ])) std.List.empty
+                collectSuite (std.kernel.slot.renderPath (relativePath ++ [ name ])) std.List.empty
               )
             else
               std.List.empty
@@ -164,13 +164,9 @@ std.document ''
           && (std.List.head' localReport.failures).name == ".:bad"
         )
         |> self.ok;
-      runThrowsOnFailure =
-        let
-          sample = std.evaluate {
-            probe = self.suite { bad = false |> self.ok; } <| { };
-          };
-        in
-        self.throws (self.run' sample.probe);
+      runThrowsOnFailure = self.throws (
+        self.run' (std.evaluate { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe
+      );
     };
   }
   <| {

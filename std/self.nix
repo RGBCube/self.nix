@@ -8,7 +8,6 @@ let
   documentOfMetadata =
     metadata:
     (metadata ? org.markdown.documentation) |> std.Bool.thenSome metadata.org.markdown.documentation;
-  renderRelativePath = path: "." + (path |> std.String.join ".");
 in
 {
   object = document "Marks a lambda (`self: ...`) as a Self object definition." std.kernel.expression.object;
@@ -35,15 +34,13 @@ in
     document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
       (value: value |> std.mirrorOf |> std.Option.map ({ metadata, ... }: metadata));
 
-  metadataOf' =
-    document "Returns the metadata Self object of an object, throwing on non-objects." (
-      value: value |> std.metadataOf |> std.Option.expect' "std.metadataOf': expected an object"
-    );
+  metadataOf' = document "Returns the metadata Self object of an object, throwing on non-objects." (
+    value: value |> std.metadataOf |> std.Option.expect' "std.metadataOf': expected an object"
+  );
 
-  when =
-    document "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
-      cond: content: cond |> std.Bool.branch content std.kernel.expression.empty
-    );
+  when = document "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
+    cond: content: cond |> std.Bool.branch content std.kernel.expression.empty
+  );
 
   throwIf =
     document "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`)."
@@ -112,30 +109,31 @@ in
       std.test.suite {
         conformsReducible = self |> std.test.implements std.Reducible;
         emptyIdentity =
-          let
-            sandbox = std.evaluate {
-              result = (self.empty |> self 42) |> self self.empty;
-            };
-          in
-          sandbox.result |> std.test.eq 42;
+          (std.evaluate {
+            result = (self.empty |> self 42) |> self self.empty;
+          }).result
+          |> std.test.eq 42;
         concatCombinesLayers =
-          let
-            sandbox = std.evaluate {
+          (
+            (std.evaluate {
               result = self.concat [
                 { first = 1; }
                 { second = 2; }
               ];
-            };
-          in
-          (sandbox.result.first + sandbox.result.second) |> std.test.eq 3;
+            }).result
+            |> ({ first, second, ... }: first + second)
+          )
+          |> std.test.eq 3;
         whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
       }
-      <| {
-        reducible- = std.Reducible;
-        __functor = self: self.combine;
-        empty = std.atom std.kernel.expression.empty;
-        combine = std.kernel.expression.merge;
-      }
+      <| (
+        std.callable self.combine
+        // {
+          reducible- = std.Reducible;
+          empty = std.atom std.kernel.expression.empty;
+          combine = std.kernel.expression.merge;
+        }
+      )
     );
 
   documentOf =
@@ -151,170 +149,157 @@ in
           select,
           combine,
         }:
-        let
-          tree = std.Function.fix (trie: {
-            empty = {
-              direct = std.List.empty;
-              sub = std.Attrs.empty;
-            };
+        std.Function.fix (trie: {
+          empty = {
+            direct = std.List.empty;
+            sub = std.Attrs.empty;
+          };
 
-            atPath =
-              path: item:
-              if std.List.isEmpty path then
-                {
-                  direct = [ item ];
-                  sub = std.Attrs.empty;
-                }
-              else
-                {
-                  direct = std.List.empty;
-                  sub = {
-                    ${std.List.head' path} = trie.atPath (std.List.tail' path) item;
-                  };
-                };
-
-            fromTagTrie =
-              item: tagNode:
-              if item == std.merge.empty then
-                trie.empty
-              else if tagNode == true then
-                {
-                  direct = [ item ];
-                  sub = std.Attrs.empty;
-                }
-              else if tagNode == false then
-                trie.empty
-              else if tagNode |> std.Value.lte std.Attrs then
-                {
-                  direct = std.List.empty;
-                  sub =
-                    tagNode
-                    |> std.Attrs.keys
-                    |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
-                    |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
-                }
-              else
-                trie.empty;
-
-            merge =
-              trees:
-              let
-                subKeys = trees |> std.List.flatMap ({ sub, ... }: sub |> std.Attrs.keys) |> std.List.unique;
-              in
+          atPath =
+            path: item:
+            if std.List.isEmpty path then
               {
-                direct = trees |> std.List.flatMap ({ direct, ... }: direct);
-                sub =
-                  subKeys
-                  |> std.Attrs.fromKeys (
-                    key: trees |> std.List.filterMap ({ sub, ... }: sub |> std.Attrs.get key) |> trie.merge
-                  );
+                direct = [ item ];
+                sub = std.Attrs.empty;
+              }
+            else
+              {
+                direct = std.List.empty;
+                sub = {
+                  ${std.List.head' path} = trie.atPath (std.List.tail' path) item;
+                };
               };
 
-            extract =
-              relativePath: node:
+          fromTagTrie =
+            item: tagNode:
+            if item == std.merge.empty then
+              trie.empty
+            else if tagNode == true then
+              {
+                direct = [ item ];
+                sub = std.Attrs.empty;
+              }
+            else if tagNode == false then
+              trie.empty
+            else if tagNode |> std.Value.lte std.Attrs then
+              {
+                direct = std.List.empty;
+                sub =
+                  tagNode
+                  |> std.Attrs.keys
+                  |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
+                  |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
+              }
+            else
+              trie.empty;
+
+          merge = trees: {
+            direct = trees |> std.List.flatMap ({ direct, ... }: direct);
+            sub =
+              trees
+              |> std.List.flatMap ({ sub, ... }: sub |> std.Attrs.keys)
+              |> std.List.unique
+              |> std.Attrs.fromKeys (
+                key: trees |> std.List.filterMap ({ sub, ... }: sub |> std.Attrs.get key) |> trie.merge
+              );
+          };
+
+          extract =
+            relativePath: node:
+            (std.mirrorOf' node).slots
+            |> std.Attrs.entries
+            |> std.List.filterMap (
+              { name, value }:
+              let
+                slotPath = relativePath ++ [ name ];
+              in
+              (
+                (value ? metadata)
+                |> std.Bool.thenSome value.metadata
+                |> std.Option.flatMap select
+                |> std.Option.filter (std.cmp.ne false)
+                |> std.Option.map (
+                  tagNode:
+                  if node.${name} == std.merge.empty then
+                    trie.empty
+                  else if tagNode == true then
+                    trie.atPath slotPath node.${name}
+                  else
+                    trie.fromTagTrie node.${name} tagNode
+                )
+              )
+              |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.kernel.slot.renderPath slotPath}'"
+            )
+            |> trie.merge;
+
+          walk =
+            relativePath: node:
+            [ (trie.extract relativePath node) ]
+            ++ (
               (std.mirrorOf' node).slots
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
-                let
-                  slotPath = relativePath ++ [ name ];
-                in
-                (
-                  (value ? metadata)
-                  |> std.Bool.thenSome value.metadata
-                  |> std.Option.flatMap select
-                  |> std.Option.filter (std.cmp.ne false)
-                  |> std.Option.map (
-                    tagNode:
-                    let
-                      item = node.${name};
-                    in
-                    if item == std.merge.empty then
-                      trie.empty
-                    else if tagNode == true then
-                      trie.atPath slotPath item
-                    else
-                      trie.fromTagTrie item tagNode
-                  )
-                )
-                |> org.nixos.nix.eval.addErrorContext "while aggregating '${renderRelativePath slotPath}'"
+                (value.child or false) |> std.Bool.thenSome (trie.walk (relativePath ++ [ name ]) node.${name})
               )
-              |> trie.merge;
+            )
+            |> trie.merge;
 
-            walk =
-              relativePath: node:
-              [ (trie.extract relativePath node) ]
-              ++ (
-                (std.mirrorOf' node).slots
-                |> std.Attrs.entries
-                |> std.List.filterMap (
-                  { name, value }:
-                  (value.child or false) |> std.Bool.thenSome (trie.walk (relativePath ++ [ name ]) node.${name})
+          materialize =
+            keyPath: node:
+            let
+              subNodes =
+                node.sub |> std.Attrs.imap (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
+              items =
+                node.direct ++ (subNodes |> std.Attrs.values |> std.List.flatMap (subNode: subNode._items))
+                |> std.List.unique;
+            in
+            subNodes
+            // (
+              !std.List.isEmpty items
+              |> std.Bool.thenAttrs (
+                std.callable (
+                  { }:
+                  combine keyPath items
+                  |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.kernel.slot.renderPath keyPath}'"
                 )
+                // {
+                  _items = items;
+                  __functionArgs = { };
+                }
               )
-              |> trie.merge;
-
-            materialize =
-              keyPath: node:
-              let
-                subNodes =
-                  node.sub |> std.Attrs.imap (key: subTree: subTree |> trie.materialize (keyPath ++ [ key ]));
-                items =
-                  node.direct ++ (subNodes |> std.Attrs.values |> std.List.flatMap (subNode: subNode._items))
-                  |> std.List.unique;
-              in
-              subNodes
-              // (
-                !std.List.isEmpty items
-                |> std.Bool.thenAttrs (
-                  std.callable (
-                    { }:
-                    combine keyPath items
-                    |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${renderRelativePath keyPath}'"
-                  )
-                  // {
-                    _items = items;
-                    __functionArgs = { };
-                  }
-                )
-              );
-          });
-        in
-        node: node |> tree.walk std.List.empty |> tree.materialize std.List.empty
+            );
+        })
+        |> (trie: node: node |> trie.walk std.List.empty |> trie.materialize std.List.empty)
       );
 
   documentsOf =
     std.document ''
       Extracts a JSON-safe documentation tree (`{ path; document; slots; children; }`) with paths relative to `node`.
     ''
-    <| (
+    <| (std.Function.fix (
+      walk: relativePath: node:
       let
-        walk =
-          relativePath: node:
-          let
-            mirror = std.mirrorOf' node;
-            document = documentOfMetadata mirror.metadata;
-            children =
-              mirror.slots
-              |> std.Attrs.filter (slot: slot.child or false)
-              |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
-              |> std.Attrs.filter (
-                child:
-                (child.document |> std.Value.lte std.Option.Some)
-                || !std.Attrs.isEmpty child.slots
-                || !std.Attrs.isEmpty child.children
-              );
-            slots =
-              mirror.slots
-              |> std.Attrs.filterMap (
-                slot: (slot ? metadata) |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
-              );
-          in
-          {
-            path = renderRelativePath relativePath;
-            inherit document slots children;
-          };
+        mirror = std.mirrorOf' node;
       in
-      walk std.List.empty
-    );
+      {
+        path = std.kernel.slot.renderPath relativePath;
+        document = documentOfMetadata mirror.metadata;
+        slots =
+          mirror.slots
+          |> std.Attrs.filterMap (
+            slot: (slot ? metadata) |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
+          );
+        children =
+          mirror.slots
+          |> std.Attrs.filter (slot: slot.child or false)
+          |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
+          |> std.Attrs.filter (
+            child:
+            (child.document |> std.Value.lte std.Option.Some)
+            || !std.Attrs.isEmpty child.slots
+            || !std.Attrs.isEmpty child.children
+          );
+      }
+    ) std.List.empty);
 }

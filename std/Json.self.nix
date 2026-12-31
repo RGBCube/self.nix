@@ -30,13 +30,10 @@ std.document ''
       rejectsFunction = std.test.throws ((value: value) |> self.encode);
       rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
       encoderPreMap =
-        let
-          encodeOption = self.preMap org.nixos.nix.Null.fromOption;
-        in
-        (std.Option.None |> encodeOption.encode) |> std.test.eq "null";
+        (std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode) |> std.test.eq "null";
       encodesSelfObject =
-        let
-          sample = std.evaluate {
+        (
+          std.evaluate {
             base- = {
               inherited = 1;
             };
@@ -44,9 +41,10 @@ std.document ''
             nested = {
               ok = true;
             };
-          };
-        in
-        (sample |> self.encode |> self.decode')
+          }
+          |> self.encode
+          |> self.decode'
+        )
         |> std.test.eq {
           inherited = 1;
           nested.ok = true;
@@ -78,19 +76,17 @@ std.document ''
 
     encode = std.document "Validates `value` against `std.Json` and encodes it to a JSON string." (
       value:
-      let
-        toPlain =
-          value:
-          if value |> std.Value.lte std.Attrs then
-            value |> std.Attrs.map toPlain
-          else if value |> std.Value.lte std.List then
-            value |> std.List.map toPlain
-          else
-            value;
-      in
       value
       |> std.Value.check' self
-      |> toPlain
+      |> std.Function.fix (
+        toPlain: value:
+        if value |> std.Value.lte std.Attrs then
+          value |> std.Attrs.map toPlain
+        else if value |> std.Value.lte std.List then
+          value |> std.List.map toPlain
+        else
+          value
+      )
       |> std.__builtins.toJSON
     );
 

@@ -33,12 +33,12 @@ std.document ''
               self.Invalid [ "bad port" ];
           checkHost =
             host: if !std.String.isEmpty host then self.Valid host else self.Invalid [ "empty host" ];
-          result =
-            self.pure (host: port: { inherit host port; })
-            |> self.apply (checkHost "")
-            |> self.apply (checkPort 99999);
         in
-        result
+        (
+          self.pure (host: port: { inherit host port; })
+          |> self.apply (checkHost "")
+          |> self.apply (checkPort 99999)
+        )
         |> std.test.eq (
           self.Invalid [
             "empty host"
@@ -46,13 +46,11 @@ std.document ''
           ]
         );
       succeedsWhenAllValid =
-        let
-          result =
-            self.pure (host: port: { inherit host port; })
-            |> self.apply (self.Valid "localhost")
-            |> self.apply (self.Valid 8080);
-        in
-        result
+        (
+          self.pure (host: port: { inherit host port; })
+          |> self.apply (self.Valid "localhost")
+          |> self.apply (self.Valid 8080)
+        )
         |> std.test.eq (
           self.Valid {
             host = "localhost";
@@ -190,8 +188,7 @@ std.document ''
           self.match {
             Valid = std.Function.id;
             Invalid =
-              err:
-              throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
+              err: throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
           };
 
         unwrapInvalid' = self.match {

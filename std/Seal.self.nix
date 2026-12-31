@@ -40,10 +40,7 @@ std.document ''
         roundtrips = (first.seal "ok" |> first.unseal) |> std.test.eq (std.Option.Some "ok");
         isolatedBetweenInstances = (first.seal 42 |> second.unseal) |> std.test.eq std.Option.None;
         isolatedFromDescendant =
-          let
-            child = std.evaluate { seal- = first; };
-          in
-          (first.seal 42 |> child.unseal) |> std.test.eq std.Option.None;
+          (first.seal 42 |> (std.evaluate { seal- = first; }).unseal) |> std.test.eq std.Option.None;
       };
     rejectsNonSealedAndForgeries = {
       nonFunction = (42 |> self.unseal) |> std.test.eq std.Option.None;
@@ -81,48 +78,49 @@ std.document ''
         deepSeqSafe = (42 |> std.seq.deep box) |> std.test.eq 42;
       };
   }
-  <| {
-    __functor =
-      self: overrides:
+  <| (
+    std.callable (
+      overrides:
       std.evaluate (
         {
           seal- = self;
         }
         |> std.merge overrides
+      )
+    )
+    // {
+      label = "sealed";
+      error = "std.Seal: invalid key";
+
+      seal = std.document "Seals `payload` into an opaque, lazy, `deepSeq`-safe box." (
+        payload:
+        {
+          ${self.label} =
+            candidate:
+            (candidate == challenge)
+            |> std.Bool.branch {
+              inherit response payload;
+            } (throw self.error);
+        }
+        |> std.Attrs.values
+        |> std.List.head'
       );
 
-    label = "sealed";
-    error = "std.Seal: invalid key";
-
-    seal = std.document "Seals `payload` into an opaque, lazy, `deepSeq`-safe box." (
-      payload:
-      {
-        ${self.label} =
-          candidate:
-          (candidate == challenge)
-          |> std.Bool.branch {
-            inherit response payload;
-          } (throw self.error);
-      }
-      |> std.Attrs.values
-      |> std.List.head'
-    );
-
-    unseal =
-      std.document
-        "Unseals a box created by this seal as `Option`, returning `None` for any other value or forgery."
-        (
-          box:
-          (box |> std.Value.lte std.Function)
-          |> std.Bool.branch (
-            box challenge
-            |> org.nixos.nix.eval.try
-            |> std.Option.filter (
-              result:
-              (result |> std.Value.lte std.Attrs) && (result ? response) && result.response == response
-            )
-            |> std.Option.map ({ payload, ... }: payload)
-          ) std.Option.None
-        );
-  }
+      unseal =
+        std.document
+          "Unseals a box created by this seal as `Option`, returning `None` for any other value or forgery."
+          (
+            box:
+            (box |> std.Value.lte std.Function)
+            |> std.Bool.branch (
+              box challenge
+              |> org.nixos.nix.eval.try
+              |> std.Option.filter (
+                result: (result |> std.Value.lte std.Attrs) && (result ? response) && result.response == response
+              )
+              |> std.Option.map ({ payload, ... }: payload)
+            ) std.Option.None
+          );
+    }
+  )
 )

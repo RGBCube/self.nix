@@ -7,57 +7,52 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            producer- = (std.metadataOf' std.Producer).std.test.spec;
-            sample = std.Value.abstract std.Any;
-            lifted1 = std.Value.abstract std.Any;
-            lifted2 = std.Value.abstract std.Any;
+        std.object (self: {
+          producer- = (std.metadataOf' std.Producer).std.test.spec;
+          sample = std.Value.abstract std.Any;
+          lifted1 = std.Value.abstract std.Any;
+          lifted2 = std.Value.abstract std.Any;
 
-            cases.std.Applicable = {
-              conforms = target |> std.test.implements std.Applicable;
-              identity =
-                self.values
-                |> std.test.forAll "std.Applicable.identity" (
-                  wrapped: (target.pure std.Function.id |> target.apply wrapped) |> std.cmp.eq wrapped
-                );
-              homomorphism =
+          cases.std.Applicable = {
+            conforms = self.target |> std.test.implements std.Applicable;
+            identity =
+              self.values
+              |> std.test.forAll "std.Applicable.identity" (
+                wrapped: (self.target.pure std.Function.id |> self.target.apply wrapped) |> std.cmp.eq wrapped
+              );
+            homomorphism =
+              (
+                (self.target.pure self.fn1 |> self.target.apply (self.target.pure self.sample))
+                |> std.cmp.eq (self.target.pure (self.fn1 self.sample))
+              )
+              |> std.test.ok;
+            interchange =
+              (
+                (self.lifted1 |> self.target.apply (self.target.pure self.sample))
+                |> std.cmp.eq (self.target.pure (fn: fn self.sample) |> self.target.apply self.lifted1)
+              )
+              |> std.test.ok;
+            composition =
+              self.values
+              |> std.test.forAll "std.Applicable.composition" (
+                wrapped:
                 (
-                  (target.pure self.fn1 |> target.apply (target.pure self.sample))
-                  |> std.cmp.eq (target.pure (self.fn1 self.sample))
+                  self.target.pure std.Function.compose
+                  |> self.target.apply self.lifted1
+                  |> self.target.apply self.lifted2
+                  |> self.target.apply wrapped
                 )
-                |> std.test.ok;
-              interchange =
-                (
-                  (self.lifted1 |> target.apply (target.pure self.sample))
-                  |> std.cmp.eq (target.pure (fn: fn self.sample) |> target.apply self.lifted1)
-                )
-                |> std.test.ok;
-              composition =
-                self.values
-                |> std.test.forAll "std.Applicable.composition" (
-                  wrapped:
-                  (
-                    target.pure std.Function.compose
-                    |> target.apply self.lifted1
-                    |> target.apply self.lifted2
-                    |> target.apply wrapped
-                  )
-                  |> std.cmp.eq (self.lifted1 |> target.apply (self.lifted2 |> target.apply wrapped))
-                );
-              producerConsistency =
-                self.values
-                |> std.test.forAll "std.Applicable.producerConsistency" (
-                  wrapped:
-                  (wrapped |> target.map self.fn1) |> std.cmp.eq (target.pure self.fn1 |> target.apply wrapped)
-                );
-            };
-          }
-        )
+                |> std.cmp.eq (self.lifted1 |> self.target.apply (self.lifted2 |> self.target.apply wrapped))
+              );
+            producerConsistency =
+              self.values
+              |> std.test.forAll "std.Applicable.producerConsistency" (
+                wrapped:
+                (wrapped |> self.target.map self.fn1)
+                |> std.cmp.eq (self.target.pure self.fn1 |> self.target.apply wrapped)
+              );
+          };
+        })
       )
       <| {
         producer- = std.Producer;
@@ -83,38 +78,36 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+        std.object (self: {
+          applicable- = (std.metadataOf' std.Applicable).std.test.spec;
 
-            cases.std.Fallback = {
-              conforms = target |> std.test.implements std.Fallback;
-              associativity =
-                self.values
-                |> std.test.forAllTriples "std.Fallback.associativity" (
-                  first: second: third:
-                  ((first |> target.or second) |> target.or third)
-                  |> std.cmp.eq (first |> target.or (second |> target.or third))
-                );
-              distributivity =
-                self.values
-                |> std.test.forAllPairs "std.Fallback.distributivity" (
-                  left: right:
-                  ((left |> target.or right) |> target.map self.fn1)
-                  |> std.cmp.eq ((left |> target.map self.fn1) |> target.or (right |> target.map self.fn1))
-                );
-              leftCatch =
-                self.values
-                |> std.test.forAll "std.Fallback.leftCatch" (
-                  fallback: (target.pure self.sample |> target.or fallback) |> std.cmp.eq (target.pure self.sample)
-                );
-            };
-          }
-        )
+          cases.std.Fallback = {
+            conforms = self.target |> std.test.implements std.Fallback;
+            associativity =
+              self.values
+              |> std.test.forAllTriples "std.Fallback.associativity" (
+                first: second: third:
+                ((first |> self.target.or second) |> self.target.or third)
+                |> std.cmp.eq (first |> self.target.or (second |> self.target.or third))
+              );
+            distributivity =
+              self.values
+              |> std.test.forAllPairs "std.Fallback.distributivity" (
+                left: right:
+                ((left |> self.target.or right) |> self.target.map self.fn1)
+                |> std.cmp.eq (
+                  (left |> self.target.map self.fn1) |> self.target.or (right |> self.target.map self.fn1)
+                )
+              );
+            leftCatch =
+              self.values
+              |> std.test.forAll "std.Fallback.leftCatch" (
+                fallback:
+                (self.target.pure self.sample |> self.target.or fallback)
+                |> std.cmp.eq (self.target.pure self.sample)
+              );
+          };
+        })
       )
       <| {
         applicable- = std.Applicable;
@@ -138,43 +131,38 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            fallback- = (std.metadataOf' std.Fallback).std.test.spec;
+        std.object (self: {
+          fallback- = (std.metadataOf' std.Fallback).std.test.spec;
 
-            cases.std.FallbackEmpty = {
-              conforms = target |> std.test.implements std.FallbackEmpty;
-              leftIdentity =
-                self.values
-                |> std.test.forAll "std.FallbackEmpty.leftIdentity" (
-                  value: (target.empty |> target.or value) |> std.cmp.eq value
-                );
-              rightIdentity =
-                self.values
-                |> std.test.forAll "std.FallbackEmpty.rightIdentity" (
-                  value: (value |> target.or target.empty) |> std.cmp.eq value
-                );
-              leftZero =
-                self.values
-                |> std.test.forAll "std.FallbackEmpty.leftZero" (
-                  wrapped: (target.empty |> target.apply wrapped) |> std.cmp.eq target.empty
-                );
-              leftDistributivity =
-                self.values
-                |> std.test.forAll "std.FallbackEmpty.leftDistributivity" (
-                  wrapped:
-                  ((self.lifted1 |> target.or self.lifted2) |> target.apply wrapped)
-                  |> std.cmp.eq (
-                    (self.lifted1 |> target.apply wrapped) |> target.or (self.lifted2 |> target.apply wrapped)
-                  )
-                );
-            };
-          }
-        )
+          cases.std.FallbackEmpty = {
+            conforms = self.target |> std.test.implements std.FallbackEmpty;
+            leftIdentity =
+              self.values
+              |> std.test.forAll "std.FallbackEmpty.leftIdentity" (
+                value: (self.target.empty |> self.target.or value) |> std.cmp.eq value
+              );
+            rightIdentity =
+              self.values
+              |> std.test.forAll "std.FallbackEmpty.rightIdentity" (
+                value: (value |> self.target.or self.target.empty) |> std.cmp.eq value
+              );
+            leftZero =
+              self.values
+              |> std.test.forAll "std.FallbackEmpty.leftZero" (
+                wrapped: (self.target.empty |> self.target.apply wrapped) |> std.cmp.eq self.target.empty
+              );
+            leftDistributivity =
+              self.values
+              |> std.test.forAll "std.FallbackEmpty.leftDistributivity" (
+                wrapped:
+                ((self.lifted1 |> self.target.or self.lifted2) |> self.target.apply wrapped)
+                |> std.cmp.eq (
+                  (self.lifted1 |> self.target.apply wrapped)
+                  |> self.target.or (self.lifted2 |> self.target.apply wrapped)
+                )
+              );
+          };
+        })
       )
       <| {
         fallback- = std.Fallback;
@@ -193,42 +181,41 @@
     <| std.object (
       self:
       std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            applicable- = (std.metadataOf' std.Applicable).std.test.spec;
-            bind1 = std.Value.abstract std.Function;
-            bind2 = std.Value.abstract std.Function;
+        std.object (self: {
+          applicable- = (std.metadataOf' std.Applicable).std.test.spec;
+          bind1 = std.Value.abstract std.Function;
+          bind2 = std.Value.abstract std.Function;
 
-            cases.std.Chainable = {
-              conforms = target |> std.test.implements std.Chainable;
-              leftIdentity =
-                ((target.pure self.sample |> target.flatMap self.bind1) |> std.cmp.eq (self.bind1 self.sample))
-                |> std.test.ok;
-              rightIdentity =
-                self.values
-                |> std.test.forAll "std.Chainable.rightIdentity" (
-                  value: (value |> target.flatMap target.pure) |> std.cmp.eq value
-                );
-              associativity =
-                self.values
-                |> std.test.forAll "std.Chainable.associativity" (
-                  value:
-                  ((value |> target.flatMap self.bind1) |> target.flatMap self.bind2)
-                  |> std.cmp.eq (value |> target.flatMap (inner: self.bind1 inner |> target.flatMap self.bind2))
-                );
-              chainDual =
-                (
-                  (target.composeChain self.bind2 self.bind1 self.sample)
-                  |> std.cmp.eq (target.pipeChain self.bind1 self.bind2 self.sample)
+          cases.std.Chainable = {
+            conforms = self.target |> std.test.implements std.Chainable;
+            leftIdentity =
+              (
+                (self.target.pure self.sample |> self.target.flatMap self.bind1)
+                |> std.cmp.eq (self.bind1 self.sample)
+              )
+              |> std.test.ok;
+            rightIdentity =
+              self.values
+              |> std.test.forAll "std.Chainable.rightIdentity" (
+                value: (value |> self.target.flatMap self.target.pure) |> std.cmp.eq value
+              );
+            associativity =
+              self.values
+              |> std.test.forAll "std.Chainable.associativity" (
+                value:
+                ((value |> self.target.flatMap self.bind1) |> self.target.flatMap self.bind2)
+                |> std.cmp.eq (
+                  value |> self.target.flatMap (inner: self.bind1 inner |> self.target.flatMap self.bind2)
                 )
-                |> std.test.ok;
-            };
-          }
-        )
+              );
+            chainDual =
+              (
+                (self.target.composeChain self.bind2 self.bind1 self.sample)
+                |> std.cmp.eq (self.target.pipeChain self.bind1 self.bind2 self.sample)
+              )
+              |> std.test.ok;
+          };
+        })
       )
       <| {
         applicable- = std.Applicable;
@@ -312,29 +299,23 @@
 
         cases = {
           sumReducible =
-            let
-              sumConst = self std.Integer.Sum;
-            in
             (
               [
                 1
                 2
                 3
               ]
-              |> std.List.traverse sumConst std.Function.id
+              |> std.List.traverse (self std.Integer.Sum) std.Function.id
             )
             |> std.test.eq 6;
           firstReducible =
-            let
-              firstConst = self std.Option.First;
-            in
             (
               [
                 std.Option.None
                 (std.Option.Some 7)
                 (std.Option.Some 9)
               ]
-              |> std.List.traverse firstConst std.Function.id
+              |> std.List.traverse (self std.Option.First) std.Function.id
             )
             |> std.test.eq (std.Option.Some 7);
         };

@@ -20,10 +20,8 @@ std.document ''
           pkg.name = "self";
         };
       decoderPostMap =
-        let
-          pkgName = (self.postMap (doc: doc.pkg)).postMap (pkg: pkg.name);
-        in
-        ("[pkg]\nname = \"self\"\n" |> pkgName.decode') |> std.test.eq "self";
+        ("[pkg]\nname = \"self\"\n" |> ((self.postMap (doc: doc.pkg)).postMap (pkg: pkg.name)).decode')
+        |> std.test.eq "self";
     };
   }
   <| {

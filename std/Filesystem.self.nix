@@ -158,23 +158,18 @@ std.document ''
         entries =
           directory:
           directory
-          |> std.Attrs.keys
+          |> std.Attrs.entries
           |> std.List.filterMap (
-            name:
-            let
-              entry = directory.${name};
-            in
-            if self.isDir entry then
+            { name, value }:
+            if self.isDir value then
               std.Option.Some {
-                inherit name;
+                inherit name value;
                 kind = "directory";
-                value = entry;
               }
-            else if self.isFile entry then
+            else if self.isFile value then
               std.Option.Some {
-                inherit name;
+                inherit name value;
                 kind = "file";
-                value = entry;
               }
             else
               std.Option.None

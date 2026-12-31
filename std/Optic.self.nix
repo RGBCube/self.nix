@@ -378,7 +378,9 @@ std.document ''
         boostedScores = self.chain [
           (self.field "players")
           (self.eachIndexed std.List)
-          (self.ifiltered (position: player: (position |> std.Integer.gte 5) && (player.stats.score |> std.Integer.lt 100)))
+          (self.ifiltered (
+            position: player: (position |> std.Integer.gte 5) && (player.stats.score |> std.Integer.lt 100)
+          ))
           (self.field "stats")
           (self.field "score")
         ];
@@ -551,9 +553,12 @@ std.document ''
               };
           };
 
-        requireIndex =
-          caller: index:
-          index |> std.Option.expect' "std.Optic.${caller}: requires an indexed optic before it";
+        withIndex =
+          caller: index: fn:
+          let
+            current = index |> std.Option.expect' "std.Optic.${caller}: requires an indexed optic before it";
+          in
+          fn current |> std.seq current;
 
         unsupported = operation: requirement: throw "std.Optic: '${operation}' requires ${requirement}";
 
@@ -588,17 +593,13 @@ std.document ''
 
             ifilter =
               pred: transform: index: whole:
-              let
-                curr = requireIndex "ifiltered" index;
-              in
-              pred curr whole |> std.Bool.branch (transform index whole) whole |> std.seq curr;
+              withIndex "ifiltered" index (
+                current: pred current whole |> std.Bool.branch (transform index whole) whole
+              );
 
             reindex =
               mapper: transform: index: whole:
-              let
-                curr = requireIndex "reindexed" index;
-              in
-              transform (std.Option.Some (mapper curr)) whole |> std.seq curr;
+              withIndex "reindexed" index (current: transform (std.Option.Some (mapper current)) whole);
 
             setOnly =
               mapper: transform: index: whole:
@@ -638,73 +639,60 @@ std.document ''
 
             ifilter =
               pred: transform: index: whole:
-              let
-                curr = requireIndex "ifiltered" index;
-              in
-              pred curr whole |> std.Bool.branch (transform index whole) (applicable.pure whole) |> std.seq curr;
+              withIndex "ifiltered" index (
+                current: pred current whole |> std.Bool.branch (transform index whole) (applicable.pure whole)
+              );
 
             reindex =
               mapper: transform: index: whole:
-              let
-                curr = requireIndex "reindexed" index;
-              in
-              transform (std.Option.Some (mapper curr)) whole |> std.seq curr;
+              withIndex "reindexed" index (current: transform (std.Option.Some (mapper current)) whole);
 
             setOnly =
               _: _: _: _:
               unsupported "traverse" "a readable optic (not a write-only Setter)";
           };
 
-          Forget =
-            reducible:
-            let
-              constant = std.Const reducible;
-            in
-            {
-              adapt =
-                pre: _: reader: index: whole:
-                reader index (pre whole);
+          Forget = reducible: {
+            adapt =
+              pre: _: reader: index: whole:
+              reader index (pre whole);
 
-              first =
-                reader: index: pair:
-                reader index pair.fst;
+            first =
+              reader: index: pair:
+              reader index pair.fst;
 
-              left =
-                reader: index: result:
-                result
-                |> std.Result.match {
-                  Ok = part: reader index part;
-                  Err = _: reducible.empty;
-                };
+            left =
+              reader: index: result:
+              result
+              |> std.Result.match {
+                Ok = part: reader index part;
+                Err = _: reducible.empty;
+              };
 
-              traverse =
-                traversable: reader: index: container:
-                container |> traversable.foldMap reducible (reader index);
+            traverse =
+              traversable: reader: index: container:
+              container |> traversable.foldMap reducible (reader index);
 
-              itraverse =
-                itraverseFn: reader: outerIndex: container:
-                itraverseFn constant (
-                  localIndex: element: reader (pushIndex outerIndex localIndex) element
-                ) container;
+            itraverse =
+              itraverseFn: reader: outerIndex: container:
+              itraverseFn (std.Const reducible) (
+                localIndex: element: reader (pushIndex outerIndex localIndex) element
+              ) container;
 
-              ifilter =
-                pred: reader: index: whole:
-                let
-                  curr = requireIndex "ifiltered" index;
-                in
-                pred curr whole |> std.Bool.branch (reader index whole) reducible.empty |> std.seq curr;
+            ifilter =
+              pred: reader: index: whole:
+              withIndex "ifiltered" index (
+                current: pred current whole |> std.Bool.branch (reader index whole) reducible.empty
+              );
 
-              reindex =
-                mapper: reader: index: whole:
-                let
-                  curr = requireIndex "reindexed" index;
-                in
-                reader (std.Option.Some (mapper curr)) whole |> std.seq curr;
+            reindex =
+              mapper: reader: index: whole:
+              withIndex "reindexed" index (current: reader (std.Option.Some (mapper current)) whole);
 
-              setOnly =
-                _: _: _: _:
-                unsupported "fold/read" "a readable optic (not a write-only Setter)";
-            };
+            setOnly =
+              _: _: _: _:
+              unsupported "fold/read" "a readable optic (not a write-only Setter)";
+          };
 
           Get = {
             adapt =
@@ -784,7 +772,9 @@ std.document ''
           let
             runner =
               self.run
-              |> std.throwIfNot (self.run |> std.Value.lte std.Function) "std.Optic.invert: abstract optic has no 'run' implementation";
+              |> std.throwIfNot (
+                self.run |> std.Value.lte std.Function
+              ) "std.Optic.invert: abstract optic has no 'run' implementation";
             exchanged = runner (_: {
               to = std.Function.id;
               from = std.Function.id;
@@ -818,23 +808,13 @@ std.document ''
         # Indexed update / read / traverse operations
         imap =
           transform: whole:
-          self.run (
-            _: index:
-            let
-              curr = requireIndex "imap" index;
-            in
-            transform curr |> std.seq curr
-          ) adapters.Modify std.Option.None whole;
+          self.run (_: index: withIndex "imap" index transform) adapters.Modify std.Option.None whole;
         iset = transform: self.imap (index: _: transform index);
 
         ifoldMap =
           reducible: transform: whole:
           self.run (
-            _: index:
-            let
-              curr = requireIndex "ifoldMap" index;
-            in
-            transform curr |> std.seq curr
+            _: index: withIndex "ifoldMap" index transform
           ) (adapters.Forget reducible) std.Option.None whole;
 
         itoList = self.ifoldMap std.List (index: value: [ { inherit index value; } ]);
@@ -846,11 +826,7 @@ std.document ''
         itraverse =
           applicable: transform: whole:
           self.run (
-            _: index:
-            let
-              curr = requireIndex "itraverse" index;
-            in
-            transform curr |> std.seq curr
+            _: index: withIndex "itraverse" index transform
           ) (adapters.Star applicable) std.Option.None whole;
       }
     );
@@ -859,26 +835,24 @@ std.document ''
     Iso =
       std.document "Constructs an `Iso` (`to: from: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
-            targets = std.Value.abstract std.List;
+        std.object (self: {
+          spec- = std.test.Spec;
+          targets = std.Value.abstract std.List;
 
-            cases.std.Optic.Iso = {
-              conforms = target |> std.test.implements std.Optic;
-              fromTo =
-                self.values
-                |> std.test.forAll "std.Optic.Iso.fromTo" (source: (source |> target.to |> target.from) == source);
-              toFrom =
-                self.targets
-                |> std.test.forAll "std.Optic.Iso.toFrom" (value: (value |> target.from |> target.to) == value);
-            };
-          }
-        )
+          cases.std.Optic.Iso = {
+            conforms = self.target |> std.test.implements std.Optic;
+            fromTo =
+              self.values
+              |> std.test.forAll "std.Optic.Iso.fromTo" (
+                source: (source |> self.target.to |> self.target.from) == source
+              );
+            toFrom =
+              self.targets
+              |> std.test.forAll "std.Optic.Iso.toFrom" (
+                value: (value |> self.target.from |> self.target.to) == value
+              );
+          };
+        })
       )
       <| std.callable (
         to: from:
@@ -891,40 +865,35 @@ std.document ''
     Lens =
       std.document "Constructs a `Lens` (`get: set: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
-            parts = std.Value.abstract std.List;
+        std.object (self: {
+          spec- = std.test.Spec;
+          parts = std.Value.abstract std.List;
 
-            cases.std.Optic.Lens = {
-              conforms = target |> std.test.implements std.Optic;
-              getSet =
-                self.values
-                |> std.test.forAll "std.Optic.Lens.getSet" (
-                  whole: self.parts |> std.List.all (part: (whole |> target.set part |> target.get) == part)
-                );
-              setGet =
-                self.values
-                |> std.test.forAll "std.Optic.Lens.setGet" (
-                  whole: (whole |> target.set (whole |> target.get)) == whole
-                );
-              setSet =
-                self.values
-                |> std.test.forAll "std.Optic.Lens.setSet" (
-                  whole:
-                  self.parts
-                  |> std.List.product self.parts
-                  |> std.List.all (
-                    { fst, snd }: (whole |> target.set fst |> target.set snd) == (whole |> target.set snd)
-                  )
-                );
-            };
-          }
-        )
+          cases.std.Optic.Lens = {
+            conforms = self.target |> std.test.implements std.Optic;
+            getSet =
+              self.values
+              |> std.test.forAll "std.Optic.Lens.getSet" (
+                whole: self.parts |> std.List.all (part: (whole |> self.target.set part |> self.target.get) == part)
+              );
+            setGet =
+              self.values
+              |> std.test.forAll "std.Optic.Lens.setGet" (
+                whole: (whole |> self.target.set (whole |> self.target.get)) == whole
+              );
+            setSet =
+              self.values
+              |> std.test.forAll "std.Optic.Lens.setSet" (
+                whole:
+                self.parts
+                |> std.List.product self.parts
+                |> std.List.all (
+                  { fst, snd }:
+                  (whole |> self.target.set fst |> self.target.set snd) == (whole |> self.target.set snd)
+                )
+              );
+          };
+        })
       )
       <| std.callable (
         get: set:
@@ -942,30 +911,24 @@ std.document ''
     Prism =
       std.document "Constructs a `Prism` (`tryGet: build: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
-            parts = std.Value.abstract std.List;
+        std.object (self: {
+          spec- = std.test.Spec;
+          parts = std.Value.abstract std.List;
 
-            cases.std.Optic.Prism = {
-              conforms = target |> std.test.implements std.Optic;
-              tryGetBuild =
-                self.parts
-                |> std.test.forAll "std.Optic.Prism.tryGetBuild" (
-                  part: (part |> target.build |> target.tryGet) == std.Option.Some part
-                );
-              buildTryGet =
-                self.values
-                |> std.test.forAll "std.Optic.Prism.buildTryGet" (
-                  whole: whole |> target.tryGet |> std.Option.all (part: (part |> target.build) == whole)
-                );
-            };
-          }
-        )
+          cases.std.Optic.Prism = {
+            conforms = self.target |> std.test.implements std.Optic;
+            tryGetBuild =
+              self.parts
+              |> std.test.forAll "std.Optic.Prism.tryGetBuild" (
+                part: (part |> self.target.build |> self.target.tryGet) == std.Option.Some part
+              );
+            buildTryGet =
+              self.values
+              |> std.test.forAll "std.Optic.Prism.buildTryGet" (
+                whole: whole |> self.target.tryGet |> std.Option.all (part: (part |> self.target.build) == whole)
+              );
+          };
+        })
       )
       <| std.callable (
         tryGet: build:
@@ -994,50 +957,46 @@ std.document ''
     Affine =
       std.document "Constructs an `Affine` (`tryGet: set: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            spec- = std.test.Spec;
-            parts = std.Value.abstract std.List;
+        std.object (self: {
+          spec- = std.test.Spec;
+          parts = std.Value.abstract std.List;
 
-            cases.std.Optic.Affine = {
-              conforms = target |> std.test.implements std.Optic;
-              getSet =
-                self.values
-                |> std.test.forAll "std.Optic.Affine.getSet" (
-                  whole:
-                  self.parts
-                  |> std.List.all (
-                    part:
-                    whole
-                    |> target.tryGet
-                    |> std.Option.match {
-                      Some = _: (whole |> target.set part |> target.tryGet) == std.Option.Some part;
-                      None = _: (whole |> target.set part) == whole;
-                    }
-                  )
-                );
-              setGet =
-                self.values
-                |> std.test.forAll "std.Optic.Affine.setGet" (
-                  whole: whole |> target.tryGet |> std.Option.all (part: (whole |> target.set part) == whole)
-                );
-              setSet =
-                self.values
-                |> std.test.forAll "std.Optic.Affine.setSet" (
-                  whole:
-                  self.parts
-                  |> std.List.product self.parts
-                  |> std.List.all (
-                    { fst, snd }: (whole |> target.set fst |> target.set snd) == (whole |> target.set snd)
-                  )
-                );
-            };
-          }
-        )
+          cases.std.Optic.Affine = {
+            conforms = self.target |> std.test.implements std.Optic;
+            getSet =
+              self.values
+              |> std.test.forAll "std.Optic.Affine.getSet" (
+                whole:
+                self.parts
+                |> std.List.all (
+                  part:
+                  whole
+                  |> self.target.tryGet
+                  |> std.Option.match {
+                    Some = _: (whole |> self.target.set part |> self.target.tryGet) == std.Option.Some part;
+                    None = _: (whole |> self.target.set part) == whole;
+                  }
+                )
+              );
+            setGet =
+              self.values
+              |> std.test.forAll "std.Optic.Affine.setGet" (
+                whole:
+                whole |> self.target.tryGet |> std.Option.all (part: (whole |> self.target.set part) == whole)
+              );
+            setSet =
+              self.values
+              |> std.test.forAll "std.Optic.Affine.setSet" (
+                whole:
+                self.parts
+                |> std.List.product self.parts
+                |> std.List.all (
+                  { fst, snd }:
+                  (whole |> self.target.set fst |> self.target.set snd) == (whole |> self.target.set snd)
+                )
+              );
+          };
+        })
       )
       <| std.callable (
         tryGet: set:
@@ -1075,19 +1034,13 @@ std.document ''
     Traversal =
       std.document "Constructs a `Traversal` from a `std.Traversable` (`traversable: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            traversable- = (std.metadataOf' std.Traversable).std.test.spec;
+        std.object (self: {
+          traversable- = (std.metadataOf' std.Traversable).std.test.spec;
 
-            cases.std.Optic.Traversal = {
-              conforms = target |> std.test.implements std.Optic;
-            };
-          }
-        )
+          cases.std.Optic.Traversal = {
+            conforms = self.target |> std.test.implements std.Optic;
+          };
+        })
       )
       <| std.callable (
         traversable:
@@ -1100,19 +1053,13 @@ std.document ''
     Setter =
       std.document "Constructs a write-only `Setter` (`mapper: Optic`)."
       <| std.test.spec (
-        std.object (
-          self:
-          let
-            inherit (self) target;
-          in
-          {
-            producer- = (std.metadataOf' std.Producer).std.test.spec;
+        std.object (self: {
+          producer- = (std.metadataOf' std.Producer).std.test.spec;
 
-            cases.std.Optic.Setter = {
-              conforms = target |> std.test.implements std.Optic;
-            };
-          }
-        )
+          cases.std.Optic.Setter = {
+            conforms = self.target |> std.test.implements std.Optic;
+          };
+        })
       )
       <| std.callable (
         mapper:
