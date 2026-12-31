@@ -80,8 +80,8 @@ let
   boundMatches =
     op: right: left:
     {
-      match = std.__builtins.isString left && (left |> std.String.match right) != std.Option.None;
-      notMatch = std.__builtins.isString left && (left |> std.String.match right) == std.Option.None;
+      match = std.__builtins.isString left && !(left |> std.String.match right |> std.Option.isEmpty);
+      notMatch = std.__builtins.isString left && (left |> std.String.match right |> std.Option.isEmpty);
     }
     .${op} or (
       valueKindOf left == valueKindOf right
@@ -181,20 +181,10 @@ let
       }
       {
         when = std.__builtins.isFunction value;
-        value =
-          let
-            arguments = std.Function.arguments value;
-          in
-          std.Attrs.isEmpty arguments
-          |> std.Bool.branch "<lambda>" "<lambda { ${
-            arguments
-            |> std.Attrs.entries
-            |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
-            |> std.String.join ", "
-          } }>";
+        value = std.Function.describe value;
       }
       {
-        when = tag.nameOf value != std.Option.None;
+        when = !(tag.nameOf value |> std.Option.isEmpty);
         value = tag.nameOf value |> std.Option.unwrap';
       }
       {
@@ -210,6 +200,11 @@ let
     ]
     |> std.Bool.cond "<value>";
 
+  describeValue =
+    value:
+    std.callable.isWrapper value
+    |> std.Bool.branch (std.Function.describe value) (value |> nodeOf |> describeNode);
+
   describeNode =
     node:
     std.Attrs.get node.kind {
@@ -217,9 +212,7 @@ let
       any = "std.Any";
       function =
         isNeverNode node.input && isAnyNode node.output
-        |> std.Bool.branch "std.Function" "(${node.input |> nodeOf |> describeNode} -> ${
-          node.output |> nodeOf |> describeNode
-        })";
+        |> std.Bool.branch "std.Function" "(${describeValue node.input} -> ${describeValue node.output})";
       atom = node.name;
       scalar = describeScalar node.value;
       bound = "${
@@ -233,32 +226,32 @@ let
           notMatch = "!~";
         }
         |> std.Option.unwrapOr node.op
-      }${node.value |> nodeOf |> describeNode}";
+      }${describeValue node.value}";
       refine = node.name;
       named = node.name;
-      data = "${node.name}<${node.inner |> nodeOf |> describeNode}>";
+      data = "${node.name}<${describeValue node.inner}>";
       list =
         std.List.isEmpty node.elements && !isNeverNode node.tail
-        |> std.Bool.branch "std.List<${node.tail |> nodeOf |> describeNode}>" (
+        |> std.Bool.branch "std.List<${describeValue node.tail}>" (
           let
             parts =
-              (node.elements |> std.List.map (element: element |> nodeOf |> describeNode))
-              ++ (!isNeverNode node.tail |> std.Bool.thenList "...${node.tail |> nodeOf |> describeNode}");
+              (node.elements |> std.List.map describeValue)
+              ++ (!isNeverNode node.tail |> std.Bool.thenList [ "...${describeValue node.tail}" ]);
           in
           "[ ${parts |> std.String.join ", "} ]"
         );
       attrs =
         std.Attrs.isEmpty node.fields && std.Attrs.isEmpty node.optional && !isNeverNode node.rest
-        |> std.Bool.branch "std.Attrs<${node.rest |> nodeOf |> describeNode}>" (
+        |> std.Bool.branch "std.Attrs<${describeValue node.rest}>" (
           let
             reqParts =
               node.fields
               |> std.Attrs.entries
-              |> std.List.map ({ name, value }: "${name}: ${value |> nodeOf |> describeNode}");
+              |> std.List.map ({ name, value }: "${name}: ${describeValue value}");
             optParts =
               node.optional
               |> std.Attrs.entries
-              |> std.List.map ({ name, value }: "${name}?: ${value |> nodeOf |> describeNode}");
+              |> std.List.map ({ name, value }: "${name}?: ${describeValue value}");
             restPart =
               [
                 {
@@ -267,15 +260,15 @@ let
                 }
                 {
                   when = !isNeverNode node.rest;
-                  value = [ "...${node.rest |> nodeOf |> describeNode}" ];
+                  value = [ "...${describeValue node.rest}" ];
                 }
               ]
               |> std.Bool.cond [ ];
           in
           "{ ${reqParts ++ optParts ++ restPart |> std.String.join "; "} }"
         );
-      and = node.items |> std.List.map (item: item |> nodeOf |> describeNode) |> std.String.join " & ";
-      or = node.items |> std.List.map (item: item |> nodeOf |> describeNode) |> std.String.join " | ";
+      and = node.items |> std.List.map describeValue |> std.String.join " & ";
+      or = node.items |> std.List.map describeValue |> std.String.join " | ";
     }
     |> std.Option.unwrapOr "<type>";
 
@@ -933,7 +926,7 @@ in
     <| std.define (
       self:
       std.test.suite {
-        lattice- = (std.metadata.of' std.Lattice).std.test.spec;
+        lattice- = std.test.spec.of' std.Lattice;
         target = self;
         values = [
           std.Never
@@ -1016,6 +1009,8 @@ in
               badInputThrows = std.test.throws (addOne "nope");
               badOutputThrows = std.test.throws (badOutput 1);
             };
+
+          describeCallable = std.callable (value: value) |> self.describe |> std.test.eq "<function>";
 
           predicatesAndHelpers = {
             isNeverTrue = self.isNever std.Never |> std.test.ok;
@@ -1570,7 +1565,7 @@ in
             self.describe schema |> org.nixos.nix.String.discardContext
           }";
 
-        describe = value: value |> nodeOf |> describeNode;
+        describe = describeValue;
       }
     );
 

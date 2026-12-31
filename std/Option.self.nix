@@ -5,10 +5,10 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
-    fallbackEmpty- = (std.metadata.of' std.FallbackEmpty).std.test.spec;
-    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
-    traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+    chainable- = std.test.spec.of' std.Chainable;
+    fallbackEmpty- = std.test.spec.of' std.FallbackEmpty;
+    filterable- = std.test.spec.of' std.Filterable;
+    traversable- = std.test.spec.of' std.Traversable;
 
     target = self;
     values = [
@@ -207,7 +207,7 @@ std.document ''
         <| std.define (
           self:
           std.test.suite {
-            reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+            reducible- = std.test.spec.of' std.Reducible;
             target = self;
             values = [
               std.Option.None
@@ -227,7 +227,7 @@ std.document ''
         <| std.define (
           self:
           std.test.suite {
-            reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+            reducible- = std.test.spec.of' std.Reducible;
             target = self;
             values = [
               std.Option.None

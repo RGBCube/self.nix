@@ -4,8 +4,8 @@ std.document ''
 
   Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `std.test.suite`),
   stay lazy until executed, and never pollute `std.Attrs.keys` or runtime values.
-  Reusable trait test prototypes are plain Self objects attached via `std.test.spec` (`std.test.spec`),
-  retrieved explicitly via `(std.metadata.of' Trait).std.test.spec` and composed via normal `parent-` inheritance.
+  Reusable trait test prototypes are plain Self objects attached via `std.test.spec`,
+  retrieved via `std.test.spec.of'` and composed via normal `parent-` inheritance.
 ''
 <| std.define (
   self:
@@ -46,7 +46,14 @@ std.document ''
     collectObject =
       relativePath: object:
       let
-        getTests = metadata: metadata ? std.test.suite |> std.Bool.thenSome metadata.std.test.suite;
+        getTests =
+          metadata:
+          metadata
+          |> std.Attrs.getPath [
+            "std"
+            "test"
+            "suite"
+          ];
         mirror = std.object.mirror' object;
         slotEntries = mirror.slots |> std.Attrs.entries;
         ownTests =
@@ -56,8 +63,8 @@ std.document ''
           slotEntries
           |> std.List.flatMap (
             { name, value }:
-            value ? metadata
-            |> std.Bool.thenSome value.metadata
+            value
+            |> std.Attrs.get "metadata"
             |> std.Option.flatMap getTests
             |> std.Option.mapOr std.List.empty (
               collectSuite (std.Path.render (relativePath ++ [ name ])) std.List.empty
@@ -67,8 +74,7 @@ std.document ''
           slotEntries
           |> std.List.flatMap (
             { name, value }:
-            value.child or false
-            |> std.Bool.branch (collectObject (relativePath ++ [ name ]) object.${name}) std.List.empty
+            value.child or false |> std.Bool.thenList (collectObject (relativePath ++ [ name ]) object.${name})
           );
       in
       ownTests ++ slotTests ++ childTests;
@@ -152,6 +158,14 @@ std.document ''
       runThrowsOnFailure = self.throws (
         self.run' (std.object { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe
       );
+      specAndSuiteAccessors =
+        (std.Reducible |> self.spec.of |> std.Value.lte std.Option.Some)
+        && (42 |> self.spec.of) == std.Option.None
+        && (std.object { } |> self.spec.of) == std.Option.None
+        && (std.Bool |> self.suite.of |> std.Value.lte std.Option.Some)
+        && (42 |> self.suite.of) == std.Option.None
+        |> self.ok;
+      specOfBangThrowsWhenMissing = self.throws (std.object { } |> self.spec.of');
     };
   }
   <| {
@@ -163,9 +177,28 @@ std.document ''
         Fail = std.Value.Data "std.test.Outcome.Fail" std.String;
       });
 
-    suite = std.document "Attaches a test suite to any object or slot mirror under `std.test.suite`." (
-      tests: std.metadata { std.test.suite = tests; }
-    );
+    suite =
+      std.document "Attaches a test suite to any object or slot mirror under `std.test.suite`; provides `of`."
+      <| (
+        std.callable (tests: std.metadata { std.test.suite = tests; })
+        // {
+          of =
+            std.document
+              "Reads the `std.test.suite` attached to `object` (`Option Attrs`, `None` for non-objects or objects without a suite)."
+              (
+                object:
+                object
+                |> std.metadata.of
+                |> std.Option.flatMap (
+                  std.Attrs.getPath [
+                    "std"
+                    "test"
+                    "suite"
+                  ]
+                )
+              );
+        }
+      );
 
     Spec =
       std.document "Base prototype for reusable Self test specifications (`target`, `values`)."
@@ -176,8 +209,36 @@ std.document ''
 
     spec =
       std.document
-        "Attaches a reusable Self test specification prototype to an object mirror under `std.test.spec`."
-        (spec: std.metadata { std.test.spec = spec; });
+        "Attaches a reusable Self test specification prototype to an object mirror under `std.test.spec`; provides `of` and `of'`."
+        (
+          std.callable (spec: std.metadata { std.test.spec = spec; })
+          // {
+            of =
+              std.document
+                "Reads the `std.test.spec` prototype attached to `object` (`Option Object`, `None` for non-objects or objects without a spec)."
+                (
+                  object:
+                  object
+                  |> std.metadata.of
+                  |> std.Option.flatMap (
+                    std.Attrs.getPath [
+                      "std"
+                      "test"
+                      "spec"
+                    ]
+                  )
+                );
+            of' =
+              std.document
+                "Reads the `std.test.spec` prototype attached to `object`, throwing if none is attached."
+                (
+                  object:
+                  object
+                  |> self.spec.of
+                  |> std.Option.expect' "std.test.spec.of': expected an object with a test spec"
+                );
+          }
+        );
 
     okWith = std.document "Asserts that a bool is `true` with a custom failure message." (
       message: std.Bool.branch self.Outcome.Pass (self.Outcome.Fail message)

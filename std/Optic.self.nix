@@ -6,8 +6,8 @@ std.document ''
   self:
   std.test.suite {
     isoAddOne = {
-      iso- = (std.metadata.of' self.Iso).std.test.spec;
-      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+      iso- = std.test.spec.of' self.Iso;
+      traversable- = std.test.spec.of' std.Traversable;
       target = self.Iso (std.Integer.add 1) (std.Integer.sub 1);
       values = [
         (-1)
@@ -37,8 +37,8 @@ std.document ''
       |> std.test.ok;
 
     lensNestedField = {
-      lens- = (std.metadata.of' self.Lens).std.test.spec;
-      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+      lens- = std.test.spec.of' self.Lens;
+      traversable- = std.test.spec.of' std.Traversable;
       target = self.path [
         "server"
         "tls"
@@ -65,7 +65,7 @@ std.document ''
     };
 
     lensOptionalField = {
-      lens- = (std.metadata.of' self.Lens).std.test.spec;
+      lens- = std.test.spec.of' self.Lens;
       target = self.optionalField "a";
       values = [
         { }
@@ -92,8 +92,8 @@ std.document ''
       |> std.test.ok;
 
     prismOptionSome = {
-      prism- = (std.metadata.of' self.Prism).std.test.spec;
-      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+      prism- = std.test.spec.of' self.Prism;
+      traversable- = std.test.spec.of' std.Traversable;
       target = self.ofData std.Option.Some;
       values = [
         std.Option.None
@@ -114,7 +114,7 @@ std.document ''
         somePrism = self.ofData std.Option.Some;
       in
       {
-        prism- = (std.metadata.of' self.Prism).std.test.spec;
+        prism- = std.test.spec.of' self.Prism;
         target = somePrism.pipe somePrism;
         values = [
           std.Option.None
@@ -144,8 +144,8 @@ std.document ''
       |> std.test.ok;
 
     affineListIndex = {
-      affine- = (std.metadata.of' self.Affine).std.test.spec;
-      traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+      affine- = std.test.spec.of' self.Affine;
+      traversable- = std.test.spec.of' std.Traversable;
       target = self.index 1;
       values = [
         [ ]
@@ -165,7 +165,7 @@ std.document ''
     };
 
     affineTryField = {
-      affine- = (std.metadata.of' self.Affine).std.test.spec;
+      affine- = std.test.spec.of' self.Affine;
       target = self.tryField "port";
       values = [
         { }
@@ -182,7 +182,7 @@ std.document ''
     };
 
     affineLensPipePrism = {
-      affine- = (std.metadata.of' self.Affine).std.test.spec;
+      affine- = std.test.spec.of' self.Affine;
       target = self.chain [
         (self.field "preferences")
         (self.ofData std.Option.Some)
@@ -209,7 +209,7 @@ std.document ''
       |> std.test.ok;
 
     traversalNestedScores = {
-      traversal- = (std.metadata.of' self.Traversal).std.test.spec;
+      traversal- = std.test.spec.of' self.Traversal;
       target = self.chain [
         (self.field "items")
         (self.each std.List)
@@ -505,7 +505,7 @@ std.document ''
         };
       in
       {
-        composable- = (std.metadata.of' std.Composable).std.test.spec;
+        composable- = std.test.spec.of' std.Composable;
         target = self;
         values = [
           self.id
@@ -1013,7 +1013,7 @@ std.document ''
       std.document "Constructs a `Traversal` from a `std.Traversable` (`traversable: Optic`)."
       <| std.test.spec (
         std.define (self: {
-          traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+          traversable- = std.test.spec.of' std.Traversable;
 
           cases.std.Optic.Traversal = {
             conforms = self.target |> std.test.implements std.Optic;
@@ -1032,7 +1032,7 @@ std.document ''
       std.document "Constructs a write-only `Setter` (`mapper: Optic`)."
       <| std.test.spec (
         std.define (self: {
-          producer- = (std.metadata.of' std.Producer).std.test.spec;
+          producer- = std.test.spec.of' std.Producer;
 
           cases.std.Optic.Setter = {
             conforms = self.target |> std.test.implements std.Optic;

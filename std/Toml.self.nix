@@ -5,7 +5,7 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    decoder- = (std.metadata.of' std.Decoder).std.test.spec;
+    decoder- = std.test.spec.of' std.Decoder;
     target = self;
     values = [ ];
 

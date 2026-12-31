@@ -42,10 +42,10 @@ let
 
           verify =
             std.metadata { org.nixos.build.org.age-encryption.verify = true; }
-            <| std.when self.enable "verify-secret(${self.name})";
+            <| std.merge.when self.enable "verify-secret(${self.name})";
           rekey =
             std.metadata { org.nixos.run.org.age-encryption.rekey = true; }
-            <| std.when self.enable "rekey-secret(${self.name})";
+            <| std.merge.when self.enable "rekey-secret(${self.name})";
         });
 
       be.rgbcu.secret.wifi = {

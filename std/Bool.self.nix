@@ -5,9 +5,9 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    lattice- = (std.metadata.of' std.Lattice).std.test.spec;
-    bounded- = (std.metadata.of' std.Bounded).std.test.spec;
-    steppable- = (std.metadata.of' std.Steppable).std.test.spec;
+    lattice- = std.test.spec.of' std.Lattice;
+    bounded- = std.test.spec.of' std.Bounded;
+    steppable- = std.test.spec.of' std.Steppable;
     target = self;
     values = [
       false
@@ -16,7 +16,7 @@ std.document ''
 
     cases = {
       allReducible = {
-        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+        reducible- = std.test.spec.of' std.Reducible;
         target = self.All;
         values = [
           false
@@ -24,7 +24,7 @@ std.document ''
         ];
       };
       anyReducible = {
-        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+        reducible- = std.test.spec.of' std.Reducible;
         target = self.Any;
         values = [
           false
@@ -79,7 +79,8 @@ std.document ''
       thenStringTrue = true |> self.thenString "hi" |> std.test.eq "hi";
       thenStringFalse = false |> self.thenString "hi" |> std.test.eq "";
       thenSome = true |> self.thenSome 7 |> std.test.eq (std.Option.Some 7);
-      thenList = false |> self.thenList 7 |> std.test.eq std.List.empty;
+      thenListTrue = true |> self.thenList [ 7 ] |> std.test.eq [ 7 ];
+      thenListFalse = false |> self.thenList [ 7 ] |> std.test.eq std.List.empty;
       thenAttrs = true |> self.thenAttrs { a = 1; } |> std.test.eq { a = 1; };
       stepRange =
         self.minBound
@@ -136,7 +137,7 @@ std.document ''
     );
     thenSome = value: self.branch (std.Option.Some value) std.Option.None;
     thenString = text: self.branch text "";
-    thenList = value: self.branch (std.List.pure value) std.List.empty;
+    thenList = list: self.branch list std.List.empty;
     thenAttrs = attrs: self.branch attrs { };
 
     top = true;

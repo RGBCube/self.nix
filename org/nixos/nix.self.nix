@@ -17,7 +17,7 @@ std.document ''
       (42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull)
       |> std.test.ok;
     nullSomePrism = {
-      prism- = (std.metadata.of' std.Optic.Prism).std.test.spec;
+      prism- = std.test.spec.of' std.Optic.Prism;
       target = self.Null.some;
       values = [
         null
@@ -30,7 +30,7 @@ std.document ''
       ];
     };
     nullOptionIso = {
-      iso- = (std.metadata.of' std.Optic.Iso).std.test.spec;
+      iso- = std.test.spec.of' std.Optic.Iso;
       target = self.Null.option;
       values = [
         null
@@ -44,7 +44,7 @@ std.document ''
       ];
     };
     nullOrDefaultIso = {
-      iso- = (std.metadata.of' std.Optic.Iso).std.test.spec;
+      iso- = std.test.spec.of' std.Optic.Iso;
       target = self.Null.orDefault 0;
       values = [
         null

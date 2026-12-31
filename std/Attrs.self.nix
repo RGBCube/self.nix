@@ -5,9 +5,9 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
-    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
-    traversable- = (std.metadata.of' std.IndexedTraversable).std.test.spec;
+    reducible- = std.test.spec.of' std.Reducible;
+    filterable- = std.test.spec.of' std.Filterable;
+    traversable- = std.test.spec.of' std.IndexedTraversable;
     target = self;
     values = [
       { }
@@ -456,19 +456,9 @@ std.document ''
 
       select =
         keys: attrs:
-        keys
-        |> std.List.filterMap (
-          key:
-          attrs
-          |> self.get key
-          |> std.Option.map (value: {
-            name = key;
-            inherit value;
-          })
-        )
-        |> self.fromEntries;
+        keys |> std.List.filter (key: attrs |> self.containsKey key) |> self.fromKeys (key: attrs.${key});
 
-      intersect = mask: self.select (mask |> self.keys);
+      intersect = mask: attrs: std.__builtins.intersectAttrs (toPlain mask) (toPlain attrs);
 
       zipWith =
         std.document
@@ -505,8 +495,7 @@ std.document ''
         |> self.getPath path
         |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.render path}'";
 
-      containsPath =
-        path: attrs: attrs |> self.getPath path |> std.Option.mapOr false (std.Function.const true);
+      containsPath = path: attrs: !(attrs |> self.getPath path |> std.Option.isEmpty);
 
       setPath =
         std.document

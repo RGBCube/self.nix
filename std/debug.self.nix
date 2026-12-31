@@ -111,11 +111,13 @@ std.document ''
           type = "derivation";
           name = "hello-1.0";
         };
+        bound = std.Value.Bound.gt 0;
         emptyAttrs = { };
         emptyList = [ ];
       }
       |> self.inspect.withDepth 1
       |> std.test.eq {
+        bound = ">0";
         callable = "<function>";
         drv = "<derivation hello-1.0>";
         emptyAttrs = { };
@@ -150,19 +152,6 @@ std.document ''
               "Unwraps Self objects into plain `:p`-safe Nix data up to `maxDepth` (`value |> std.debug.inspect.withDepth maxDepth`)."
               (
                 let
-                  formatFunction =
-                    fn:
-                    let
-                      arguments = std.Function.arguments fn;
-                    in
-                    std.Attrs.isEmpty arguments
-                    |> std.Bool.branch "<function>" "<function { ${
-                      arguments
-                      |> std.Attrs.entries
-                      |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
-                      |> std.String.join ", "
-                    } }>";
-
                   formatSources = sources: sources |> std.List.map std.Path.render |> std.String.join ", ";
 
                   annotateKey =
@@ -198,17 +187,17 @@ std.document ''
                         std.Option.mapOr
                           (
                             std.Option.anyOf [
-                              (std.__builtins.isFunction raw |> std.Bool.thenSome (formatFunction raw))
+                              (std.Value.isLattice raw |> std.Bool.thenSome (std.Value.describe raw))
                               (
-                                std.__builtins.isAttrs raw
+                                raw
+                                |> std.Value.lte org.nixos.nix.Derivation
+                                |> std.Bool.thenSome "<derivation ${raw.name or "unnamed"}>"
+                              )
+                              (std.callable.isWrapper raw |> std.Bool.thenSome (std.Function.describe raw))
+                              (
+                                (raw |> std.Value.lte std.Attrs) || std.atom.implicit.tag raw
                                 |> std.Bool.thenSome (
                                   std.Option.anyOf [
-                                    (
-                                      raw
-                                      |> std.Value.lte org.nixos.nix.Derivation
-                                      |> std.Bool.thenSome "<derivation ${raw.name or "unnamed"}>"
-                                    )
-                                    (std.callable.isWrapper raw |> std.Bool.thenSome (formatFunction raw))
                                     (std.Attrs.isEmpty raw |> std.Bool.thenSome { })
                                     (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
                                   ]
@@ -217,8 +206,10 @@ std.document ''
                                   )
                                 )
                               )
+                              (raw |> std.Value.lte std.Function |> std.Bool.thenSome (std.Function.describe raw))
                               (
-                                std.__builtins.isList raw
+                                raw
+                                |> std.Value.lte std.List
                                 |> std.Bool.thenSome (
                                   std.Option.anyOf [
                                     (std.List.isEmpty raw |> std.Bool.thenSome [ ])

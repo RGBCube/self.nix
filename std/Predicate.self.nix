@@ -9,7 +9,7 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    consumer- = (std.metadata.of' std.Consumer).std.test.spec;
+    consumer- = std.test.spec.of' std.Consumer;
     target = self;
     values = [
       isPositive

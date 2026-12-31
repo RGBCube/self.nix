@@ -55,7 +55,7 @@ in
                 slots =
                   mirror.slots
                   |> std.Attrs.filterMap (
-                    slot: slot ? metadata |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
+                    slot: slot |> std.Attrs.get "metadata" |> std.Option.flatMap documentOfMetadata
                   );
                 children =
                   mirror.slots
@@ -71,10 +71,6 @@ in
             ) std.List.empty;
         }
       );
-
-  when = document "Conditional definition (`std.merge.empty` when false, the monoid identity)." (
-    cond: content: cond |> std.Bool.branch content std.kernel.expression.empty
-  );
 
   throwIf =
     document "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`)."
@@ -117,17 +113,19 @@ in
 
   callable =
     document "Nix `__functor`/`__functionArgs` callable wrapper primitives (`std.callable fn`, `withArguments`, `withSelf`, `is`, `isWrapper`, `argumentsOf`)."
-    <| std.test.suite {
-      callsUnderlying = std.callable (value: value + 1) 41 |> std.test.eq 42;
-      fitsFunction = std.callable std.Function.id |> std.test.fits std.Function;
-      withArgumentsDeclaresArgs =
-        std.callable.withArguments { a = false; } (arguments: arguments)
-        |> std.Function.arguments
-        |> std.test.eq { a = false; };
-      isWrapperDetectsPlainCallable =
-        (std.callable std.Function.id |> std.callable.isWrapper)
-        && !(std.callable std.Function.id // { extra = 1; } |> std.callable.isWrapper)
-        |> std.test.ok;
+    <| std.metadata {
+      std.test.suite = {
+        callsUnderlying = std.callable (value: value + 1) 41 |> std.test.eq 42;
+        fitsFunction = std.callable std.Function.id |> std.test.fits std.Function;
+        withArgumentsDeclaresArgs =
+          std.callable.withArguments { a = false; } (arguments: arguments)
+          |> std.Function.arguments
+          |> std.test.eq { a = false; };
+        isWrapperDetectsPlainCallable =
+          (std.callable std.Function.id |> std.callable.isWrapper)
+          && !(std.callable std.Function.id // { extra = 1; } |> std.callable.isWrapper)
+          |> std.test.ok;
+      };
     }
     <| {
       __functor = _: callable;
@@ -281,8 +279,8 @@ in
               let
                 slotPath = relativePath ++ [ name ];
               in
-              value ? metadata
-              |> std.Bool.thenSome value.metadata
+              value
+              |> std.Attrs.get "metadata"
               |> std.Option.flatMap select
               |> std.Option.filter (std.cmp.ne false)
               |> std.Option.map (

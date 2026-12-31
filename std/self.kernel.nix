@@ -59,7 +59,7 @@ let
         <| std.metadata { org.example.tag = "v1"; }
         <| {
           slot = std.document "Slot A" 1;
-          pruned = std.document "Gone" <| std.when false 2;
+          pruned = std.document "Gone" <| std.merge.when false 2;
           nested = std.document "Nested doc" <| { value = 1; };
         };
     })
@@ -248,7 +248,7 @@ in
               probe = std.define (self: {
                 base- = root.base;
                 ownPath = std.Path.of' self;
-                conditional = std.when (std.Path.of' self == [ "probe" ]) 42;
+                conditional = std.merge.when (std.Path.of' self == [ "probe" ]) 42;
                 nested = std.define (nestedSelf: {
                   ownPath = std.Path.of' nestedSelf;
                 });

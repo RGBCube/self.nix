@@ -5,9 +5,9 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
-    orderable- = (std.metadata.of' std.Orderable).std.test.spec;
-    codec- = (std.metadata.of' std.Codec).std.test.spec;
+    reducible- = std.test.spec.of' std.Reducible;
+    orderable- = std.test.spec.of' std.Orderable;
+    codec- = std.test.spec.of' std.Codec;
     target = self;
     values = [
       [ ]

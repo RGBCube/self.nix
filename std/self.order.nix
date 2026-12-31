@@ -57,9 +57,9 @@
     <| std.define (
       self:
       std.test.suite {
-        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
-        bounded- = (std.metadata.of' std.Bounded).std.test.spec;
-        steppable- = (std.metadata.of' std.Steppable).std.test.spec;
+        reducible- = std.test.spec.of' std.Reducible;
+        bounded- = std.test.spec.of' std.Bounded;
+        steppable- = std.test.spec.of' std.Steppable;
         target = self;
         values = [
           self.Less
@@ -159,7 +159,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          equatable- = (std.metadata.of' std.Equatable).std.test.spec;
+          equatable- = std.test.spec.of' std.Equatable;
 
           cases.std.Orderable = {
             conforms = self.target |> std.test.implements std.Orderable;
@@ -272,7 +272,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
+          orderable- = std.test.spec.of' std.Orderable;
 
           cases.std.Bounded = {
             conforms = self.target |> std.test.implements std.Bounded;
@@ -304,7 +304,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
+          orderable- = std.test.spec.of' std.Orderable;
 
           cases.std.Steppable = {
             conforms = self.target |> std.test.implements std.Steppable;

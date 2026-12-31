@@ -8,7 +8,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          producer- = (std.metadata.of' std.Producer).std.test.spec;
+          producer- = std.test.spec.of' std.Producer;
           pred = std.Value.abstract std.Function;
           __filterFn1 = value: self.pred value |> std.Bool.thenSome (self.fn1 value);
           __filterFn2 = value: self.pred value |> std.Bool.thenSome (self.fn2 value);
@@ -150,8 +150,8 @@
       self:
       std.test.spec (
         std.define (self: {
-          producer- = (std.metadata.of' std.Producer).std.test.spec;
-          foldable- = (std.metadata.of' std.Foldable).std.test.spec;
+          producer- = std.test.spec.of' std.Producer;
+          foldable- = std.test.spec.of' std.Foldable;
 
           cases.std.Traversable = {
             conforms = self.target |> std.test.implements std.Traversable;
@@ -184,7 +184,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+          traversable- = std.test.spec.of' std.Traversable;
 
           cases.std.IndexedTraversable = {
             conforms = self.target |> std.test.implements std.IndexedTraversable;

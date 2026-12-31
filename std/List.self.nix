@@ -14,10 +14,10 @@ std.document ''
     compareLess = left: right: left |> std.cmp.lt right;
   in
   std.test.suite {
-    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
-    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
-    filterable- = (std.metadata.of' std.Filterable).std.test.spec;
-    traversable- = (std.metadata.of' std.IndexedTraversable).std.test.spec;
+    reducible- = std.test.spec.of' std.Reducible;
+    chainable- = std.test.spec.of' std.Chainable;
+    filterable- = std.test.spec.of' std.Filterable;
+    traversable- = std.test.spec.of' std.IndexedTraversable;
 
     target = self;
     values = [
@@ -45,7 +45,7 @@ std.document ''
 
     cases = {
       dualReducible = {
-        reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+        reducible- = std.test.spec.of' std.Reducible;
         target = self.Dual;
         values = [
           [ ]
@@ -56,6 +56,16 @@ std.document ''
           ]
         ];
       };
+      fold1NonEmpty =
+        [
+          1
+          2
+          3
+        ]
+        |> self.fold1 (acc: value: acc |> std.Integer.add value)
+        |> std.test.eq (std.Option.Some 6);
+      fold1Empty =
+        [ ] |> self.fold1 (acc: value: acc |> std.Integer.add value) |> std.test.eq std.Option.None;
       unfoldCountdown =
         3
         |> self.unfold (
@@ -373,6 +383,11 @@ std.document ''
         init: fn: list:
         std.__builtins.foldl' fn init list |> std.seq init;
 
+      fold1 =
+        std.document
+          "Left-folds a non-empty list using its first element as the initial accumulator, returning `Option`."
+          (fn: list: list |> self.head |> std.Option.map (first: list |> self.tail' |> self.fold first fn));
+
       partition =
         pred: list:
         std.__builtins.partition pred list
@@ -390,14 +405,7 @@ std.document ''
 
       minBy =
         std.document "Returns the first minimum element under strict `<` comparator `lt` as `Option`."
-          (
-            lt: list:
-            list
-            |> self.head
-            |> std.Option.map (
-              first: list |> self.tail' |> self.fold first (best: item: lt item best |> std.Bool.branch item best)
-            )
-          );
+          (lt: self.fold1 (best: item: lt item best |> std.Bool.branch item best));
       min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy compareLess);
 
       unfold =
@@ -581,14 +589,7 @@ std.document ''
 
       maxBy =
         std.document "Returns the first maximum element under strict `<` comparator `lt` as `Option`."
-          (
-            lt: list:
-            list
-            |> self.head
-            |> std.Option.map (
-              first: list |> self.tail' |> self.fold first (acc: item: lt acc item |> std.Bool.branch item acc)
-            )
-          );
+          (lt: self.fold1 (best: item: lt best item |> std.Bool.branch item best));
       maxBy' = lt: list: list |> self.maxBy lt |> std.Option.expect' "std.List.maxBy': empty list";
       max = std.document "Returns the maximum element using `<` as `Option`." (self.maxBy compareLess);
       max' = list: list |> self.max |> std.Option.expect' "std.List.max': empty list";

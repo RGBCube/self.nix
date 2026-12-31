@@ -15,8 +15,8 @@ std.document ''
       |> org.nixos.nix.String.copyContextFrom text;
   in
   std.test.suite {
-    reducible- = (std.metadata.of' std.Reducible).std.test.spec;
-    orderable- = (std.metadata.of' std.Orderable).std.test.spec;
+    reducible- = std.test.spec.of' std.Reducible;
+    orderable- = std.test.spec.of' std.Orderable;
     target = self;
     values = [
       ""
@@ -177,8 +177,8 @@ std.document ''
         "Splits `text` into lines on `\\n` or `\\r\\n` (matching Rust's `str::lines`: ignores a single trailing newline, preserves bare `\\r`)."
         (
           text:
-          self.isEmpty text
-          |> std.Bool.branch std.List.empty (
+          !self.isEmpty text
+          |> std.Bool.thenList (
             let
               trimmed =
                 text

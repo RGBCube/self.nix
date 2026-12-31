@@ -5,9 +5,9 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    chainable- = (std.metadata.of' std.Chainable).std.test.spec;
-    fallback- = (std.metadata.of' std.Fallback).std.test.spec;
-    traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+    chainable- = std.test.spec.of' std.Chainable;
+    fallback- = std.test.spec.of' std.Fallback;
+    traversable- = std.test.spec.of' std.Traversable;
 
     target = self;
     values = [

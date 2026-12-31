@@ -5,7 +5,7 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    codec- = (std.metadata.of' std.Codec).std.test.spec;
+    codec- = std.test.spec.of' std.Codec;
     target = self;
     values = [
       null

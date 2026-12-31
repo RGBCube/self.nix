@@ -5,8 +5,8 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    numeric- = (std.metadata.of' std.Numeric).std.test.spec;
-    steppable- = (std.metadata.of' std.Steppable).std.test.spec;
+    numeric- = std.test.spec.of' std.Numeric;
+    steppable- = std.test.spec.of' std.Steppable;
     target = self;
     values = [
       (-5)

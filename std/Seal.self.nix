@@ -72,7 +72,8 @@ std.document ''
         unsealDoesNotForce =
           box
           |> self.unseal
-          |> std.Option.mapOr false (std.Function.const true)
+          |> std.Option.isEmpty
+          |> std.Bool.not
           |> std.test.ok;
         deepSeqSafe = 42 |> std.seq.deep box |> std.test.eq 42;
       };

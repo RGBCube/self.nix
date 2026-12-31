@@ -5,7 +5,7 @@ std.document ''
 <| std.define (
   self:
   std.test.suite {
-    adapter- = (std.metadata.of' std.Adapter).std.test.spec;
+    adapter- = std.test.spec.of' std.Adapter;
     target = self;
     values = [
       (std.Integer.add 1)
@@ -24,6 +24,18 @@ std.document ''
     cases = {
       fitsLambda = (value: value) |> std.test.fits self;
       fitsFunctor = { __functor = _: value: value; } |> std.test.fits self;
+      describePositional = (value: value) |> self.describe |> std.test.eq "<function>";
+      describeStructured =
+        (
+          {
+            alpha,
+            beta ? 1,
+          }:
+          alpha + beta
+        )
+        |> self.describe
+        |> std.test.eq "<function { alpha, beta? }>";
+      describeCallable = std.callable (value: value) |> self.describe |> std.test.eq "<function>";
       id = 42 |> self.id |> std.test.eq 42;
       const = self.const 7 "ignored" |> std.test.eq 7;
       flip = self.flip (left: right: "${left}-${right}") "b" "a" |> std.test.eq "a-b";
@@ -236,6 +248,23 @@ std.document ''
           "Returns the declared destructured argument set `{ <name> = <hasDefault>; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
           (fn: fn |> std.callable.argumentsOf |> std.Option.unwrapOr (std.__builtins.functionArgs fn));
 
+      describe =
+        std.document
+          "Formats a lambda or `__functor` callable as `<function>` or `<function { arg, opt? }>`."
+          (
+            fn:
+            let
+              arguments = self.arguments fn;
+            in
+            std.Attrs.isEmpty arguments
+            |> std.Bool.branch "<function>" "<function { ${
+              arguments
+              |> std.Attrs.entries
+              |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
+              |> std.String.join ", "
+            } }>"
+          );
+
       callWith =
         std.document
           "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
@@ -342,7 +371,7 @@ std.document ''
         <| std.define (
           self:
           std.test.suite {
-            composable- = (std.metadata.of' std.Composable).std.test.spec;
+            composable- = std.test.spec.of' std.Composable;
             target = self;
             values = [
               self.id

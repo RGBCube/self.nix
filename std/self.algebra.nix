@@ -27,13 +27,7 @@
       <| {
         combine = std.Value.abstract std.Function;
 
-        concat1 =
-          list:
-          list
-          |> std.List.head
-          |> std.Option.map (
-            head: list |> std.List.tail' |> std.List.fold head (acc: value: acc |> self.combine value)
-          );
+        concat1 = std.List.fold1 (acc: value: acc |> self.combine value);
 
         times1 =
           count: value:
@@ -54,7 +48,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          combinable- = (std.metadata.of' std.Combinable).std.test.spec;
+          combinable- = std.test.spec.of' std.Combinable;
 
           cases.std.Reducible = {
             conforms = self.target |> std.test.implements std.Reducible;
@@ -199,8 +193,8 @@
 
         gte = right: left: right |> self.lte left;
         eq = right: left: left |> self.lte right |> std.Bool.and (right |> self.lte left);
-        meetAll = list: list |> std.List.fold self.top (acc: value: acc |> self.meet value);
-        joinAll = list: list |> std.List.fold self.bottom (acc: value: acc |> self.join value);
+        meetAll = list: list |> self.Meet.concat;
+        joinAll = list: list |> self.Join.concat;
 
         Meet =
           std.document "Meet Reducible of `self` (`empty = top`, `combine = meet`)."
@@ -228,17 +222,17 @@
       self:
       std.test.spec (
         std.define (self: {
-          orderable- = (std.metadata.of' std.Orderable).std.test.spec;
+          orderable- = std.test.spec.of' std.Orderable;
 
           cases.std.Numeric = {
             conforms = self.target |> std.test.implements std.Numeric;
             sumReducible = {
-              reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+              reducible- = std.test.spec.of' std.Reducible;
               target = self.target.Sum;
               inherit (self) values;
             };
             productReducible = {
-              reducible- = (std.metadata.of' std.Reducible).std.test.spec;
+              reducible- = std.test.spec.of' std.Reducible;
               target = self.target.Product;
               inherit (self) values;
             };
@@ -293,16 +287,11 @@
         signum =
           value:
           value
-          |> self.lt self.zero
-          |> std.Bool.match {
-            true = self.neg self.one;
-            false =
-              value
-              |> self.gt self.zero
-              |> std.Bool.match {
-                true = self.one;
-                false = self.zero;
-              };
+          |> self.compare self.zero
+          |> std.Ordering.match {
+            Less = std.Function.const (self.neg self.one);
+            Equal = std.Function.const self.zero;
+            Greater = std.Function.const self.one;
           };
 
         sum = list: list |> self.Sum.concat;

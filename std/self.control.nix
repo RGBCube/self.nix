@@ -8,7 +8,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          producer- = (std.metadata.of' std.Producer).std.test.spec;
+          producer- = std.test.spec.of' std.Producer;
           sample = std.Value.abstract std.Any;
           lifted1 = std.Value.abstract std.Any;
           lifted2 = std.Value.abstract std.Any;
@@ -76,7 +76,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          applicable- = (std.metadata.of' std.Applicable).std.test.spec;
+          applicable- = std.test.spec.of' std.Applicable;
 
           cases.std.Fallback = {
             conforms = self.target |> std.test.implements std.Fallback;
@@ -114,13 +114,7 @@
 
         or = std.Value.abstract std.Function;
 
-        firstOf =
-          list:
-          list
-          |> std.List.head
-          |> std.Option.map (
-            head: list |> std.List.tail' |> std.List.fold head (acc: value: acc |> self.or value)
-          );
+        firstOf = std.List.fold1 (acc: value: acc |> self.or value);
       }
     );
 
@@ -132,7 +126,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          fallback- = (std.metadata.of' std.Fallback).std.test.spec;
+          fallback- = std.test.spec.of' std.Fallback;
 
           cases.std.FallbackEmpty = {
             conforms = self.target |> std.test.implements std.FallbackEmpty;
@@ -185,7 +179,7 @@
       self:
       std.test.spec (
         std.define (self: {
-          applicable- = (std.metadata.of' std.Applicable).std.test.spec;
+          applicable- = std.test.spec.of' std.Applicable;
           bind1 = std.Value.abstract std.Function;
           bind2 = std.Value.abstract std.Function;
 
@@ -241,8 +235,8 @@
     <| std.define (
       self:
       std.test.suite {
-        chainable- = (std.metadata.of' std.Chainable).std.test.spec;
-        traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+        chainable- = std.test.spec.of' std.Chainable;
+        traversable- = std.test.spec.of' std.Traversable;
 
         target = self;
         values = [
@@ -279,8 +273,8 @@
     <| std.define (
       self:
       std.test.suite {
-        applicable- = (std.metadata.of' std.Applicable).std.test.spec;
-        traversable- = (std.metadata.of' std.Traversable).std.test.spec;
+        applicable- = std.test.spec.of' std.Applicable;
+        traversable- = std.test.spec.of' std.Traversable;
 
         target = self;
         values = [

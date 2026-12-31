@@ -56,6 +56,7 @@ directory:
           consequence: alternative: cond:
           if cond then consequence else alternative;
         thenSome = value: std.Bool.branch (std.Option.Some value) std.Option.None;
+        thenList = list: std.Bool.branch list std.List.empty;
         thenAttrs = attrs: std.Bool.branch attrs { };
       };
 
@@ -67,6 +68,7 @@ directory:
           __tag = "std.Option.Some";
           __value = value;
         };
+        isEmpty = std.Option.mapOr true (std.Function.const false);
         mapOr =
           default: fn: option:
           option ? __tag && option.__tag == "std.Option.Some" |> std.Bool.branch (fn option.__value) default;
@@ -156,34 +158,14 @@ directory:
           })
           |> std.Attrs.fromEntries;
         entries = attrs: attrs |> std.Attrs.imap (name: value: { inherit name value; }) |> std.Attrs.values;
-        select =
-          keys: attrs:
-          keys
-          |> std.List.filterMap (
-            key:
-            attrs
-            |> std.Attrs.get key
-            |> std.Option.map (value: {
-              name = key;
-              inherit value;
-            })
-          )
-          |> std.Attrs.fromEntries;
-        intersect = mask: std.Attrs.select (mask |> std.Attrs.keys);
+        intersect = builtins.intersectAttrs;
       };
 
       std.String = {
         join = builtins.concatStringsSep;
         length = builtins.stringLength;
         startsWith = prefix: text: builtins.substring 0 (std.String.length prefix) text == prefix;
-        endsWith =
-          suffix: text:
-          let
-            textLength = std.String.length text;
-            suffixLength = std.String.length suffix;
-          in
-          textLength >= suffixLength
-          && builtins.substring (textLength - suffixLength) suffixLength text == suffix;
+        endsWith = suffix: text: !(text |> std.String.stripEnd suffix |> std.Option.isEmpty);
         stripEnd =
           suffix: text:
           let
@@ -330,7 +312,7 @@ directory:
             derivation = attrs: builtins.isAttrs attrs && attrs ? type && attrs.type == "derivation";
           };
 
-          isObject = value: value |> std.kernel.mirrorOf |> std.Option.mapOr false (std.Function.const true);
+          isObject = value: !(value |> std.kernel.mirrorOf |> std.Option.isEmpty);
           isAtom = value: std.kernel.implicitAtoms |> std.Attrs.values |> std.List.any (pred: pred value);
 
           slot = {
@@ -390,6 +372,12 @@ directory:
 
             lessDepth = left: right: left.parentDepth < right.parentDepth;
             sameDepth = left: right: left.parentDepth == right.parentDepth;
+            minDepth =
+              entries:
+              entries
+              |> std.List.map ({ parentDepth, ... }: parentDepth)
+              |> std.List.min
+              |> std.Option.unwrapOr 0;
 
             splitShallowest =
               entries:
@@ -498,7 +486,7 @@ directory:
                             metadata ++ (value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; });
                         };
                     }
-                    |> std.Option.expect' "std.kernel.definition.flatten: unknown expression kind '${toString (std.kernel.expression.kindOf value)}'"
+                    |> std.Option.expect' "std.kernel.definition.flatten: unknown expression kind '${builtins.toString (std.kernel.expression.kindOf value)}'"
                   )
                   [
                     (entry (
@@ -631,11 +619,7 @@ directory:
                             childParentDepth = baseParentDepth + value.parentDepth + 1;
                             targetPath = value.target |> parentPath currentPath name;
                             subtree = collectTree childParentDepth targetPath (std.kernel.definition.ofParent value);
-                            ownDepth =
-                              subtree.expanded
-                              |> std.List.map ({ parentDepth, ... }: parentDepth)
-                              |> std.List.min
-                              |> std.Option.unwrapOr 0;
+                            ownDepth = std.kernel.definition.minDepth subtree.expanded;
                           in
                           [
                             {
@@ -664,7 +648,7 @@ directory:
 
                   deduplicateParents = std.List.fold std.List.empty (
                     acc: node:
-                    node.identity != std.Option.None
+                    !std.Option.isEmpty node.identity
                     && (acc |> std.List.any (existing: existing.identity == node.identity))
                     |> std.Bool.branch (
                       acc
@@ -765,11 +749,7 @@ directory:
                       }
                     );
 
-                  ownDepth =
-                    collected.expanded
-                    |> std.List.map ({ parentDepth, ... }: parentDepth)
-                    |> std.List.min
-                    |> std.Option.unwrapOr 0;
+                  ownDepth = std.kernel.definition.minDepth collected.expanded;
 
                   evaluateMetadata = ownerPath: evaluateObject (freshIdentity null) (ownerPath ++ [ "__metadata" ]);
 
@@ -777,9 +757,7 @@ directory:
                     slotName:
                     let
                       rawDefinitions = definitionsBySlot.${slotName};
-                      hasDefinitions =
-                        org.nixos.nix.eval.try (std.List.length rawDefinitions)
-                        |> std.Option.mapOr false (std.Function.const true);
+                      hasDefinitions = !(org.nixos.nix.eval.try (std.List.length rawDefinitions) |> std.Option.isEmpty);
                       entries =
                         hasDefinitions
                         |> std.Bool.branch rawDefinitions (
@@ -790,21 +768,21 @@ directory:
                         );
                       sourcesOf = list: list |> std.List.filterMap ({ source, ... }: source) |> std.List.unique;
                       provenance =
-                        std.List.isEmpty entries
-                        |> std.Bool.branch { } (
+                        !std.List.isEmpty entries
+                        |> std.Bool.thenAttrs (
                           let
                             shallow = std.kernel.definition.splitShallowest entries;
                           in
                           shallow.minLayer.parentDepth > ownDepth
                           |> std.Bool.branch { inherited = sourcesOf shallow.top; } (
-                            std.List.isEmpty shallow.rest
-                            |> std.Bool.branch { } (
-                              let
-                                from = sourcesOf (std.kernel.definition.splitShallowest shallow.rest).top;
-                              in
-                              hasDefinitions && (shallow.top |> std.List.any std.kernel.definition.isResend)
-                              |> std.Bool.branch { resent = from; } { overrides = from; }
-                            )
+                            !std.List.isEmpty shallow.rest
+                            |> std.Bool.thenAttrs {
+                              ${
+                                hasDefinitions && (shallow.top |> std.List.any std.kernel.definition.isResend)
+                                |> std.Bool.branch "resent" "overrides"
+                              } =
+                                sourcesOf (std.kernel.definition.splitShallowest shallow.rest).top;
+                            }
                           )
                         );
                       isChild =
@@ -820,7 +798,7 @@ directory:
                       # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror`.
                       metadataDefinitions =
                         hasDefinitions && !isChild
-                        |> std.Bool.branch (rawDefinitions |> std.kernel.definition.collectMetadata) std.List.empty;
+                        |> std.Bool.thenList (rawDefinitions |> std.kernel.definition.collectMetadata);
                     in
                     provenance
                     // (isChild |> std.Bool.thenAttrs { child = true; })
@@ -885,30 +863,20 @@ directory:
             in
             (
               std.Attrs.keys builtins
-              |> std.List.flatMap (
+              |> std.List.flatMap (name: [
+                name
+                "__${name}"
+              ])
+              |> std.List.filter (
                 name:
-                (
-                  !std.List.contains name [
-                    "true"
-                    "false"
-                    "null"
-                    "throw"
-                  ]
-                  |> std.Bool.branch [
-                    {
-                      inherit name;
-                      value = deny name;
-                    }
-                  ] std.List.empty
-                )
-                ++ [
-                  {
-                    name = "__${name}";
-                    value = deny "__${name}";
-                  }
+                !std.List.contains name [
+                  "true"
+                  "false"
+                  "null"
+                  "throw"
                 ]
               )
-              |> std.Attrs.fromEntries
+              |> std.Attrs.fromKeys deny
             )
             // {
               __sub = left: right: left == 0 |> std.Bool.branch (builtins.sub 0 right) (deny "-");
