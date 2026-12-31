@@ -1,6 +1,3 @@
-# Stage-0 `{ std, org }` prelude — a strict, pure-Nix subset of Stage-1 `std` + `org.nixos.nix`.
-# Shares the exact same API and wire tags (`std.Option.{Some,None}`), keeping every `boot/` file
-# a normal `{ std, org }:` module while isolating the kernel from user overrides.
 { std, org }:
 {
   org.nixos.nix.eval.try =

@@ -1,4 +1,3 @@
-# Pure Self 3.0 evaluator kernel, written as a normal Stage-0 `{ std, org }:` module.
 { std, org }:
 let
   mirrorSeal = std.Seal {

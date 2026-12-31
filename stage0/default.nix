@@ -1,5 +1,3 @@
-# Minimal Self 3.0 bootstrapper: ties Stage-0 `{ std, org }` modules (`prelude`, `kernel`, `discover`)
-# into a single fixpoint and evaluates all discovered `self`-delimited modules across `directory`.
 directory:
 let
   merge =

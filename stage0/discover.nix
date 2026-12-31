@@ -1,9 +1,3 @@
-# Inherent `self`-delimiter directory discovery for Stage-0 boot (`boot/default.nix`) and `std.Filesystem.discover`.
-#
-# Parses `<path>.self.<label>.nix` (splitting stem on `.` at the first `"self"` segment):
-#   - segments before `"self"` -> nested slot path relative to current directory
-#   - segments after `"self"`  -> organizational label (ignored for path; merged via `std.kernel.expression.merge`)
-#   - no `"self"` segment (or dotfile) -> ignored (plain `.nix` file)
 { std }:
 let
   moduleScope =
@@ -39,8 +33,7 @@ let
     in
     denied
     // {
-      __sub =
-        left: right: (left == 0) |> std.Bool.branch (builtins.sub 0 right) (deny "-");
+      __sub = left: right: (left == 0) |> std.Bool.branch (builtins.sub 0 right) (deny "-");
     };
 
   parseSelfFile =
@@ -114,9 +107,7 @@ let
         else
           std.Option.Some (
             definitions
-            |> std.List.fold std.kernel.expression.empty (
-              acc: item: acc |> std.kernel.expression.merge item
-            )
+            |> std.List.fold std.kernel.expression.empty (acc: item: acc |> std.kernel.expression.merge item)
           );
     in
     directory: walk "" directory |> std.Option.unwrapOr std.kernel.expression.empty;
@@ -126,32 +117,30 @@ in
     moduleScope = std.kernel.expression.atom moduleScope;
 
     discover =
-      std.callable (
-        walkWith {
-          entries =
-            directory:
-            builtins.readDir directory
-            |> std.Attrs.entries
-            |> std.List.filterMap (
-              { name, value }:
-              if value == "directory" then
-                std.Option.Some {
-                  inherit name;
-                  kind = "directory";
-                  value = directory + "/${name}";
-                }
-              else if value == "regular" then
-                std.Option.Some {
-                  inherit name;
-                  kind = "file";
-                  value = directory + "/${name}";
-                }
-              else
-                std.Option.None
-            );
-          load = filePath: builtins.scopedImport moduleScope filePath;
-        }
-      )
+      std.callable (walkWith {
+        entries =
+          directory:
+          builtins.readDir directory
+          |> std.Attrs.entries
+          |> std.List.filterMap (
+            { name, value }:
+            if value == "directory" then
+              std.Option.Some {
+                inherit name;
+                kind = "directory";
+                value = directory + "/${name}";
+              }
+            else if value == "regular" then
+              std.Option.Some {
+                inherit name;
+                kind = "file";
+                value = directory + "/${name}";
+              }
+            else
+              std.Option.None
+          );
+        load = filePath: builtins.scopedImport moduleScope filePath;
+      })
       // {
         inherit
           parseSelfFile
