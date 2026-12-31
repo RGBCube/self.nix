@@ -113,6 +113,112 @@ std.document ''
             "bad:0"
           ]
         );
+      combineRecursive =
+        let
+          base = {
+            a = {
+              x = 1;
+              y = {
+                keep = true;
+                replace = "old";
+              };
+            };
+            onlyBase = 10;
+            scalarToAttrs = 1;
+            attrsToScalar = {
+              nested = 1;
+            };
+            derivation = {
+              type = "derivation";
+              name = "old";
+              keep = 1;
+            };
+            option = std.Option.Some {
+              keep = 1;
+            };
+            schema = std.Value.Attrs {
+              fields.a = std.Integer;
+            };
+            lazyOverridden = throw "must not force overridden field";
+            lazyUntouched = throw "must not force untouched field";
+          };
+          overrides = {
+            a = {
+              y = {
+                replace = "new";
+                added = 2;
+              };
+              z = 3;
+            };
+            onlyOverride = 20;
+            scalarToAttrs = {
+              now = "attrs";
+            };
+            attrsToScalar = 99;
+            derivation = {
+              type = "derivation";
+              name = "new";
+            };
+            option = std.Option.None;
+            schema = std.Value.Attrs {
+              fields.b = std.String;
+            };
+            lazyOverridden = "safe";
+          };
+          merged = base |> self.combineRecursive overrides;
+          selfBase = std.evaluate {
+            nested = {
+              base- = {
+                a = 1;
+              };
+              b = 2;
+              __hidden = 99;
+            };
+          };
+          selfOverrides = std.evaluate {
+            nested = {
+              b = 20;
+              c = 3;
+            };
+          };
+        in
+        {
+          nestedRightBiased =
+            merged.a
+            |> std.test.eq {
+              x = 1;
+              y = {
+                keep = true;
+                replace = "new";
+                added = 2;
+              };
+              z = 3;
+            };
+          disjointKeys = (merged.onlyBase == 10 && merged.onlyOverride == 20) |> std.test.ok;
+          mismatchedKindsReplace =
+            (merged.scalarToAttrs == { now = "attrs"; } && merged.attrsToScalar == 99) |> std.test.ok;
+          doesNotRecurseIntoAtoms =
+            (
+              merged.derivation == {
+                type = "derivation";
+                name = "new";
+              }
+              && merged.option == std.Option.None
+            )
+            |> std.test.ok;
+          doesNotRecurseIntoLattices =
+            merged.schema |> std.test.eq (std.Value.Attrs { fields.b = std.String; });
+          lazyOnOverriddenAndUntouched = merged.lazyOverridden |> std.test.eq "safe";
+          projectsSelfObjects =
+            (selfBase |> self.combineRecursive selfOverrides)
+            |> std.test.eq {
+              nested = {
+                a = 1;
+                b = 20;
+                c = 3;
+              };
+            };
+        };
       concatRightBiased =
         (
           [
@@ -324,6 +430,28 @@ std.document ''
         );
 
       combine = overrides: base: toPlain base // toPlain overrides;
+
+      combineRecursive =
+        std.document
+          "Recursively merges `overrides` into `base` (right-biased: nested attrsets merge, while scalars, lists, atoms, and lattices in `overrides` replace `base`)."
+          (
+            overrides: base:
+            let
+              isMergeable = value: !std.Value.isLattice value && (value |> std.Value.lte self);
+            in
+            base
+            |> self.combine (
+              overrides
+              |> self.imap (
+                key: value:
+                base
+                |> self.get key
+                |> std.Option.filter (_: isMergeable value)
+                |> std.Option.filter isMergeable
+                |> std.Option.mapOr value (self.combineRecursive value)
+              )
+            )
+          );
 
       concat =
         std.document

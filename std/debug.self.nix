@@ -160,19 +160,6 @@ std.document ''
         let
           defaultDepth = 4;
 
-          functionArgumentssOf =
-            fn:
-            if fn ? __functor then
-              if fn ? __functionArgs then
-                fn.__functionArgs
-              else
-                let
-                  inner = fn.__functor fn;
-                in
-                if std.__builtins.isFunction inner then std.__builtins.functionArgs inner else { }
-            else
-              std.__builtins.functionArgs fn;
-
           isFunctorOnly =
             attrs:
             (attrs ? __functor)
@@ -181,7 +168,7 @@ std.document ''
           formatFunction =
             fn:
             let
-              arguments = functionArgumentssOf fn;
+              arguments = std.Function.arguments fn;
             in
             if std.Attrs.isEmpty arguments then
               "<function>"
@@ -248,7 +235,7 @@ std.document ''
                     mirror:
                     let
                       keys =
-                        mirror.slots |> std.__builtins.attrNames |> std.List.filter (name: !std.kernel.slot.isParent name);
+                        mirror.slots |> std.Attrs.keys |> std.List.filter (name: !std.kernel.slot.isParent name);
                     in
                     if std.List.isEmpty keys then
                       if raw ? __lattice then std.Value.describe raw else { }
@@ -282,16 +269,16 @@ std.document ''
         "Prints `message` to stderr when `cond` is true, returning `value` (`value |> std.debug.traceIf cond message`)."
         (
           cond: message: value:
-          if cond then std.__builtins.trace message value else value
+          if cond then self.trace message value else value
         );
 
     traceVal =
       std.document "Prints `value` to stderr and returns `value` (`value |> std.debug.traceVal`)."
-        (value: std.__builtins.trace value value);
+        (value: self.trace value value);
 
     traceWith =
       std.document "Prints `fn value` to stderr and returns `value` (`value |> std.debug.traceWith fn`)."
-        (fn: value: std.__builtins.trace (fn value) value);
+        (fn: value: self.trace (fn value) value);
 
     traceInspect =
       std.document ''
@@ -344,7 +331,7 @@ std.document ''
         "Emits a Nix evaluation warning `message` when `cond` is true, returning `value` (`value |> std.debug.warnIf cond message`)."
         (
           cond: message: value:
-          if cond then std.__builtins.warn message value else value
+          if cond then self.warn message value else value
         );
 
     warnIfNot =
@@ -352,7 +339,7 @@ std.document ''
         "Emits a Nix evaluation warning `message` when `cond` is false, returning `value` (`value |> std.debug.warnIfNot cond message`)."
         (
           cond: message: value:
-          if cond then value else std.__builtins.warn message value
+          if cond then value else self.warn message value
         );
 
     warnAll =

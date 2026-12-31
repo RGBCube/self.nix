@@ -140,6 +140,54 @@ std.document ''
           && ((-3) |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == (-3)
         )
         |> std.test.ok;
+      arguments = {
+        destructuredLambda =
+          (
+            (
+              {
+                a,
+                b ? 1,
+              }:
+              a + b
+            )
+            |> self.arguments
+          )
+          |> std.test.eq {
+            a = false;
+            b = true;
+          };
+        positionalLambda = (value: value) |> self.arguments |> std.test.eq { };
+        functor =
+          (
+            {
+              __functor =
+                _:
+                {
+                  a,
+                  b ? 1,
+                }:
+                a + b;
+            }
+            |> self.arguments
+          )
+          |> std.test.eq {
+            a = false;
+            b = true;
+          };
+        explicitFunctionArgs =
+          (
+            {
+              __functor = _: arguments: arguments;
+              __functionArgs = {
+                x = false;
+              };
+            }
+            |> self.arguments
+          )
+          |> std.test.eq {
+            x = false;
+          };
+      };
       callWith =
         let
           fn =
@@ -148,6 +196,9 @@ std.document ''
               b ? 10,
             }:
             a + b;
+          functor = {
+            __functor = _: fn;
+          };
           selfScope = std.evaluate {
             base- = {
               a = 5;
@@ -174,6 +225,7 @@ std.document ''
               }
             )
             |> std.test.eq 7;
+          worksWithFunctor = (functor |> self.callWith { a = 2; }) |> std.test.eq 12;
           worksWithSelfObject = (fn |> self.callWith selfScope) |> std.test.eq 15;
           missingRequiredThrows = std.test.throws (fn |> self.callWith { b = 1; });
         };
@@ -201,13 +253,30 @@ std.document ''
         outer: inner: value:
         outer (inner value);
 
+      arguments =
+        std.document
+          "Returns the declared destructured argument set `{ <name> = <hasDefault>; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
+          (
+            fn:
+            if fn ? __functor then
+              if fn ? __functionArgs then
+                fn.__functionArgs
+              else
+                let
+                  inner = fn.__functor fn;
+                in
+                if inner |> std.Value.lte self then self.arguments inner else { }
+            else
+              std.__builtins.functionArgs fn
+          );
+
       callWith =
         std.document
           "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
           (
             scope: fn:
             let
-              arguments = std.__builtins.functionArgs fn;
+              arguments = self.arguments fn;
               missing =
                 arguments
                 |> std.Attrs.filter std.Bool.not

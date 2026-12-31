@@ -140,10 +140,10 @@ let
     then
       std.__builtins.toJSON value
     else if std.__builtins.isPath value then
-      std.__builtins.toString value
+      org.nixos.nix.Path.toString value
     else if std.__builtins.isFunction value then
       let
-        arguments = std.__builtins.functionArgs value;
+        arguments = std.Function.arguments value;
       in
       if std.Attrs.isEmpty arguments then
         "<lambda>"
@@ -516,7 +516,7 @@ let
         elemAt =
           list: index:
           if index |> std.Integer.lt (std.List.length list.elements) then
-            std.__builtins.elemAt list.elements index
+            list.elements |> std.List.get' index
           else
             list.tail;
         unifiedElements = std.List.generate (
@@ -630,7 +630,7 @@ let
           );
       in
       if std.List.length deduped == 1 then
-        std.__builtins.head deduped
+        std.List.head' deduped
       else
         mkLattice {
           kind = "or";
@@ -696,7 +696,7 @@ let
       else if reduced |> std.List.any isNeverNode then
         neverNode
       else if std.List.length reduced == 1 then
-        std.__builtins.head reduced
+        std.List.head' reduced
       else
         mkLattice {
           kind = "and";
@@ -959,7 +959,7 @@ in
                 inherit op value;
               }
               |>
-                std.throwIf (!std.__builtins.isString value)
+                std.throwIf (!(value |> std.Value.lte std.String))
                   "std.Value.Bound.${op}: expected regex String, got ${value |> nodeOf |> describeNode}";
           in
           {
@@ -975,7 +975,7 @@ in
                 inherit value;
               }
               |>
-                std.throwIf (!isConcrete value || std.__builtins.isFunction value)
+                std.throwIf (!isConcrete value || valueKindOf value == "std.Function")
                   "std.Value.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
@@ -1247,12 +1247,12 @@ in
                       let
                         expectedElem =
                           if index |> std.Integer.lt expectedLength then
-                            std.__builtins.elemAt expectedNode.elements index
+                            expectedNode.elements |> std.List.get' index
                           else
                             expectedNode.tail;
                       in
                       validateAt (path ++ [ "[${std.Integer.toString index}]" ]) expectedElem (
-                        std.__builtins.elemAt actualNode.elements index
+                        actualNode.elements |> std.List.get' index
                       )
                     ) actualLength
                     |> std.List.fold (std.Result.Ok value) (

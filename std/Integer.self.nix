@@ -148,7 +148,7 @@ std.document ''
       right
       |> std.Option.takeIf (self.ne 0)
       |> std.Option.map (
-        divisor: std.__builtins.sub left (std.__builtins.mul (std.__builtins.div left divisor) divisor)
+        divisor: left |> self.sub ((left |> self.div' divisor) |> self.mul divisor)
       )
     );
     mod' =

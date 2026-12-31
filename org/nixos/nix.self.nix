@@ -120,9 +120,18 @@ std.document ''
           present = 1;
         }
         |> self.eval.attrPos "present"
-        |> std.Option.map ({ file, line, ... }: std.__builtins.isString file && std.__builtins.isInt line)
       )
-      |> std.test.eq (std.Option.Some true);
+      |> std.test.fits (
+        std.Option.Some (
+          std.Value.Attrs {
+            fields = {
+              file = std.String;
+              line = std.Integer;
+              column = std.Integer;
+            };
+          }
+        )
+      );
     evalAttrPosMissing =
       ({ present = 1; } |> self.eval.attrPos "missing") |> std.test.eq std.Option.None;
     evalInPureModeFitsBool = self.eval.inPureMode |> std.test.fits std.Bool;
@@ -173,12 +182,12 @@ std.document ''
         readTrimmed = std.document "Reads `path` and strips a single trailing newline." (
           path:
           let
-            content = std.__builtins.readFile path;
+            content = self.read path;
           in
           content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
         );
         readLines = std.document "Reads `path` and splits into lines." (
-          path: std.__builtins.readFile path |> std.String.lines
+          path: self.read path |> std.String.lines
         );
         readDir = std.document "Returns the directory entries of `path` as `{ <name> = \"regular\" | \"directory\" | \"symlink\" | \"unknown\"; }`." std.__builtins.readDir;
         dirOf = std.__builtins.dirOf;
@@ -209,7 +218,7 @@ std.document ''
                   std.Option.Some {
                     inherit name;
                     value = std.Filesystem.file {
-                      read = std.__builtins.readFile filePath;
+                      read = self.read filePath;
                       load = std.__builtins.scopedImport std.kernel.moduleScope filePath;
                     };
                   }
@@ -225,12 +234,12 @@ std.document ''
       std.document ''
         Nix string context types (`Pure`, `Contextual`, `Context`) and context operations (`hasContext`, `getContext`, `copyContextFrom`, `discardContext`, `appendContext`).
       ''
-      <| {
+      <| std.object (self: {
         value- = std.Value.Atom "std.String";
 
-        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !std.__builtins.hasContext text);
+        Pure = std.String |> std.Value.Refine "org.nixos.nix.String.Pure" (text: !self.hasContext text);
 
-        Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" std.__builtins.hasContext;
+        Contextual = std.String |> std.Value.Refine "org.nixos.nix.String.Contextual" self.hasContext;
 
         Context = std.Attrs (
           std.Value.Attrs {
@@ -244,10 +253,10 @@ std.document ''
 
         hasContext = std.__builtins.hasContext;
         getContext = std.__builtins.getContext;
-        copyContextFrom = source: text: std.__builtins.substring 0 0 source + text;
+        copyContextFrom = source: text: (source |> std.String.slice 0 0) + text;
         discardContext = std.__builtins.unsafeDiscardStringContext;
         appendContext = context: text: std.__builtins.appendContext text context;
-      };
+      });
 
     eval =
       std.document ''

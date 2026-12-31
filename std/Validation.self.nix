@@ -183,16 +183,15 @@ std.document ''
             Invalid = std.Function.const default;
           };
 
-        unwrap' = self.match {
-          Valid = std.Function.id;
-          Invalid = err: throw "std.Validation.unwrap': ${std.__builtins.toString err}";
-        };
+        unwrap' = self.expect' "std.Validation.unwrap'";
 
         expect' =
           message:
           self.match {
             Valid = std.Function.id;
-            Invalid = err: throw "${message}: ${std.__builtins.toString err}";
+            Invalid =
+              err:
+              throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
           };
 
         unwrapInvalid' = self.match {

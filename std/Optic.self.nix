@@ -784,7 +784,7 @@ std.document ''
           let
             runner =
               self.run
-              |> std.throwIfNot (std.__builtins.isFunction self.run) "std.Optic.invert: abstract optic has no 'run' implementation";
+              |> std.throwIfNot (self.run |> std.Value.lte std.Function) "std.Optic.invert: abstract optic has no 'run' implementation";
             exchanged = runner (_: {
               to = std.Function.id;
               from = std.Function.id;

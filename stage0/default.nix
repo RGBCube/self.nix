@@ -1,23 +1,35 @@
 directory:
 let
-  merge =
-    left: right:
-    left
-    // builtins.mapAttrs (
-      name: value:
-      if (left ? ${name}) && builtins.isAttrs left.${name} && builtins.isAttrs value then
-        merge left.${name} value
-      else
-        value
-    ) right;
+  std.Attrs.combineRecursive =
+    overrides: base:
+    base
+    // (
+      overrides
+      |> builtins.mapAttrs (
+        key: value:
+        if base ? ${key} && builtins.isAttrs base.${key} && builtins.isAttrs value then
+          base.${key} |> std.Attrs.combineRecursive value
+        else
+          value
+      )
+    );
 
   stage0 =
-    let
-      prelude = import ./prelude.nix { inherit (stage0) std org; };
-      kernel = import ./kernel.nix { inherit (stage0) std org; };
-      discover = import ./discover.nix { inherit (stage0) std; };
-    in
-    merge (merge prelude kernel) discover;
+    builtins.readDir ./.
+    |> (attrs: builtins.removeAttrs attrs [ "default.nix" ])
+    |> builtins.attrNames
+    |> builtins.map (
+      name:
+      import ./${name}
+      |> (
+        fn:
+        fn
+        |> builtins.functionArgs
+        |> builtins.mapAttrs (key: _: stage0.${key})
+        |> fn
+      )
+    )
+    |> builtins.foldl' std.Attrs.combineRecursive { };
 in
 stage0.std.kernel.evaluate (
   stage0.std.kernel.discover directory |> stage0.std.kernel.expression.merge { stage0- = stage0; }

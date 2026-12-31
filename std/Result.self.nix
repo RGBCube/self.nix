@@ -123,16 +123,15 @@ std.document ''
 
       fromOption = std.document "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `std.Result.toOption`)." std.Option.toResult;
 
-      unwrap' = self.match {
-        Ok = std.Function.id;
-        Err = err: throw "std.Result.unwrap': ${std.__builtins.toString err}";
-      };
+      unwrap' = self.expect' "std.Result.unwrap'";
 
       expect' =
         message:
         self.match {
           Ok = std.Function.id;
-          Err = err: throw "${message}: ${std.__builtins.toString err}";
+          Err =
+            err:
+            throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
         };
 
       unwrapErr' = self.match {

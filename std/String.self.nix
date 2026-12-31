@@ -138,7 +138,7 @@ std.document ''
       |> self.stripEnd suffix
       |> std.Option.expect' "std.String.stripEnd': missing suffix '${suffix}'";
 
-    replace = from: to: std.__builtins.replaceStrings [ from ] [ to ];
+    replace = from: to: self.replaceMany [ from ] [ to ];
     replaceMany = std.__builtins.replaceStrings;
     toUpper = self.replaceMany lowerChars upperChars;
     toLower = self.replaceMany upperChars lowerChars;
