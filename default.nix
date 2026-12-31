@@ -1,1 +1,1 @@
-import ./stage0 ./.
+import ./stage0.nix ./.
