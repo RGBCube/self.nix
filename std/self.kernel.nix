@@ -287,7 +287,7 @@ in
           };
         in
         {
-          mirrorIsFunction = std.__builtins.isFunction isolated.child.__mirror |> std.test.ok;
+          mirrorIsFunction = isolated.child.__mirror |> std.test.fits std.Function;
           rejectsEmptyKey = std.test.throws (isolated.child.__mirror { });
           rejectsForgedKey = std.test.throws (isolated.child.__mirror { _ = _: null; });
           rejectsFakeMirrorLambda = !std.isObject { __mirror = value: value; } |> std.test.ok;

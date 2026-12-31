@@ -11,10 +11,17 @@ directory:
   (
     { std, org }:
     {
-      org.nixos.nix.eval.try =
-        value: builtins.tryEval value |> ({ success, value }: success |> std.Bool.thenSome value);
+      org.nixos.nix = {
+        Path.readDir = builtins.readDir;
+        eval.try =
+          value: builtins.tryEval value |> ({ success, value }: success |> std.Bool.thenSome value);
+      };
 
       std.__builtins = std.kernel.expression.atom builtins;
+
+      std.seq = builtins.seq;
+
+      std.Integer.toString = builtins.toString;
 
       std.Function = {
         fix =
@@ -34,7 +41,8 @@ directory:
         applyIfNotBy =
           pred: fn: value:
           pred value |> std.Bool.branch value (fn value);
-        callWith = scope: fn: fn (scope |> std.Attrs.intersect (builtins.functionArgs fn));
+        arguments = builtins.functionArgs;
+        callWith = scope: fn: fn (scope |> std.Attrs.intersect (std.Function.arguments fn));
       };
 
       std.callable = fn: { __functor = _: fn; };
@@ -84,9 +92,11 @@ directory:
         any = builtins.any;
         all = builtins.all;
         contains = builtins.elem;
+        generate = builtins.genList;
+        get' = index: list: builtins.elemAt list index;
         fold =
           init: fn: list:
-          builtins.seq init (builtins.foldl' fn init list);
+          std.seq init (builtins.foldl' fn init list);
         filterMap = fn: std.List.flatMap (item: fn item |> std.Option.toList);
         partition =
           pred: list:
@@ -109,12 +119,12 @@ directory:
             |> std.List.fold (std.List.head' list) (best: item: lt item best |> std.Bool.branch item best)
           );
         min = std.List.minBy (left: right: left < right);
-        take = count: list: builtins.genList (index: builtins.elemAt list index) count;
+        take = count: list: std.List.generate (index: list |> std.List.get' index) count;
         enumerate =
           list:
-          builtins.genList (index: {
+          std.List.generate (index: {
             inherit index;
-            value = builtins.elemAt list index;
+            value = list |> std.List.get' index;
           }) (std.List.length list);
         find =
           pred: list:
@@ -124,7 +134,7 @@ directory:
           std.Function.fix (
             step: index:
             index < length
-            |> std.Bool.thenSome (builtins.elemAt list index)
+            |> std.Bool.thenSome (list |> std.List.get' index)
             |> std.Option.flatMap (item: pred item |> std.Bool.branch (std.Option.Some item) (step (index + 1)))
           ) 0;
       };
@@ -133,7 +143,7 @@ directory:
         keys = builtins.attrNames;
         values = builtins.attrValues;
         fromEntries = builtins.listToAttrs;
-        map = fn: builtins.mapAttrs (_: fn);
+        map = fn: std.Attrs.imap (_: fn);
         imap = builtins.mapAttrs;
         containsKey = key: attrs: attrs ? ${key};
         get = key: attrs: attrs ? ${key} |> std.Bool.thenSome attrs.${key};
@@ -145,8 +155,7 @@ directory:
             value = fn name;
           })
           |> std.Attrs.fromEntries;
-        entries =
-          attrs: attrs |> builtins.mapAttrs (name: value: { inherit name value; }) |> std.Attrs.values;
+        entries = attrs: attrs |> std.Attrs.imap (name: value: { inherit name value; }) |> std.Attrs.values;
         select =
           keys: attrs:
           keys
@@ -200,8 +209,7 @@ directory:
               "|"
               "."
             ];
-            chars =
-              text: builtins.genList (index: builtins.substring index 1 text) (builtins.stringLength text);
+            chars = text: std.List.generate (index: builtins.substring index 1 text) (std.String.length text);
             escapeRegex =
               text:
               chars text
@@ -553,8 +561,8 @@ directory:
                         )
                   )
                   |> std.throwIf (std.List.length shallow.top > 1) (
-                    "std.kernel: ambiguous slot ${std.Path.render path}: ${toString (std.List.length shallow.top)} definitions "
-                    + "at depth ${toString shallow.minLayer.parentDepth}; "
+                    "std.kernel: ambiguous slot ${std.Path.render path}: ${std.Integer.toString (std.List.length shallow.top)} definitions "
+                    + "at depth ${std.Integer.toString shallow.minLayer.parentDepth}; "
                     + "disambiguate by overriding on the child"
                   )
                 )
@@ -919,7 +927,7 @@ directory:
               deny = name: throw "self.nix: ambient '${name}' is disabled in modules; use std";
             in
             (
-              builtins.attrNames builtins
+              std.Attrs.keys builtins
               |> std.List.flatMap (
                 name:
                 (
@@ -955,7 +963,7 @@ directory:
               std.kernel.discover.walkWith {
                 entries =
                   directory:
-                  builtins.readDir directory
+                  org.nixos.nix.Path.readDir directory
                   |> std.Attrs.entries
                   |> std.List.filterMap (
                     { name, value }:
