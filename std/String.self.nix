@@ -63,14 +63,12 @@ std.document ''
       trim = "  hi \n" |> self.trim |> std.test.eq "hi";
       trimMatches = "///foo///" |> self.trimMatches "/" |> std.test.eq "foo";
       trimAny =
-
         ".rs.foo.nix"
         |> self.trimAny [
           ".rs"
           ".nix"
           "."
         ]
-
         |> std.test.eq "foo";
       trimBy = "0004200" |> self.trimBy (std.cmp.eq "0") |> std.test.eq "42";
       times = "ab" |> self.times 3 |> std.test.eq "ababab";
@@ -288,11 +286,9 @@ std.document ''
         let
           length = self.length text;
         in
-
         length
         |> std.Integer.gt 0
         |> std.Bool.and (pred (text |> self.slice (length |> std.Integer.sub 1) length))
-
         |> std.Bool.branch (step (text |> self.slice 0 (length |> std.Integer.sub 1))) text
       )
     );

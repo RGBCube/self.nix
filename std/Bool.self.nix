@@ -1,6 +1,6 @@
 { std }:
 std.document ''
-  Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
+  Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `cond`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
 ''
 <| std.object (
   self:
@@ -35,23 +35,45 @@ std.document ''
       toStringFalse = false |> self.toString |> std.test.eq "false";
       branchTrue = true |> self.branch "yes" "no" |> std.test.eq "yes";
       branchFalse = false |> self.branch "yes" "no" |> std.test.eq "no";
+      condShortCircuits =
+        [
+          {
+            when = false;
+            value = throw "unmatched branch value must stay lazy";
+          }
+          {
+            when = true;
+            value = "second";
+          }
+          {
+            when = throw "later branch condition must stay lazy";
+            value = throw "later branch value must stay lazy";
+          }
+        ]
+        |> self.cond (throw "default must stay lazy")
+        |> std.test.eq "second";
+      condFallsBackToDefault =
+        [
+          {
+            when = false;
+            value = "nope";
+          }
+        ]
+        |> self.cond "fallback"
+        |> std.test.eq "fallback";
       matchTrue =
-
         true
         |> self.match {
           true = "yes";
           false = throw "lazy";
         }
-
         |> std.test.eq "yes";
       matchFalse =
-
         false
         |> self.match {
           true = throw "lazy";
           false = "no";
         }
-
         |> std.test.eq "no";
       andOr = (true |> self.and false) == false && (false |> self.or true) == true |> std.test.ok;
       thenStringTrue = true |> self.thenString "hi" |> std.test.eq "hi";
@@ -82,6 +104,32 @@ std.document ''
       consequence: alternative: cond:
       if cond then consequence else alternative
     );
+    cond =
+      std.document
+        "Multi-way short-circuiting conditional: returns `value` of the first `{ when; value; }` branch with `when == true`, or `default` (`[ { when = ...; value = ...; } ] |> std.Bool.cond default`)."
+        (
+          default: branches:
+          (
+            branches
+            |>
+              std.List.fold
+                {
+                  matched = false;
+                  value = default;
+                }
+                (
+                  acc: branch:
+                  acc.matched
+                  |> self.branch acc (
+                    branch.when
+                    |> self.branch {
+                      matched = true;
+                      inherit (branch) value;
+                    } acc
+                  )
+                )
+          ).value
+        );
     not = self.branch false true;
     toString = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
       self.branch "true" "false"

@@ -80,12 +80,10 @@ std.document ''
       let
         dir = self.Path.toFilesystem ./..;
       in
-
       std.Filesystem.isDir dir
       && std.Filesystem.isDir dir.nixos
       && std.Filesystem.isFile dir.nixos."nix.self.nix"
       && (dir.nixos."nix.self.nix".readLines |> std.List.head) == std.Option.Some "{ std }:"
-
       |> std.test.ok;
 
     pureStringFits = "hello" |> std.test.fits self.String.Pure;
@@ -117,12 +115,10 @@ std.document ''
       throw "boom" |> self.eval.addErrorContext "while testing"
     );
     evalAttrPosPresent =
-
       {
         present = 1;
       }
       |> self.eval.attrPos "present"
-
       |> std.test.fits (
         std.Option.Some (
           std.Value.Attrs {
@@ -207,24 +203,23 @@ std.document ''
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
-                if value == "directory" then
-                  std.Option.Some {
+                std.Attrs.get value {
+                  directory = {
                     inherit name;
                     value = self.toFilesystem (dir |> self.join name);
-                  }
-                else if value == "regular" then
-                  let
-                    filePath = dir |> self.join name;
-                  in
-                  std.Option.Some {
-                    inherit name;
-                    value = std.Filesystem.file {
-                      read = self.read filePath;
-                      load = std.__builtins.scopedImport std.kernel.moduleScope filePath;
+                  };
+                  regular =
+                    let
+                      filePath = dir |> self.join name;
+                    in
+                    {
+                      inherit name;
+                      value = std.Filesystem.file {
+                        read = self.read filePath;
+                        load = std.__builtins.scopedImport std.kernel.moduleScope filePath;
+                      };
                     };
-                  }
-                else
-                  std.Option.None
+                }
               )
               |> std.Attrs.fromEntries
               |> std.Filesystem.dir

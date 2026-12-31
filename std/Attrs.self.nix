@@ -29,7 +29,6 @@ std.document ''
           a.b = 42;
         };
       getPath =
-
         {
           a.b = 42;
         }
@@ -37,10 +36,8 @@ std.document ''
           "a"
           "b"
         ]
-
         |> std.test.eq (std.Option.Some 42);
       removePath =
-
         {
           a = {
             b = 1;
@@ -51,7 +48,6 @@ std.document ''
           "a"
           "b"
         ]
-
         |> std.test.eq { a.c = 2; };
       selectAndOmit =
         let
@@ -61,7 +57,6 @@ std.document ''
             c = 3;
           };
         in
-
         (
           sample
           |> self.select [
@@ -77,16 +72,13 @@ std.document ''
             a = 1;
             c = 3;
           }
-
         |> std.test.ok;
       mapKeys =
-
         {
           a = 1;
           b = 2;
         }
         |> self.mapKeys (key: "k_${key}")
-
         |> std.test.eq {
           k_a = 1;
           k_b = 2;
@@ -95,19 +87,18 @@ std.document ''
         let
           checkPositive =
             value:
-            if value |> std.Integer.gt 0 then
-              std.Validation.Valid value
-            else
-              std.Validation.Invalid [ "bad:${std.Integer.toString value}" ];
+            value
+            |> std.Integer.gt 0
+            |> std.Bool.branch (std.Validation.Valid value) (
+              std.Validation.Invalid [ "bad:${std.Integer.toString value}" ]
+            );
         in
-
         {
           a = 1;
           b = -2;
           c = 0;
         }
         |> self.traverse std.Validation checkPositive
-
         |> std.test.eq (
           std.Validation.Invalid [
             "bad:-2"
@@ -199,13 +190,11 @@ std.document ''
           mismatchedKindsReplace =
             merged.scalarToAttrs == { now = "attrs"; } && merged.attrsToScalar == 99 |> std.test.ok;
           doesNotRecurseIntoAtoms =
-
             merged.derivation == {
               type = "derivation";
               name = "new";
             }
             && merged.option == std.Option.None
-
             |> std.test.ok;
           doesNotRecurseIntoLattices =
             merged.schema |> std.test.eq (std.Value.Attrs { fields.b = std.String; });
@@ -222,7 +211,6 @@ std.document ''
             };
         };
       concatRightBiased =
-
         [
           {
             a = 1;
@@ -235,14 +223,12 @@ std.document ''
           { c = 30; }
         ]
         |> self.concat
-
         |> std.test.eq {
           a = 1;
           b = 20;
           c = 30;
         };
       zipWithMergesByKey =
-
         [
           {
             a = 1;
@@ -254,7 +240,6 @@ std.document ''
           }
         ]
         |> self.zipWith (_: std.Integer.sum)
-
         |> std.test.eq {
           a = 1;
           b = 5;
@@ -272,7 +257,6 @@ std.document ''
           updated = sample |> self.upsert "c" 3;
           removed = sample |> self.remove "a";
         in
-
         (sample |> self.keys) == [
           "a"
           "b"
@@ -300,7 +284,6 @@ std.document ''
           }
         && !std.isObject removed
         && removed == { b = 2; }
-
         |> std.test.ok;
       plainDataPreservesAllKeys =
         let
@@ -310,7 +293,6 @@ std.document ''
             "base-" = 2;
           };
         in
-
         !std.isObject raw
         &&
           (raw |> self.keys) == [
@@ -321,14 +303,14 @@ std.document ''
         && (raw |> self.containsKey "__mirror")
         && (raw |> self.containsKey "__hidden")
         && (raw |> self.containsKey "base-")
-
         |> std.test.ok;
     };
   }
   <| (
     let
-      toPlain =
-        attrs: if std.isObject attrs then self.keys attrs |> self.fromKeys (key: attrs.${key}) else attrs;
+      toPlain = std.Function.applyIfBy std.isObject (
+        attrs: self.keys attrs |> self.fromKeys (key: attrs.${key})
+      );
     in
     std.Value.Parameterized (Attrs: Attrs std.Any) (type: std.Value.Attrs { rest = type; })
     // {
@@ -339,28 +321,25 @@ std.document ''
       empty = std.atom { };
       keys =
         attrs:
-        let
-          mirror = std.mirrorOf attrs;
-        in
-        mirror ? __value
+        std.isObject attrs
         |> std.Bool.branch (
-          mirror.__value.slots
+          (std.mirrorOf' attrs).slots
           |> std.__builtins.attrNames
           |> std.List.filter (name: !std.kernel.slot.isParent name)
         ) (std.__builtins.attrNames attrs);
       values =
         attrs:
-        if std.isObject attrs then
-          self.keys attrs |> std.List.map (key: attrs.${key})
-        else
-          std.__builtins.attrValues attrs;
+        std.isObject attrs
+        |> std.Bool.branch (self.keys attrs |> std.List.map (key: attrs.${key})) (
+          std.__builtins.attrValues attrs
+        );
       fromEntries = std.__builtins.listToAttrs;
       imap =
         fn: attrs:
-        if std.isObject attrs then
-          self.keys attrs |> self.fromKeys (key: fn key attrs.${key})
-        else
-          std.__builtins.mapAttrs fn attrs;
+        std.isObject attrs
+        |> std.Bool.branch (self.keys attrs |> self.fromKeys (key: fn key attrs.${key})) (
+          std.__builtins.mapAttrs fn attrs
+        );
       kmap = self.imap;
       map = fn: self.imap (_: fn);
 
@@ -377,7 +356,8 @@ std.document ''
 
       containsKey =
         key: attrs:
-        if std.isObject attrs then std.kernel.slot.isRegular key && attrs ? ${key} else attrs ? ${key};
+        std.isObject attrs
+        |> std.Bool.branch (std.kernel.slot.isRegular key && attrs ? ${key}) (attrs ? ${key});
       get = key: attrs: attrs |> self.containsKey key |> std.Bool.thenSome attrs.${key};
 
       length = attrs: attrs |> self.keys |> std.List.length;
@@ -463,15 +443,15 @@ std.document ''
             let
               mergeRange =
                 start: end:
-                if (end |> std.Integer.sub start) == 1 then
-                  toPlain (list |> std.List.get' start)
-                else
+                (end |> std.Integer.sub start) == 1
+                |> std.Bool.branch (toPlain (list |> std.List.get' start)) (
                   let
                     mid = start + end |> std.Integer.div' 2;
                   in
-                  mergeRange start mid // mergeRange mid end;
+                  mergeRange start mid // mergeRange mid end
+                );
             in
-            if std.List.isEmpty list then self.empty else mergeRange 0 (std.List.length list)
+            std.List.isEmpty list |> std.Bool.branch self.empty (mergeRange 0 (std.List.length list))
           );
 
       select =

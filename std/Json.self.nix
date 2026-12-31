@@ -32,7 +32,6 @@ std.document ''
       encoderPreMap =
         std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode |> std.test.eq "null";
       encodesSelfObject =
-
         std.evaluate {
           base- = {
             inherited = 1;
@@ -44,7 +43,6 @@ std.document ''
         }
         |> self.encode
         |> self.decode'
-
         |> std.test.eq {
           inherited = 1;
           nested.ok = true;
@@ -83,12 +81,11 @@ std.document ''
       |> std.Value.check' self
       |> std.Function.fix (
         toPlain: value:
-        if value |> std.Value.lte std.Attrs then
-          value |> std.Attrs.map toPlain
-        else if value |> std.Value.lte std.List then
-          value |> std.List.map toPlain
-        else
-          value
+        std.Option.anyOf [
+          (value |> std.Value.lte std.Attrs |> std.Bool.thenSome (value |> std.Attrs.map toPlain))
+          (value |> std.Value.lte std.List |> std.Bool.thenSome (value |> std.List.map toPlain))
+        ]
+        |> std.Option.unwrapOr value
       )
       |> std.__builtins.toJSON
     );

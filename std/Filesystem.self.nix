@@ -60,30 +60,25 @@ std.document ''
   in
   std.test.suite {
     fileAndDirPredicates =
-
       self.isDir memTree
       && !self.isFile memTree
       && self.isFile memTree."notes.txt"
       && !self.isDir memTree."notes.txt"
       && self.isDir memTree.nested
-
       |> std.test.ok;
     fileReadHelpers =
-
       memTree."notes.txt".readTrimmed == "hello\nworld"
       &&
         memTree."notes.txt".readLines == [
           "hello"
           "world"
         ]
-
       |> std.test.ok;
     keysExcludeInternal = memTree.nested |> std.Attrs.keys |> std.test.eq [ "a.b.self.nix" ];
     discoverInMemory =
       let
         mounted = std.evaluate { mem = self.discover memTree; };
       in
-
       mounted.mem.root == 1
       && mounted.mem.extra == 2
       && mounted.mem.sub.x == 42
@@ -93,15 +88,14 @@ std.document ''
       && !(mounted.mem |> std.Attrs.containsKey "plain")
       && !(mounted.mem |> std.Attrs.containsKey "emptyDir")
       && !(mounted.mem |> std.Attrs.containsKey "notes.txt")
-
       |> std.test.ok;
     discoverEmptyDir = self.discover memTree.emptyDir |> std.test.eq std.merge.empty;
   }
   <| {
     File =
       std.document "Prototype for a `std.Filesystem` file (`read`, deriving `readTrimmed` and `readLines`)."
+      <| std.metadata { std.Filesystem.kind = "file"; }
       <| std.object (self: {
-        __filesystem = "file";
         read = std.Value.abstract std.String;
         readTrimmed = std.atom (
           let
@@ -114,37 +108,46 @@ std.document ''
 
     Dir =
       std.document "Prototype for an anchored `std.Filesystem` directory whose regular slots are its child entries."
-      <| {
-        __filesystem = "dir";
-      };
+      <| std.metadata { std.Filesystem.kind = "dir"; }
+      <| { };
 
     file =
       std.document "Constructs a lazy `std.Filesystem.File` object from `{ read; ... }` (idempotent)."
         (
-          spec:
-          if self.isFile spec then
-            spec
-          else
-            std.evaluate ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
+          std.Function.applyIfNotBy self.isFile (
+            spec:
+            std.evaluate (
+              std.metadata { std.Filesystem.kind = "file"; }
+              <| ({ prototype- = self.File; } // (spec |> std.Attrs.map std.atom))
+            )
+          )
         );
 
     dir =
       std.document
         "Constructs a lazy, anchored `std.Filesystem.Dir` object from `{ <name> = <File | Dir>; }` (idempotent)."
         (
-          entries:
-          if self.isDir entries then
-            entries
-          else
-            std.evaluate ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
+          std.Function.applyIfNotBy self.isDir (
+            entries:
+            std.evaluate (
+              std.metadata { std.Filesystem.kind = "dir"; }
+              <| ({ prototype- = self.Dir; } // (entries |> std.Attrs.map std.atom))
+            )
+          )
         );
 
     isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
-      node: node ? __filesystem && node.__filesystem == "file"
+      node:
+      node
+      |> std.metadataOf
+      |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "file")
     );
 
     isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
-      node: node ? __filesystem && node.__filesystem == "dir"
+      node:
+      node
+      |> std.metadataOf
+      |> std.Option.mapOr false (metadata: metadata.std.Filesystem.kind or null == "dir")
     );
 
     discover =
@@ -161,18 +164,22 @@ std.document ''
           |> std.Attrs.entries
           |> std.List.filterMap (
             { name, value }:
-            if self.isDir value then
-              std.Option.Some {
-                inherit name value;
-                kind = "directory";
-              }
-            else if self.isFile value then
-              std.Option.Some {
-                inherit name value;
-                kind = "file";
-              }
-            else
-              std.Option.None
+            std.Option.anyOf [
+              (
+                self.isDir value
+                |> std.Bool.thenSome {
+                  inherit name value;
+                  kind = "directory";
+                }
+              )
+              (
+                self.isFile value
+                |> std.Bool.thenSome {
+                  inherit name value;
+                  kind = "file";
+                }
+              )
+            ]
           );
         load = file: file.load;
       };

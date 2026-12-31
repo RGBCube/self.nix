@@ -28,13 +28,11 @@ std.document ''
 
     cases = {
       sequenceOk =
-
         [
           (self.Ok 1)
           (self.Ok 2)
         ]
         |> std.List.sequence self
-
         |> std.test.eq (
           self.Ok [
             1
@@ -42,13 +40,11 @@ std.document ''
           ]
         );
       sequenceErr =
-
         [
           (self.Ok 1)
           (self.Err "bad")
         ]
         |> std.List.sequence self
-
         |> std.test.eq (self.Err "bad");
       unwrapOkOrErr =
         (self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr) |> std.test.eq 8;
@@ -58,7 +54,6 @@ std.document ''
       toListErr = self.Err "e" |> self.toListErr |> std.test.eq [ "e" ];
       flattenErr = self.Err (self.Ok 9) |> self.flattenErr |> std.test.eq (self.Ok 9);
       mapAndTraverseCases =
-
         (
           self.Ok 3
           |> self.mapCases {
@@ -77,7 +72,6 @@ std.document ''
         &&
           (self.Err "e" |> self.traverseCases std.Option { Err = text: std.Option.Some "${text}!"; })
           == std.Option.Some (self.Err "e!")
-
         |> std.test.ok;
     };
   }
@@ -131,7 +125,10 @@ std.document ''
         self.match {
           Ok = std.Function.id;
           Err =
-            err: throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
+            err:
+            throw "${message}: ${
+              err |> std.Value.lte std.String |> std.Bool.branch err (std.Value.describe err)
+            }";
         };
 
       unwrapErr' = self.match {
@@ -245,5 +242,4 @@ std.document ''
         Err = std.List.pure;
       };
     }
-
 )

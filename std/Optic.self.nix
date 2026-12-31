@@ -29,13 +29,11 @@ std.document ''
         negate = self.Iso (number: -number) (number: -number);
         composed = addOne.pipe negate;
       in
-
       (5 |> composed.to) == -6
       && (-6 |> composed.from) == 5
       && (-6 |> composed.invert.to) == 5
       && (5 |> composed.invert.from) == -6
       && (5 |> addOne.map (std.Integer.mul 2)) == 11
-
       |> std.test.ok;
 
     lensNestedField = {
@@ -88,11 +86,9 @@ std.document ''
       let
         count = self.fieldOr "count" 0;
       in
-
       ({ } |> count.get) == 0
       && ({ count = 5; } |> count.get) == 5
       && ({ } |> count.map (std.Integer.add 1)) == { count = 1; }
-
       |> std.test.ok;
 
     prismOptionSome = {
@@ -135,7 +131,6 @@ std.document ''
       let
         errPrism = self.ofData std.Result.Err;
       in
-
       (std.Result.Err "bad" |> errPrism.map std.String.toUpper) == std.Result.Err "BAD"
       && (std.Result.Ok 5 |> errPrism.map std.String.toUpper) == std.Result.Ok 5
       && (std.Result.Err "bad" |> errPrism.toList) == [ "bad" ]
@@ -146,7 +141,6 @@ std.document ''
       &&
         (std.Result.Ok 5 |> errPrism.traverse std.Option (error: std.Option.Some "${error}!"))
         == std.Option.Some (std.Result.Ok 5)
-
       |> std.test.ok;
 
     affineListIndex = {
@@ -208,12 +202,10 @@ std.document ''
       let
         even = self.filtered std.Integer.isEven;
       in
-
       (4 |> even.tryGet) == std.Option.Some 4
       && (3 |> even.tryGet) == std.Option.None
       && (4 |> even.map (std.Integer.add 1)) == 5
       && (3 |> even.map (std.Integer.add 1)) == 3
-
       |> std.test.ok;
 
     traversalNestedScores = {
@@ -252,7 +244,6 @@ std.document ''
           ];
         };
       in
-
       (scored |> itemScores.toList) == [
         1
         2
@@ -267,7 +258,6 @@ std.document ''
           0
           0
         ]
-
       |> std.test.ok;
 
     setterWriteOnly =
@@ -277,25 +267,21 @@ std.document ''
           (self.Setter (transform: record: record // { value = transform record.value; }))
         ];
       in
-
       ({ box.value = 3; } |> boxValue.map (std.Integer.mul 2)) == {
         box.value = 6;
       }
       && ({ box.value = 3; } |> boxValue.set 9) == { box.value = 9; }
-
       |> std.test.ok;
 
     instancesDoNotLeakConstructors =
       let
         fieldA = self.field "a";
       in
-
       (fieldA |> std.Value.implements self)
       && !(fieldA |> std.Attrs.containsKey "field")
       && !(fieldA |> std.Attrs.containsKey "Lens")
       && !(fieldA |> std.Attrs.containsKey "eachIndexed")
-      && !fieldA ? __functor
-
+      && !(fieldA |> std.Value.lte std.Function)
       |> std.test.ok;
 
     incompatibleOpErrors =
@@ -391,7 +377,6 @@ std.document ''
           (self.field "score")
         ];
       in
-
       (game |> boostedScores.map (std.Integer.mul 2) |> allScores.toList) == [
         12
         84
@@ -413,7 +398,6 @@ std.document ''
             value = 7;
           }
         ]
-
       |> std.test.ok;
 
     indexedZonesAttrs =
@@ -439,7 +423,6 @@ std.document ''
           (self.field "xp")
         ];
       in
-
       (zones |> arenaXp.itoList) == [
         {
           index = "arena-east";
@@ -453,13 +436,12 @@ std.document ''
       &&
         (
           zones
-          |> arenaXp.imap (zoneName: xp: if zoneName == "arena-west" then xp + 10 else xp)
+          |> arenaXp.imap (zoneName: std.Function.applyIf (zoneName == "arena-west") (std.Integer.add 10))
           |> arenaXp.toList
         ) == [
           40
           100
         ]
-
       |> std.test.ok;
 
     indexedNestedAndReindexed =
@@ -476,7 +458,6 @@ std.document ''
           self.reindexed ({ fst, snd }: "${std.Integer.toString fst}:${std.Integer.toString snd}")
         );
       in
-
       (roundScores |> nested.itoList) == [
         {
           index = {
@@ -515,7 +496,6 @@ std.document ''
             value = 13;
           }
         ]
-
       |> std.test.ok;
 
     composableLaws =

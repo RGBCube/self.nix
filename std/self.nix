@@ -82,12 +82,42 @@ in
       };
 
   callable =
-    document "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one."
+    document "Nix `__functor`/`__functionArgs` callable wrapper primitives (`std.callable fn`, `withArguments`, `withSelf`, `is`, `isWrapper`, `argumentsOf`)."
     <| std.test.suite {
       callsUnderlying = std.callable (value: value + 1) 41 |> std.test.eq 42;
       fitsFunction = std.callable std.Function.id |> std.test.fits std.Function;
+      withArgumentsDeclaresArgs =
+        std.callable.withArguments { a = false; } (arguments: arguments)
+        |> std.Function.arguments
+        |> std.test.eq { a = false; };
+      isWrapperDetectsPlainCallable =
+        (std.callable std.Function.id |> std.callable.isWrapper)
+        && !(std.callable std.Function.id // { extra = 1; } |> std.callable.isWrapper)
+        |> std.test.ok;
     }
-    <| (fn: { __functor = _: fn; });
+    <| {
+      __functor = _: fn: { __functor = _: fn; };
+      withArguments = arguments: fn: {
+        __functor = _: fn;
+        __functionArgs = arguments;
+      };
+      withSelf = fn: { __functor = fn; };
+      is = value: value ? __functor && std.__builtins.isFunction value.__functor;
+      isWrapper =
+        attrs:
+        attrs ? __functor
+        && (attrs |> std.Attrs.keys |> std.List.all (key: key == "__functor" || key == "__functionArgs"));
+      argumentsOf =
+        fn:
+        fn ? __functor
+        |> std.Bool.thenSome (
+          fn.__functionArgs or (
+            fn.__functor fn
+            |> std.Option.takeIf (std.Value.lte std.Function)
+            |> std.Option.mapOr { } std.Function.arguments
+          )
+        );
+    };
 
   atom =
     document
@@ -113,7 +143,6 @@ in
           }).result
           |> std.test.eq 42;
         concatCombinesLayers =
-
           (std.evaluate {
             result = self.concat [
               { first = 1; }
@@ -121,7 +150,6 @@ in
             ];
           }).result
           |> ({ first, second, ... }: first + second)
-
           |> std.test.eq 3;
         whenFalseIsEmpty = self.when false 1 == self.empty |> std.test.ok;
       }
@@ -132,7 +160,6 @@ in
           empty = std.atom std.kernel.expression.empty;
           combine = std.kernel.expression.merge;
         }
-
     );
 
   documentOf =
@@ -156,41 +183,46 @@ in
 
           atPath =
             path: item:
-            if std.List.isEmpty path then
-              {
-                direct = [ item ];
-                sub = std.Attrs.empty;
-              }
-            else
-              {
-                direct = std.List.empty;
-                sub = {
-                  ${std.List.head' path} = trie.atPath (std.List.tail' path) item;
+            std.List.isEmpty path
+            |>
+              std.Bool.branch
+                {
+                  direct = [ item ];
+                  sub = std.Attrs.empty;
+                }
+                {
+                  direct = std.List.empty;
+                  sub = {
+                    ${std.List.head' path} = trie.atPath (std.List.tail' path) item;
+                  };
                 };
-              };
 
           fromTagTrie =
             item: tagNode:
-            if item == std.merge.empty then
-              trie.empty
-            else if tagNode == true then
-              {
-                direct = [ item ];
-                sub = std.Attrs.empty;
-              }
-            else if tagNode == false then
-              trie.empty
-            else if tagNode |> std.Value.lte std.Attrs then
-              {
-                direct = std.List.empty;
-                sub =
-                  tagNode
-                  |> std.Attrs.keys
-                  |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
-                  |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
-              }
-            else
-              trie.empty;
+            std.Option.anyOf [
+              (item == std.merge.empty |> std.Bool.thenSome trie.empty)
+              (
+                tagNode == true
+                |> std.Bool.thenSome {
+                  direct = [ item ];
+                  sub = std.Attrs.empty;
+                }
+              )
+              (tagNode == false |> std.Bool.thenSome trie.empty)
+              (
+                tagNode
+                |> std.Value.lte std.Attrs
+                |> std.Bool.thenSome {
+                  direct = std.List.empty;
+                  sub =
+                    tagNode
+                    |> std.Attrs.keys
+                    |> std.Attrs.fromKeys (key: trie.fromTagTrie item tagNode.${key})
+                    |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
+                }
+              )
+            ]
+            |> std.Option.unwrapOr trie.empty;
 
           merge = trees: {
             direct = trees |> std.List.flatMap ({ direct, ... }: direct);
@@ -212,21 +244,18 @@ in
               let
                 slotPath = relativePath ++ [ name ];
               in
-
               value ? metadata
               |> std.Bool.thenSome value.metadata
               |> std.Option.flatMap select
               |> std.Option.filter (std.cmp.ne false)
               |> std.Option.map (
                 tagNode:
-                if node.${name} == std.merge.empty then
-                  trie.empty
-                else if tagNode == true then
-                  trie.atPath slotPath node.${name}
-                else
-                  trie.fromTagTrie node.${name} tagNode
+                std.Option.anyOf [
+                  (node.${name} == std.merge.empty |> std.Bool.thenSome trie.empty)
+                  (tagNode == true |> std.Bool.thenSome (trie.atPath slotPath node.${name}))
+                ]
+                |> std.Option.unwrapOr (trie.fromTagTrie node.${name} tagNode)
               )
-
               |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.kernel.slot.renderPath slotPath}'"
             )
             |> trie.merge;
@@ -257,14 +286,13 @@ in
             // (
               !std.List.isEmpty items
               |> std.Bool.thenAttrs (
-                std.callable (
+                std.callable.withArguments { } (
                   { }:
                   combine keyPath items
                   |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.kernel.slot.renderPath keyPath}'"
                 )
                 // {
                   _items = items;
-                  __functionArgs = { };
                 }
               )
             );

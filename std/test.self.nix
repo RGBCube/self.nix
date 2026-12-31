@@ -13,28 +13,34 @@ std.document ''
     collectSuite =
       prefix: keys: node:
       let
-        name = if std.List.isEmpty keys then prefix else "${prefix}:${keys |> std.String.join "."}";
+        name = std.List.isEmpty keys |> std.Bool.branch prefix "${prefix}:${keys |> std.String.join "."}";
       in
-      (
-        if node |> std.Value.lte self.Outcome then
-          [
+      std.Option.anyOf [
+        (
+          node
+          |> std.Value.lte self.Outcome
+          |> std.Bool.thenSome [
             {
               inherit name;
               outcome = node;
             }
           ]
-        else if node |> std.Attrs.containsKey "cases" then
-          collectSuite prefix keys node.cases
-        else if node |> std.Value.lte std.Attrs then
-          node |> std.Attrs.keys |> std.List.flatMap (key: collectSuite prefix (keys ++ [ key ]) node.${key})
-        else
-          [
-            {
-              inherit name;
-              outcome = self.Outcome.Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
-            }
-          ]
-      )
+        )
+        (node |> std.Attrs.containsKey "cases" |> std.Bool.thenSome (collectSuite prefix keys node.cases))
+        (
+          node
+          |> std.Value.lte std.Attrs
+          |> std.Bool.thenSome (
+            node |> std.Attrs.keys |> std.List.flatMap (key: collectSuite prefix (keys ++ [ key ]) node.${key})
+          )
+        )
+      ]
+      |> std.Option.unwrapOr [
+        {
+          inherit name;
+          outcome = self.Outcome.Fail "expected std.test.Outcome or test group, got ${std.Value.describe node}";
+        }
+      ]
       |> org.nixos.nix.eval.addErrorContext "while evaluating test '${name}'";
 
     collectObject =
@@ -52,22 +58,19 @@ std.document ''
           slotEntries
           |> std.List.flatMap (
             { name, value }:
-            if value ? metadata then
-              getTests value.metadata
-              |> std.Option.mapOr std.List.empty (
-                collectSuite (std.kernel.slot.renderPath (relativePath ++ [ name ])) std.List.empty
-              )
-            else
-              std.List.empty
+            value ? metadata
+            |> std.Bool.thenSome value.metadata
+            |> std.Option.flatMap getTests
+            |> std.Option.mapOr std.List.empty (
+              collectSuite (std.kernel.slot.renderPath (relativePath ++ [ name ])) std.List.empty
+            )
           );
         childTests =
           slotEntries
           |> std.List.flatMap (
             { name, value }:
-            if value.child or false then
-              collectObject (relativePath ++ [ name ]) object.${name}
-            else
-              std.List.empty
+            value.child or false
+            |> std.Bool.branch (collectObject (relativePath ++ [ name ]) object.${name}) std.List.empty
           );
       in
       ownTests ++ slotTests ++ childTests;
@@ -78,22 +81,18 @@ std.document ''
         passFits = self.Outcome.Pass |> self.fits self.Outcome;
         failFits = self.Outcome.Fail "oops" |> self.fits self.Outcome;
         matchPass =
-
           self.Outcome.Pass
           |> self.Outcome.match {
             Pass = std.Function.const "ok";
             Fail = std.Function.id;
           }
-
           |> self.eq "ok";
         matchFail =
-
           self.Outcome.Fail "oops"
           |> self.Outcome.match {
             Pass = std.Function.const "ok";
             Fail = std.Function.id;
           }
-
           |> self.eq "oops";
       };
       assertions = {
@@ -104,39 +103,29 @@ std.document ''
         okWithMsg = false |> self.okWith "boom" |> self.eq (self.Outcome.Fail "boom");
         eqNe = (1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass |> self.ok;
         throwsNotThrows =
-
           self.throws (throw "boom") == self.Outcome.Pass
           && self.notThrows 42 == self.Outcome.Pass
           && (self.notThrows (throw "boom") |> std.Value.lte self.Outcome.Fail)
-
           |> self.ok;
         fitsNotFits =
-
           (1 |> self.fits std.Integer) == self.Outcome.Pass
           && ("a" |> self.notFits std.Integer) == self.Outcome.Pass
-
           |> self.ok;
         equivNotEquiv =
-
           (std.Integer |> self.equiv std.Integer) == self.Outcome.Pass
           && (std.Integer |> self.notEquiv std.String) == self.Outcome.Pass
-
           |> self.ok;
         implementsNotImplements =
-
           (std.Integer.Sum |> self.implements std.Reducible) == self.Outcome.Pass
           && ({ } |> self.notImplements std.Reducible) == self.Outcome.Pass
-
           |> self.ok;
         forAllShortCircuits =
-
           [
             1
             2
             3
           ]
           |> self.forAll "lt2" (std.Integer.lt 2)
-
           |> self.eq (self.Outcome.Fail "lt2: failed for 2");
       };
       runnerReportsFailure =
@@ -152,7 +141,6 @@ std.document ''
           report = self.run sample;
           localReport = self.run sample.probe;
         in
-
         !report.ok
         && report.passed == 1
         && report.failed == 1
@@ -162,7 +150,6 @@ std.document ''
             message = "nope";
           }
         && (std.List.head' localReport.failures).name == ".:bad"
-
         |> self.ok;
       runThrowsOnFailure = self.throws (
         self.run' (std.evaluate { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe
@@ -195,7 +182,7 @@ std.document ''
         (spec: std.metadata { std.test.spec = spec; });
 
     okWith = std.document "Asserts that a bool is `true` with a custom failure message." (
-      message: cond: if cond then self.Outcome.Pass else self.Outcome.Fail message
+      message: std.Bool.branch self.Outcome.Pass (self.Outcome.Fail message)
     );
 
     ok = std.document "Asserts that a bool is `true`." (self.okWith "assertion failed");
@@ -356,17 +343,15 @@ std.document ''
       let
         report = self.run node;
       in
-      if report.ok then
-        report
-      else
-        throw (
-          "FAIL (${std.Integer.toString report.failed} failed, ${std.Integer.toString report.passed} passed):\n"
-          + (
-            report.failures
-            |> std.List.map ({ name, message }: "  - ${name}: ${message}")
-            |> std.String.join "\n"
-          )
+      report
+      |> std.throwIfNot report.ok (
+        "FAIL (${std.Integer.toString report.failed} failed, ${std.Integer.toString report.passed} passed):\n"
+        + (
+          report.failures
+          |> std.List.map ({ name, message }: "  - ${name}: ${message}")
+          |> std.String.join "\n"
         )
+      )
     );
   }
 )

@@ -46,7 +46,6 @@ std.document ''
       nonFunction = 42 |> self.unseal |> std.test.eq std.Option.None;
       identityFunction = (value: value) |> self.unseal |> std.test.eq std.Option.None;
       functorForgery =
-
         {
           __functor = _: candidate: {
             response = candidate;
@@ -54,17 +53,14 @@ std.document ''
           };
         }
         |> self.unseal
-
         |> std.test.eq std.Option.None;
       throwingFunction = (_: throw "boom") |> self.unseal |> std.test.eq std.Option.None;
       echoForgery =
-
         (candidate: {
           response = candidate;
           payload = "forged";
         })
         |> self.unseal
-
         |> std.test.eq std.Option.None;
       directCallThrows = std.test.throws (self.seal 42 { });
     };
@@ -126,5 +122,4 @@ std.document ''
             ) std.Option.None
           );
     }
-
 )

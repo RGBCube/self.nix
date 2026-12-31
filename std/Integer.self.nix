@@ -18,15 +18,12 @@ std.document ''
 
     cases = {
       arith =
-
         10
         |> self.add 5
         |> self.sub 3
         |> self.mul 2
-
         |> std.test.eq 24;
       sumProduct =
-
         self.sum [
           1
           2
@@ -39,7 +36,6 @@ std.document ''
             3
             4
           ] == 24
-
         |> std.test.ok;
       divSafe = 7 |> self.div 2 |> std.test.eq (std.Option.Some 3);
       divZero = 7 |> self.div 0 |> std.test.eq std.Option.None;
@@ -101,7 +97,6 @@ std.document ''
             }
           ];
         in
-
         (
           users
           |> byAgeThenNameThenId.sort
@@ -123,7 +118,6 @@ std.document ''
             "30:1"
             "30:3"
           ]
-
         |> std.test.ok;
     };
   }

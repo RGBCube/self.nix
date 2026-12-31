@@ -135,7 +135,6 @@ std.test.suite {
         |> Value.meet (std.String |> Value.join std.Bool)
         |> test.equiv std.String;
       subsumedBranchSimplifies =
-
         (1 |> Value.join std.Integer |> Value.describe) == "std.Integer"
         && (std.Integer |> Value.join 1 |> Value.describe) == "std.Integer"
         &&
@@ -145,7 +144,6 @@ std.test.suite {
             |> Value.join std.Integer
             |> Value.describe
           ) == "std.Integer"
-
         |> test.ok;
     };
 
@@ -553,30 +551,25 @@ std.test.suite {
         }
         |> test.notFits { a = 1; };
       meetOpenAttrs =
-
         open { a = std.Integer; }
         |> Value.meet (open {
           b = std.String;
         })
-
         |> test.equiv (open {
           a = std.Integer;
           b = std.String;
         });
       meetClosedAndOpenCloses =
-
         {
           a = std.Integer;
         }
         |> Value.meet (open {
           a = Bound.gt 0;
         })
-
         |> test.equiv { a = Bound.gt 0; };
       meetClosedMissingFieldNever =
         { a = std.Integer; } |> Value.meet { b = std.Integer; } |> test.equiv std.Never;
       meetOptionalDropsNever =
-
         Value.Attrs {
           optional = {
             a = std.Integer;
@@ -584,7 +577,6 @@ std.test.suite {
           rest = std.Any;
         }
         |> Value.meet { }
-
         |> test.equiv { };
     };
 
@@ -653,13 +645,11 @@ std.test.suite {
         |> test.fits (std.List.NonEmpty std.Integer);
       nonEmptyInList = std.List.NonEmpty std.Integer |> test.fits (std.List std.Integer);
       meetListAndTuple =
-
         std.List std.Integer
         |> Value.meet [
           Number
           (Bound.gt 0)
         ]
-
         |> test.equiv [
           std.Integer
           (Bound.gt 0)

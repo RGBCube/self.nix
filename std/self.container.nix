@@ -49,10 +49,8 @@
               self.values
               |> std.test.forAll "std.Filterable.composition" (
                 value:
-
                 value
                 |> self.target.filterMap (item: self.__filterFn2 item |> std.Option.flatMap self.__filterFn1)
-
                 |> std.cmp.eq (
                   value |> self.target.filterMap self.__filterFn2 |> self.target.filterMap self.__filterFn1
                 )

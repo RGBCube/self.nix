@@ -27,18 +27,14 @@ std.document ''
         let
           checkPort =
             port:
-            if (port |> std.Integer.gte 1) && (port |> std.Integer.lte 65535) then
-              self.Valid port
-            else
-              self.Invalid [ "bad port" ];
+            (port |> std.Integer.gte 1) && (port |> std.Integer.lte 65535)
+            |> std.Bool.branch (self.Valid port) (self.Invalid [ "bad port" ]);
           checkHost =
-            host: if !std.String.isEmpty host then self.Valid host else self.Invalid [ "empty host" ];
+            host: !std.String.isEmpty host |> std.Bool.branch (self.Valid host) (self.Invalid [ "empty host" ]);
         in
-
         self.pure (host: port: { inherit host port; })
         |> self.apply (checkHost "")
         |> self.apply (checkPort 99999)
-
         |> std.test.eq (
           self.Invalid [
             "empty host"
@@ -46,11 +42,9 @@ std.document ''
           ]
         );
       succeedsWhenAllValid =
-
         self.pure (host: port: { inherit host port; })
         |> self.apply (self.Valid "localhost")
         |> self.apply (self.Valid 8080)
-
         |> std.test.eq (
           self.Valid {
             host = "localhost";
@@ -65,7 +59,6 @@ std.document ''
         |> stringValidation.apply (stringValidation.Invalid "b")
         |> std.test.eq (stringValidation.Invalid "a;b");
       conversionsAndUnwrap =
-
         (self.Valid 4 |> self.toOption) == std.Option.Some 4
         && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
         && (self.Invalid [ "e" ] |> self.toOptionInvalid) == std.Option.Some [ "e" ]
@@ -82,7 +75,6 @@ std.document ''
         && (self.Valid 4 |> self.allInvalid (std.Function.const false))
         && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
         && (self.Valid 4 |> self.swap) == self.Invalid 4
-
         |> std.test.ok;
     };
   }
@@ -189,7 +181,10 @@ std.document ''
           self.match {
             Valid = std.Function.id;
             Invalid =
-              err: throw "${message}: ${if err |> std.Value.lte std.String then err else std.Value.describe err}";
+              err:
+              throw "${message}: ${
+                err |> std.Value.lte std.String |> std.Bool.branch err (std.Value.describe err)
+              }";
           };
 
         unwrapInvalid' = self.match {

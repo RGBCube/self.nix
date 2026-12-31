@@ -57,7 +57,6 @@ std.document ''
         ];
       };
       unfoldCountdown =
-
         3
         |> self.unfold (
           count:
@@ -68,7 +67,6 @@ std.document ''
             next = count |> std.Integer.sub 1;
           }
         )
-
         |> std.test.eq [
           3
           2
@@ -78,28 +76,24 @@ std.document ''
         let
           ListInteger = self std.Integer;
         in
-
         [
           3
           1
           2
         ]
         |> ListInteger.sort
-
         |> std.test.eq [
           1
           2
           3
         ];
       traverseOption =
-
         [
           1
           2
           3
         ]
         |> self.traverse std.Option (value: std.Option.Some (value |> std.Integer.mul 2))
-
         |> std.test.eq (
           std.Option.Some [
             2
@@ -111,12 +105,12 @@ std.document ''
         let
           checkPositive =
             value:
-            if value |> std.Integer.gt 0 then
-              std.Validation.Valid value
-            else
-              std.Validation.Invalid [ "non-pos:${std.Integer.toString value}" ];
+            value
+            |> std.Integer.gt 0
+            |> std.Bool.branch (std.Validation.Valid value) (
+              std.Validation.Invalid [ "non-pos:${std.Integer.toString value}" ]
+            );
         in
-
         [
           1
           (-2)
@@ -124,7 +118,6 @@ std.document ''
           0
         ]
         |> self.traverse std.Validation checkPositive
-
         |> std.test.eq (
           std.Validation.Invalid [
             "non-pos:-2"
@@ -132,7 +125,6 @@ std.document ''
           ]
         );
       slicing =
-
         [
           0
           1
@@ -141,14 +133,12 @@ std.document ''
           4
         ]
         |> self.slice 1 4
-
         |> std.test.eq [
           1
           2
           3
         ];
       takeDropWhile =
-
         [
           1
           2
@@ -156,13 +146,11 @@ std.document ''
           2
         ]
         |> self.takeWhile (std.Integer.lt 4)
-
         |> std.test.eq [
           1
           2
         ];
       deduplicate =
-
         [
           1
           1
@@ -172,14 +160,12 @@ std.document ''
           1
         ]
         |> self.deduplicate
-
         |> std.test.eq [
           1
           2
           1
         ];
       uniqueBy =
-
         [
           {
             key = 1;
@@ -196,13 +182,11 @@ std.document ''
         ]
         |> self.uniqueBy (std.Integer.by (entry: entry.key)).eq
         |> self.map (entry: entry.value)
-
         |> std.test.eq [
           "a"
           "b"
         ];
       chunk =
-
         [
           1
           2
@@ -211,7 +195,6 @@ std.document ''
           5
         ]
         |> self.chunk 2
-
         |> std.test.eq [
           [
             1
@@ -233,7 +216,6 @@ std.document ''
           3
         ];
       window =
-
         [
           1
           2
@@ -241,7 +223,6 @@ std.document ''
           4
         ]
         |> self.window 2
-
         |> std.test.eq [
           [
             1
@@ -257,7 +238,6 @@ std.document ''
           ]
         ];
       zipUnzip =
-
         [
           1
           2
@@ -267,7 +247,6 @@ std.document ''
           "b"
         ]
         |> self.unzip
-
         |> std.test.eq {
           fst = [
             1
@@ -279,7 +258,6 @@ std.document ''
           ];
         };
       groupByKeys =
-
         [
           {
             kind = "a";
@@ -296,7 +274,6 @@ std.document ''
         ]
         |> self.groupBy ({ kind, ... }: kind)
         |> std.Attrs.map (self.map ({ value, ... }: value))
-
         |> std.test.eq {
           a = [
             1
@@ -319,11 +296,9 @@ std.document ''
             d = [ ];
           };
         in
-
         [ "a" ]
         |> self.closure (node: graph |> std.Attrs.get node |> std.Option.unwrapOr self.empty)
         |> self.sort
-
         |> std.test.eq [
           "a"
           "b"
@@ -331,7 +306,6 @@ std.document ''
           "d"
         ];
       closureByCustomKey =
-
         [
           {
             id = 1;
@@ -343,11 +317,10 @@ std.document ''
           deps
           |> self.map (dep: {
             id = dep;
-            deps = if dep |> std.Integer.lt 3 then [ (dep + 1) ] else [ 1 ];
+            deps = dep |> std.Integer.lt 3 |> std.Bool.branch [ (dep + 1) ] [ 1 ];
           })
         )
         |> self.map ({ id, ... }: id)
-
         |> std.test.eq [
           1
           2
@@ -720,5 +693,4 @@ std.document ''
         |> self.window size
         |> std.throwIf (size |> std.Integer.lte 0) "std.List.window': size must be > 0";
     }
-
 )

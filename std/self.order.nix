@@ -188,12 +188,10 @@
               self.values
               |> std.test.forAllTriples "std.Orderable.transitivity" (
                 first: second: third:
-
                 first
                 |> self.target.lte second
                 |> std.Bool.and (second |> self.target.lte third)
                 |> std.Bool.not
-
                 |> std.Bool.or (first |> self.target.lte third)
               );
             sortIsSorted =

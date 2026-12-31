@@ -40,7 +40,6 @@ std.document ''
           posOrEven = isPositive |> self.or isEven;
           nonPos = self.not isPositive;
         in
-
         posEven 4
         && !posEven 3
         && !posEven (-2)
@@ -49,7 +48,6 @@ std.document ''
         && !posOrEven (-3)
         && nonPos 0
         && !nonPos 1
-
         |> std.test.ok;
       allAny =
         let

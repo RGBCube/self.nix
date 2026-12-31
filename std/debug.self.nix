@@ -6,7 +6,6 @@ std.document ''
   self:
   std.test.suite {
     inspectAnnotatesProvenance =
-
       (std.evaluate (
         std.object (root: {
           base = {
@@ -25,7 +24,6 @@ std.document ''
         })
       )).child
       |> self.inspect
-
       |> std.test.eq {
         broken = "<error>";
         fn = "<function>";
@@ -36,7 +34,6 @@ std.document ''
       };
 
     inspectShowsAmbiguousParents =
-
       (std.evaluate (
         std.object (root: {
           first = {
@@ -52,13 +49,11 @@ std.document ''
         })
       )).ambiguous
       |> self.inspect
-
       |> std.test.eq {
         "value (inherited from .first, .second)" = "<error>";
       };
 
     inspectFallsBackToParentSlotNameForLocalRoot =
-
       std.evaluate {
         base- = std.evaluate {
           inherited = 1;
@@ -66,14 +61,12 @@ std.document ''
         own = 2;
       }
       |> self.inspect
-
       |> std.test.eq {
         "inherited (inherited from base-)" = 1;
         own = 2;
       };
 
     inspectTruncatesWithHint =
-
       {
         level1 = {
           level2 = {
@@ -82,7 +75,6 @@ std.document ''
         };
       }
       |> self.inspect.withDepth 1
-
       |> std.test.eq {
         level1 = "<depth 1 reached; override with std.debug.inspect.withDepth <depth>>";
       };
@@ -91,25 +83,20 @@ std.document ''
       let
         inspected = std.Integer.Sum |> self.inspect.withDepth 2;
       in
-
       inspected."empty (overrides .std.Reducible)" == 0
       &&
         inspected."Dual (inherited from .std.Reducible)"."Dual (inherited from .std.Reducible)"
         == "<depth 2 reached; override with std.debug.inspect.withDepth <depth>>"
-
       |> std.test.ok;
 
     inspectHandlesAbstractPrototypes =
-
       (std.Filesystem.File |> self.inspect).readTrimmed == "<error>"
       && (std.Optic |> self.inspect.withDepth 2)."invert (inherited from prototype-)" == "<error>"
-
       |> std.test.ok;
 
     inspectNegativeDepthThrows = std.test.throws ({ a = 1; } |> self.inspect.withDepth (-1));
 
     inspectFormatsStructuredFunctionAndDerivation =
-
       {
         structured =
           {
@@ -126,7 +113,6 @@ std.document ''
         emptyList = [ ];
       }
       |> self.inspect.withDepth 1
-
       |> std.test.eq {
         callable = "<function>";
         drv = "<derivation hello-1.0>";
@@ -136,7 +122,6 @@ std.document ''
       };
 
     conditionalTracesAndWarningsAreNoOpsWhenInactive =
-
       (42 |> self.traceIf false "silent") == 42
       && (42 |> self.warnIf false "silent") == 42
       && (42 |> self.warnIfNot true "silent") == 42
@@ -147,7 +132,6 @@ std.document ''
       && (self.traceInspect |> std.Value.lte std.Function)
       && (self.traceCall |> std.Value.lte std.Function)
       && (self.warn |> std.Value.lte std.Function)
-
       |> std.test.ok;
   }
   <| {
@@ -164,36 +148,36 @@ std.document ''
               "Unwraps Self objects into plain `:p`-safe Nix data up to `maxDepth` (`value |> std.debug.inspect.withDepth maxDepth`)."
               (
                 let
-                  isFunctorOnly =
-                    attrs:
-                    attrs ? __functor
-                    && (attrs |> std.Attrs.keys |> std.List.all (key: key == "__functor" || key == "__functionArgs"));
-
                   formatFunction =
                     fn:
                     let
                       arguments = std.Function.arguments fn;
                     in
-                    if std.Attrs.isEmpty arguments then
-                      "<function>"
-                    else
-                      "<function { ${
-                        arguments
-                        |> std.Attrs.entries
-                        |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
-                        |> std.String.join ", "
-                      } }>";
+                    std.Attrs.isEmpty arguments
+                    |> std.Bool.branch "<function>" "<function { ${
+                      arguments
+                      |> std.Attrs.entries
+                      |> std.List.map ({ name, value }: "${name}${value |> std.Bool.thenString "?"}")
+                      |> std.String.join ", "
+                    } }>";
 
                   annotateKey =
                     slot: key:
-                    if slot ? inherited && !std.List.isEmpty slot.inherited then
-                      "${key} (inherited from ${slot.inherited |> std.String.join ", "})"
-                    else if slot ? resent && !std.List.isEmpty slot.resent then
-                      "${key} (resent from ${slot.resent |> std.String.join ", "})"
-                    else if slot ? overrides && !std.List.isEmpty slot.overrides then
-                      "${key} (overrides ${slot.overrides |> std.String.join ", "})"
-                    else
-                      key;
+                    std.Option.anyOf [
+                      (
+                        slot ? inherited && !std.List.isEmpty slot.inherited
+                        |> std.Bool.thenSome "${key} (inherited from ${slot.inherited |> std.String.join ", "})"
+                      )
+                      (
+                        slot ? resent && !std.List.isEmpty slot.resent
+                        |> std.Bool.thenSome "${key} (resent from ${slot.resent |> std.String.join ", "})"
+                      )
+                      (
+                        slot ? overrides && !std.List.isEmpty slot.overrides
+                        |> std.Bool.thenSome "${key} (overrides ${slot.overrides |> std.String.join ", "})"
+                      )
+                    ]
+                    |> std.Option.unwrapOr key;
 
                   inspectAt =
                     maxDepth: remaining: value:
@@ -209,45 +193,61 @@ std.document ''
                       |>
                         std.Option.mapOr
                           (
-                            if std.__builtins.isFunction raw then
-                              formatFunction raw
-                            else if std.__builtins.isAttrs raw then
-                              if !raw ? __tag && std.isAtom raw && (raw |> std.Value.lte org.nixos.nix.Derivation) then
-                                "<derivation ${raw.name or "unnamed"}>"
-                              else if isFunctorOnly raw then
-                                formatFunction raw
-                              else if std.Attrs.isEmpty raw then
-                                { }
-                              else if remaining |> std.Integer.lte 0 then
-                                truncated
-                              else
-                                raw |> std.Attrs.map (child: inspectAt maxDepth (remaining |> std.Integer.sub 1) child)
-                            else if std.__builtins.isList raw then
-                              if std.List.isEmpty raw then
-                                [ ]
-                              else if remaining |> std.Integer.lte 0 then
-                                truncated
-                              else
-                                raw |> std.List.map (item: inspectAt maxDepth (remaining |> std.Integer.sub 1) item)
-                            else
-                              raw
+                            std.Option.anyOf [
+                              (std.__builtins.isFunction raw |> std.Bool.thenSome (formatFunction raw))
+                              (
+                                std.__builtins.isAttrs raw
+                                |> std.Bool.thenSome (
+                                  std.Option.anyOf [
+                                    (
+                                      raw
+                                      |> std.Value.lte org.nixos.nix.Derivation
+                                      |> std.Bool.thenSome "<derivation ${raw.name or "unnamed"}>"
+                                    )
+                                    (std.callable.isWrapper raw |> std.Bool.thenSome (formatFunction raw))
+                                    (std.Attrs.isEmpty raw |> std.Bool.thenSome { })
+                                    (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
+                                  ]
+                                  |> std.Option.unwrapOr (
+                                    raw |> std.Attrs.map (child: inspectAt maxDepth (remaining |> std.Integer.sub 1) child)
+                                  )
+                                )
+                              )
+                              (
+                                std.__builtins.isList raw
+                                |> std.Bool.thenSome (
+                                  std.Option.anyOf [
+                                    (std.List.isEmpty raw |> std.Bool.thenSome [ ])
+                                    (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
+                                  ]
+                                  |> std.Option.unwrapOr (
+                                    raw |> std.List.map (item: inspectAt maxDepth (remaining |> std.Integer.sub 1) item)
+                                  )
+                                )
+                              )
+                            ]
+                            |> std.Option.unwrapOr raw
                           )
                           (
                             mirror:
                             let
                               keys = mirror.slots |> std.Attrs.keys |> std.List.filter (name: !std.kernel.slot.isParent name);
                             in
-                            if std.List.isEmpty keys then
-                              if raw ? __lattice then std.Value.describe raw else { }
-                            else if remaining |> std.Integer.lte 0 then
-                              truncated
-                            else
+                            std.Option.anyOf [
+                              (
+                                std.List.isEmpty keys
+                                |> std.Bool.thenSome (std.Value.isLattice raw |> std.Bool.branch (std.Value.describe raw) { })
+                              )
+                              (remaining |> std.Integer.lte 0 |> std.Bool.thenSome truncated)
+                            ]
+                            |> std.Option.unwrapOr (
                               keys
                               |> std.List.map (key: {
                                 name = annotateKey mirror.slots.${key} key;
                                 value = inspectAt maxDepth (remaining |> std.Integer.sub 1) raw.${key};
                               })
                               |> std.Attrs.fromEntries
+                            )
                           )
                     );
                 in
@@ -263,10 +263,7 @@ std.document ''
     traceIf =
       std.document
         "Prints `message` to stderr when `cond` is true, returning `value` (`value |> std.debug.traceIf cond message`)."
-        (
-          cond: message: value:
-          if cond then self.trace message value else value
-        );
+        (cond: message: std.Function.applyIf cond (self.trace message));
 
     traceVal =
       std.document "Prints `value` to stderr and returns `value` (`value |> std.debug.traceVal`)."
@@ -329,18 +326,12 @@ std.document ''
     warnIf =
       std.document
         "Emits a Nix evaluation warning `message` when `cond` is true, returning `value` (`value |> std.debug.warnIf cond message`)."
-        (
-          cond: message: value:
-          if cond then self.warn message value else value
-        );
+        (cond: message: std.Function.applyIf cond (self.warn message));
 
     warnIfNot =
       std.document
         "Emits a Nix evaluation warning `message` when `cond` is false, returning `value` (`value |> std.debug.warnIfNot cond message`)."
-        (
-          cond: message: value:
-          if cond then value else self.warn message value
-        );
+        (cond: message: std.Function.applyIfNot cond (self.warn message));
 
     warnAll =
       std.document

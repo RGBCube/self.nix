@@ -69,12 +69,10 @@
                 value: value |> self.target.combine self.target.empty |> std.cmp.eq value
               );
             concatConsistency =
-
               self.target.concat self.values
               |> std.cmp.eq (
                 self.values |> std.List.fold self.target.empty (acc: value: acc |> self.target.combine value)
               )
-
               |> std.test.ok;
           };
         })

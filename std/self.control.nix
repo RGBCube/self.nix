@@ -21,29 +21,23 @@
                 wrapped: self.target.pure std.Function.id |> self.target.apply wrapped |> std.cmp.eq wrapped
               );
             homomorphism =
-
               self.target.pure self.fn1
               |> self.target.apply (self.target.pure self.sample)
               |> std.cmp.eq (self.target.pure (self.fn1 self.sample))
-
               |> std.test.ok;
             interchange =
-
               self.lifted1
               |> self.target.apply (self.target.pure self.sample)
               |> std.cmp.eq (self.target.pure (fn: fn self.sample) |> self.target.apply self.lifted1)
-
               |> std.test.ok;
             composition =
               self.values
               |> std.test.forAll "std.Applicable.composition" (
                 wrapped:
-
                 self.target.pure std.Function.compose
                 |> self.target.apply self.lifted1
                 |> self.target.apply self.lifted2
                 |> self.target.apply wrapped
-
                 |> std.cmp.eq (self.lifted1 |> self.target.apply (self.lifted2 |> self.target.apply wrapped))
               );
             producerConsistency =
@@ -198,11 +192,9 @@
           cases.std.Chainable = {
             conforms = self.target |> std.test.implements std.Chainable;
             leftIdentity =
-
               self.target.pure self.sample
               |> self.target.flatMap self.bind1
               |> std.cmp.eq (self.bind1 self.sample)
-
               |> std.test.ok;
             rightIdentity =
               self.values
@@ -221,10 +213,8 @@
                 )
               );
             chainDual =
-
               self.target.composeChain self.bind2 self.bind1 self.sample
               |> std.cmp.eq (self.target.pipeChain self.bind1 self.bind2 self.sample)
-
               |> std.test.ok;
           };
         })
@@ -309,24 +299,20 @@
 
         cases = {
           sumReducible =
-
             [
               1
               2
               3
             ]
             |> std.List.traverse (self std.Integer.Sum) std.Function.id
-
             |> std.test.eq 6;
           firstReducible =
-
             [
               std.Option.None
               (std.Option.Some 7)
               (std.Option.Some 9)
             ]
             |> std.List.traverse (self std.Option.First) std.Function.id
-
             |> std.test.eq (std.Option.Some 7);
         };
       }

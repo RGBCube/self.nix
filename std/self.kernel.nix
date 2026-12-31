@@ -93,18 +93,15 @@ in
       incompleteChainableFails =
         !(sandbox.incompleteChainable |> std.Value.implements std.Chainable) |> std.test.ok;
       implicitAtomsPresent =
-
         std.isObject std.atom.implicit
         && (std.atom.implicit |> std.Attrs.containsKey "evaluated")
         && (std.atom.implicit |> std.Attrs.containsKey "tag")
         && (std.atom.implicit |> std.Attrs.containsKey "derivation")
-
         |> std.test.ok;
       metadataTree =
         let
           mirror = std.mirrorOf' sandbox.metadataDoc;
         in
-
         std.documentOf sandbox.metadataDoc == std.Option.Some "Custom doc"
         && mirror.metadata.org.example.tag == "v1"
         && mirror.slots.slot.metadata.org.markdown.documentation == "Slot A"
@@ -113,7 +110,6 @@ in
         && !mirror.slots.nested ? metadata
         && mirror.slots.nested.child or false
         && std.documentOf sandbox.metadataDoc.nested == std.Option.Some "Nested doc"
-
         |> std.test.ok;
       mirrorSlotsShape =
         let
@@ -146,7 +142,6 @@ in
           );
           mirror = std.mirrorOf' sample.child;
         in
-
         (mirror.slots |> std.debug.inspect) == {
           base- = {
             target = ".base";
@@ -182,18 +177,15 @@ in
         && sample.child.__internal.value == 7
         && !std.isObject sample.child.__raw
         && sample.child.__raw.raw
-
         |> std.test.ok;
       mirrorIsLocal =
         let
           mirror = std.mirrorOf' sandbox.metadataDoc;
         in
-
         (mirror |> std.Attrs.keys) == [
           "metadata"
           "slots"
         ]
-
         |> std.test.ok;
       mirrorIsSealedAndDeepSeqSafe =
         let
@@ -260,11 +252,9 @@ in
         |> std.test.ok;
       moduleScopeConfinesAmbientBuiltinsAndOperators = {
         builtinsHiddenAndAtomic =
-
           !std.isObject std.__builtins
           && !(std |> std.Attrs.containsKey "__builtins")
           && !(std.mirrorOf' std).slots ? __builtins
-
           |> std.test.ok;
         ambientBuiltinsDenied = std.test.throws builtins.isInt;
         ambientPrimopAttrNamesDenied = std.test.throws (__attrNames { });

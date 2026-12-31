@@ -27,13 +27,11 @@ std.document ''
 
     cases = {
       sequenceAllSome =
-
         [
           (self.Some 1)
           (self.Some 2)
         ]
         |> std.List.sequence self
-
         |> std.test.eq (
           self.Some [
             1
@@ -41,13 +39,11 @@ std.document ''
           ]
         );
       sequenceWithNone =
-
         [
           (self.Some 1)
           self.None
         ]
         |> std.List.sequence self
-
         |> std.test.eq self.None;
       voidUsesUnit = self.Some 1 |> self.void |> std.test.eq (self.Some std.Unit);
       guardUsesUnit = self.guard true |> std.test.eq (self.Some std.Unit);
@@ -64,12 +60,10 @@ std.document ''
         ]
         |> std.test.eq (self.Some 7);
       takeIfAndNot =
-
         (5 |> self.takeIf (std.Integer.gt 0)) == self.Some 5
         && (-1 |> self.takeIf (std.Integer.gt 0)) == self.None
         && (5 |> self.takeIfNot (std.Integer.lt 0)) == self.Some 5
         && (-1 |> self.takeIfNot (std.Integer.lt 0)) == self.None
-
         |> std.test.ok;
     };
   }
@@ -254,5 +248,4 @@ std.document ''
           }
         );
     }
-
 )

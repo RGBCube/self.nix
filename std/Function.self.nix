@@ -30,7 +30,6 @@ std.document ''
       compose = self.compose (std.Integer.mul 2) (std.Integer.add 1) 4 |> std.test.eq 10;
       pipe = self.pipe (std.Integer.add 1) (std.Integer.mul 2) 4 |> std.test.eq 10;
       chainFanoutSplitOn =
-
         (
           4
           |> self.chain [
@@ -55,7 +54,6 @@ std.document ''
         && self.on (left: right: left |> std.Integer.lt right) (user: user.age) { age = 20; } {
           age = 30;
         }
-
         |> std.test.ok;
       typedFunctionComposable =
         let
@@ -71,7 +69,6 @@ std.document ''
         in
         {
           composition =
-
             pipeline 4 == "10"
             && (pipeline |> std.Value.lte (self std.Integer std.String))
             && (pipeline |> std.Value.lte self)
@@ -85,13 +82,11 @@ std.document ''
                 (self.cast (std.Value.Bound.gte 0))
                 (self.of (std.Value.Bound.gte 0) std.Integer (std.Integer.mul 2))
               ] 4 == 10
-
             && ((self.of std.String std.Never throw).pipe addOne |> std.Value.lte (self std.String std.Integer))
             &&
               (self.of std.Integer std.Any std.Integer.toString).pipe (self.of std.String std.String
                 std.String.toUpper
               ) 7 == "7"
-
             |> std.test.ok;
           badInputThrows = std.test.throws (pipeline "bad");
           incompatiblePipeThrows = std.test.throws (
@@ -114,12 +109,13 @@ std.document ''
         let
           factorial = self.fix (
             recurse: num:
-            if num |> std.Integer.lte 1 then 1 else num |> std.Integer.mul (recurse (num |> std.Integer.sub 1))
+            num
+            |> std.Integer.lte 1
+            |> std.Bool.branch 1 (num |> std.Integer.mul (recurse (num |> std.Integer.sub 1)))
           );
         in
         factorial 5 |> std.test.eq 120;
       branchAndApplyIf =
-
         (5 |> self.branch true (std.Integer.add 1) (std.Integer.sub 1)) == 6
         && (5 |> self.branch false (std.Integer.add 1) (std.Integer.sub 1)) == 4
         && (-3 |> self.branchBy (std.Integer.lt 0) (value: -value) self.id) == 3
@@ -131,11 +127,9 @@ std.document ''
         && (3 |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
         && (3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == 4
         && (-3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == -3
-
         |> std.test.ok;
       arguments = {
         destructuredLambda =
-
           (
             {
               a,
@@ -144,14 +138,12 @@ std.document ''
             a + b
           )
           |> self.arguments
-
           |> std.test.eq {
             a = false;
             b = true;
           };
         positionalLambda = (value: value) |> self.arguments |> std.test.eq { };
         functor =
-
           {
             __functor =
               _:
@@ -162,13 +154,11 @@ std.document ''
               a + b;
           }
           |> self.arguments
-
           |> std.test.eq {
             a = false;
             b = true;
           };
         explicitFunctionArgs =
-
           {
             __functor = _: arguments: arguments;
             __functionArgs = {
@@ -176,7 +166,6 @@ std.document ''
             };
           }
           |> self.arguments
-
           |> std.test.eq {
             x = false;
           };
@@ -201,22 +190,18 @@ std.document ''
         in
         {
           selectsAndUsesDefault =
-
             fn
             |> self.callWith {
               a = 3;
               extra = 1;
             }
-
             |> std.test.eq 13;
           overridesDefault =
-
             fn
             |> self.callWith {
               a = 3;
               b = 4;
             }
-
             |> std.test.eq 7;
           worksWithFunctor = functor |> self.callWith { a = 2; } |> std.test.eq 12;
           worksWithSelfObject = fn |> self.callWith selfScope |> std.test.eq 15;
@@ -249,18 +234,7 @@ std.document ''
       arguments =
         std.document
           "Returns the declared destructured argument set `{ <name> = <hasDefault>; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
-          (
-            fn:
-            if fn ? __functor then
-              fn.__functionArgs or (
-                let
-                  inner = fn.__functor fn;
-                in
-                if inner |> std.Value.lte self then self.arguments inner else { }
-              )
-            else
-              std.__builtins.functionArgs fn
-          );
+          (fn: fn |> std.callable.argumentsOf |> std.Option.unwrapOr (std.__builtins.functionArgs fn));
 
       callWith =
         std.document
@@ -386,13 +360,12 @@ std.document ''
           }
           <|
             std.callable (
-              if std.Value.isAny self.input then
-                self.run
-              else
-                value: self.run (value |> std.Value.check' self.input)
+              std.Value.isAny self.input
+              |> std.Bool.branch self.run (value: self.run (value |> std.Value.check' self.input))
             )
             // {
               composable- = std.Composable;
+              value- = std.Value.Function self.input self.output;
 
               input = std.Any;
               output = std.Any;
@@ -400,15 +373,8 @@ std.document ''
 
               # Assumes `value` already satisfies `self.input`; checks `self.output` unless `output == Any`.
               run =
-                if std.Value.isAny self.output then
-                  self.raw
-                else
-                  value: self.raw value |> std.Value.check' self.output;
-
-              __lattice = std.atom {
-                kind = "function";
-                inherit (self) input output;
-              };
+                std.Value.isAny self.output
+                |> std.Bool.branch self.raw (value: self.raw value |> std.Value.check' self.output);
 
               id = std.atom std.Function.Typed;
 
@@ -424,7 +390,7 @@ std.document ''
                   inherit (self) input;
                   inherit (right) output;
                   raw = std.Function.pipe self.raw right.raw;
-                  run = std.Function.pipe self.run (if proven then right.run else right);
+                  run = std.Function.pipe self.run (proven |> std.Bool.branch right.run right);
                 }
                 |> std.throwIf invalid "std.Function.Typed.pipe: incompatible types ${std.Value.describe self} |> ${std.Value.describe right}";
 
@@ -440,7 +406,6 @@ std.document ''
               mapInput = pre: self.adapt pre std.Function.id;
               mapOutput = post: self.adapt std.Function.id post;
             }
-
         );
 
       of =
@@ -455,14 +420,12 @@ std.document ''
 
       wrap =
         std.document "Idempotently wraps any callable `raw` into a composable Self object (preserves existing `Typed` contracts)."
-        <| (
-          raw:
-          if raw ? run && raw ? raw && raw ? input && raw ? output then raw else self.of std.Any std.Any raw
+        <| self.applyIfNotBy (raw: raw ? run && raw ? raw && raw ? input && raw ? output) (
+          self.of std.Any std.Any
         );
 
       cast =
         std.document "Explicit runtime contract cast (`Any -> schema`), for narrowing overlapping types in a `Typed` pipeline."
         <| (schema: self.of std.Any schema self.id);
     }
-
 )
