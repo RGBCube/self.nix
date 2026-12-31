@@ -1,12 +1,14 @@
 { std }:
 std.document ''
-  Signed integer type (`Numeric`, `Steppable`, `Orderable`, `Sum`/`Product` Reducibles) and integer operations.
+  Signed integer type (`Numeric`, `Steppable`, `Orderable`, `Displayable`, `Describable`, `Sum`/`Product` Reducibles) and integer operations.
 ''
 <| std.define (
   self:
   std.test.suite {
     numeric- = std.test.spec.of' std.Numeric;
     steppable- = std.test.spec.of' std.Steppable;
+    displayable- = std.test.spec.of' std.Displayable;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       (-5)
@@ -40,6 +42,14 @@ std.document ''
       divSafe = 7 |> self.div 2 |> std.test.eq (std.Option.Some 3);
       divZero = 7 |> self.div 0 |> std.test.eq std.Option.None;
       divZeroThrows = std.test.throws (7 |> self.div' 0);
+      subtypes =
+        (0 |> std.Value.lte self.NonNegative)
+        && !((-1) |> std.Value.lte self.NonNegative)
+        && (1 |> std.Value.lte self.Positive)
+        && !(0 |> std.Value.lte self.Positive)
+        && ((-1) |> std.Value.lte self.NonZero)
+        && !(0 |> std.Value.lte self.NonZero)
+        |> std.test.ok;
       modSafe = 7 |> self.mod 3 |> std.test.eq (std.Option.Some 1);
       modZero = 7 |> self.mod 0 |> std.test.eq std.Option.None;
       negAbs = (-5 |> self.abs) + (3 |> self.neg) |> std.test.eq 2;
@@ -100,7 +110,7 @@ std.document ''
         (
           users
           |> byAgeThenNameThenId.sort
-          |> std.List.map (user: "${self.toString user.age}:${user.name}:${self.toString user.id}")
+          |> std.List.map (user: "${self.display user.age}:${user.name}:${self.display user.id}")
         ) == [
           "20:a:2"
           "30:a:1"
@@ -109,9 +119,7 @@ std.document ''
         ]
         &&
           (
-            users
-            |> byAgeThenId.sort
-            |> std.List.map (user: "${self.toString user.age}:${self.toString user.id}")
+            users |> byAgeThenId.sort |> std.List.map (user: "${self.display user.age}:${self.display user.id}")
           ) == [
             "20:2"
             "30:1"
@@ -125,6 +133,18 @@ std.document ''
     value- = std.Value.Atom "std.Integer";
     numeric- = std.Numeric;
     steppable- = std.Steppable;
+    displayable- = std.Displayable;
+    describable- = std.Describable;
+
+    NonNegative = std.document "Non-negative integers (`>= 0`)." (
+      self |> std.Value.meet (std.Value.Bound.gte 0)
+    );
+    Positive = std.document "Strictly positive integers (`> 0`)." (
+      self |> std.Value.meet (std.Value.Bound.gt 0)
+    );
+    NonZero = std.document "Non-zero integers (`!= 0`)." (
+      self |> std.Value.meet (std.Value.Bound.ne 0)
+    );
 
     compare = std.Ordering.fromCompare;
     inherit (std.cmp) eq lt;
@@ -141,19 +161,20 @@ std.document ''
     div = std.document "Safe integer division (`Option.None` on divide by zero)." (
       right: left: right |> std.Option.takeIf (self.ne 0) |> std.Option.map (std.__builtins.div left)
     );
-    div' =
-      right: left: left |> self.div right |> std.Option.expect' "std.Integer.div': division by zero";
+    div' = std.Function.of self.NonZero std.Function (right: left: std.__builtins.div left right);
     mod = std.document "Safe integer remainder (`Option.None` on divide by zero)." (
       right: left:
       right
       |> std.Option.takeIf (self.ne 0)
       |> std.Option.map (divisor: left |> self.sub (left |> self.div' divisor |> self.mul divisor))
     );
-    mod' =
-      right: left: left |> self.mod right |> std.Option.expect' "std.Integer.mod': division by zero";
+    mod' = std.Function.of self.NonZero std.Function (
+      right: left: left |> self.sub (left |> self.div' right |> self.mul right)
+    );
     isEven = value: value |> self.mod' 2 |> self.eq 0;
     isOdd = value: value |> self.mod' 2 |> self.ne 0;
-    toString = std.__builtins.toString;
+    display = std.__builtins.toString;
+    describe = self.display;
     toFloat =
       std.document
         "Converts a `std.Integer` to a `std.Float` explicitly (`42 |> std.Integer.toFloat == 42.0`)."

@@ -2,7 +2,7 @@
 {
   Combinable =
     std.document ''
-      Associative binary combination trait (`a |> combine b`), deriving `concat1` and `times1`.
+      Associative binary combination trait (`a |> combine b`), deriving `concat` (on `std.List.NonEmpty`) and `times` (on `std.Integer.Positive`).
     ''
     <| std.define (
       self:
@@ -27,16 +27,15 @@
       <| {
         combine = std.Value.abstract std.Function;
 
-        concat1 = std.List.fold1 (acc: value: acc |> self.combine value);
+        concat = std.Function.of std.List.NonEmpty std.Any (
+          std.List.NonEmpty.reduce (acc: value: acc |> self.combine value)
+        );
 
-        times1 =
+        times = std.Function.of std.Integer.Positive std.Function (
           count: value:
-          count
-          |> std.Integer.lte 1
-          |> std.Bool.branch value (
-            std.List.repeat (count |> std.Integer.sub 1) value
-            |> std.List.fold value (acc: item: acc |> self.combine item)
-          );
+          std.List.repeat (count |> std.Integer.sub 1) value
+          |> std.List.fold value (acc: item: acc |> self.combine item)
+        );
       }
     );
 

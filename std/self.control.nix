@@ -114,7 +114,7 @@
 
         or = std.Value.abstract std.Function;
 
-        firstOf = std.List.fold1 (acc: value: acc |> self.or value);
+        firstOf = std.List.reduce (acc: value: acc |> self.or value);
       }
     );
 

@@ -455,7 +455,7 @@ std.document ''
         ];
         nested = (self.eachIndexed std.List).pipe (self.eachIndexed std.List);
         labeled = nested.pipe (
-          self.reindexed ({ fst, snd }: "${std.Integer.toString fst}:${std.Integer.toString snd}")
+          self.reindexed ({ fst, snd }: "${std.Integer.display fst}:${std.Integer.display snd}")
         );
       in
       (roundScores |> nested.itoList) == [

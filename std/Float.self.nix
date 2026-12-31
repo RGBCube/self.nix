@@ -1,11 +1,13 @@
 { std }:
 std.document ''
-  Floating-point number value (`Numeric`, `Orderable`, `Sum`/`Product` Reducibles) and floating-point operations.
+  Floating-point number value (`Numeric`, `Orderable`, `Displayable`, `Describable`, `Sum`/`Product` Reducibles) and floating-point operations.
 ''
 <| std.define (
   self:
   std.test.suite {
     numeric- = std.test.spec.of' std.Numeric;
+    displayable- = std.test.spec.of' std.Displayable;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       (-1.5)
@@ -30,6 +32,12 @@ std.document ''
   <| {
     value- = std.Value.Atom "std.Float";
     numeric- = std.Numeric;
+    displayable- = std.Displayable;
+    describable- = std.Describable;
+
+    NonZero = std.document "Non-zero floats (`!= 0.0`)." (
+      self |> std.Value.meet (std.Value.Bound.ne 0.0)
+    );
 
     compare = std.Ordering.fromCompare;
     inherit (std.cmp) eq lt;
@@ -41,10 +49,11 @@ std.document ''
 
     div =
       right: left: right |> std.Option.takeIf (self.ne 0.0) |> std.Option.map (std.__builtins.div left);
-    div' = right: left: left |> self.div right |> std.Option.expect' "std.Float.div': division by zero";
+    div' = std.Function.of self.NonZero std.Function (right: left: std.__builtins.div left right);
     floor = std.document "Rounds a `std.Float` down to the nearest `std.Integer`." std.__builtins.floor;
     ceil = std.document "Rounds a `std.Float` up to the nearest `std.Integer`." std.__builtins.ceil;
-    toString = std.__builtins.toString;
+    display = std.__builtins.toString;
+    describe = self.display;
     parse =
       std.document
         "Parses a base-10 floating-point string (requiring decimal or exponent) into `Option<Float>`."

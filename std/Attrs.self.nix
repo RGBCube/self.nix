@@ -90,7 +90,7 @@ std.document ''
             value
             |> std.Integer.gt 0
             |> std.Bool.branch (std.Validation.Valid value) (
-              std.Validation.Invalid [ "bad:${std.Integer.toString value}" ]
+              std.Validation.Invalid [ "bad:${std.Integer.display value}" ]
             );
         in
         {
@@ -267,7 +267,7 @@ std.document ''
             2
           ]
         && (sample |> self.containsKey "a")
-        && !(sample |> self.containsKey "__mirror")
+        && !(sample |> self.containsKey "__metadata")
         && !(sample |> self.containsKey "__hidden")
         && !(sample |> self.containsKey "base-")
         &&
@@ -288,7 +288,7 @@ std.document ''
       plainDataPreservesAllKeys =
         let
           raw = {
-            __mirror = value: value;
+            __metadata = value: value;
             __hidden = 1;
             "base-" = 2;
           };
@@ -297,10 +297,10 @@ std.document ''
         &&
           (raw |> self.keys) == [
             "__hidden"
-            "__mirror"
+            "__metadata"
             "base-"
           ]
-        && (raw |> self.containsKey "__mirror")
+        && (raw |> self.containsKey "__metadata")
         && (raw |> self.containsKey "__hidden")
         && (raw |> self.containsKey "base-")
         |> std.test.ok;
@@ -323,7 +323,7 @@ std.document ''
         attrs:
         std.object.is attrs
         |> std.Bool.branch (
-          (std.object.mirror' attrs).slots
+          (std.metadata.of' attrs).std.object.slots
           |> std.__builtins.attrNames
           |> std.List.filter (name: !std.kernel.slot.isParent name)
         ) (std.__builtins.attrNames attrs);
@@ -493,7 +493,7 @@ std.document ''
         path: attrs:
         attrs
         |> self.getPath path
-        |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.render path}'";
+        |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.display path}'";
 
       containsPath = path: attrs: !(attrs |> self.getPath path |> std.Option.isEmpty);
 

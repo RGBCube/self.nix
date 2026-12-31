@@ -50,7 +50,7 @@ std.document ''
       encodesPlainDataWithDunderKeys =
         let
           raw = {
-            __mirror = "not-a-mirror";
+            __metadata = "not-metadata";
             __hidden = 1;
             "base-" = 2;
           };

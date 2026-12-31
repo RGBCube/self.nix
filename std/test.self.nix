@@ -1,8 +1,8 @@
 { std, org }:
 std.document ''
-  In-system mirror-based test framework (`Outcome`, `suite`, `Spec`, `spec`, `run`, `run'`, assertions, and quantifiers).
+  In-system metadata-based test framework (`Outcome`, `suite`, `Spec`, `spec`, `run`, `run'`, assertions, and quantifiers).
 
-  Tests attach to any object or slot via `std.test.suite { ... }` (stored on mirrors under `std.test.suite`),
+  Tests attach to any object or slot via `std.test.suite { ... }` (stored in metadata under `std.test.suite`),
   stay lazy until executed, and never pollute `std.Attrs.keys` or runtime values.
   Reusable trait test prototypes are plain Self objects attached via `std.test.spec`,
   retrieved via `std.test.spec.of'` and composed via normal `parent-` inheritance.
@@ -54,11 +54,11 @@ std.document ''
             "test"
             "suite"
           ];
-        mirror = std.object.mirror' object;
-        slotEntries = mirror.slots |> std.Attrs.entries;
+        metadata = std.metadata.of' object;
+        slotEntries = metadata.std.object.slots |> std.Attrs.entries;
         ownTests =
-          getTests mirror.metadata
-          |> std.Option.mapOr std.List.empty (collectSuite (std.Path.render relativePath) std.List.empty);
+          getTests metadata
+          |> std.Option.mapOr std.List.empty (collectSuite (std.Path.display relativePath) std.List.empty);
         slotTests =
           slotEntries
           |> std.List.flatMap (
@@ -67,7 +67,7 @@ std.document ''
             |> std.Attrs.get "metadata"
             |> std.Option.flatMap getTests
             |> std.Option.mapOr std.List.empty (
-              collectSuite (std.Path.render (relativePath ++ [ name ])) std.List.empty
+              collectSuite (std.Path.display (relativePath ++ [ name ])) std.List.empty
             )
           );
         childTests =
@@ -178,7 +178,7 @@ std.document ''
       });
 
     suite =
-      std.document "Attaches a test suite to any object or slot mirror under `std.test.suite`; provides `of`."
+      std.document "Attaches a test suite to any object or slot metadata under `std.test.suite`; provides `of`."
       <| (
         std.callable (tests: std.metadata { std.test.suite = tests; })
         // {
@@ -209,7 +209,7 @@ std.document ''
 
     spec =
       std.document
-        "Attaches a reusable Self test specification prototype to an object mirror under `std.test.spec`; provides `of` and `of'`."
+        "Attaches a reusable Self test specification prototype to an object's metadata under `std.test.spec`; provides `of` and `of'`."
         (
           std.callable (spec: std.metadata { std.test.spec = spec; })
           // {
@@ -373,7 +373,7 @@ std.document ''
 
     run =
       std.document
-        "Runs all mirror-attached tests under `node` (paths reported relative to `node`), returning `{ ok; passed; failed; failures; }`."
+        "Runs all metadata-attached tests under `node` (paths reported relative to `node`), returning `{ ok; passed; failed; failures; }`."
         (
           node:
           let
@@ -404,7 +404,7 @@ std.document ''
       in
       report
       |> std.throwIfNot report.ok (
-        "FAIL (${std.Integer.toString report.failed} failed, ${std.Integer.toString report.passed} passed):\n"
+        "FAIL (${std.Integer.display report.failed} failed, ${std.Integer.display report.passed} passed):\n"
         + (
           report.failures
           |> std.List.map ({ name, message }: "  - ${name}: ${message}")

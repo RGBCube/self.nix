@@ -21,7 +21,7 @@ directory:
 
       std.seq = builtins.seq;
 
-      std.Integer.toString = builtins.toString;
+      std.Integer.display = builtins.toString;
 
       std.Function = {
         fix =
@@ -246,19 +246,19 @@ directory:
 
       std.Path = {
         root = std.List.empty;
-        render = path: [ "$" ] ++ path |> std.String.join ".";
-        of = value: value |> std.kernel.mirrorOf |> std.Option.map ({ path, ... }: path);
+        display = path: [ "$" ] ++ path |> std.String.join ".";
+        of = value: value |> std.kernel.metadataOf |> std.Option.map (meta: meta.std.object.path);
         of' = value: std.Path.of value |> std.Option.expect' "std.Path.of': expected an object";
       };
 
       std.kernel =
         let
-          mirror =
+          metadata =
             let
-              slot = "__mirror";
+              slot = "__metadata";
               seal = std.Seal {
-                label = "STOP! Do not manually inspect me! Feed me to std.debug.inspect";
-                error = "std.kernel: sealed mirror";
+                label = "STOP! Do not manually inspect me! Feed me to std.describe";
+                error = "std.kernel: sealed metadata";
               };
               project =
                 key: value:
@@ -303,6 +303,7 @@ directory:
               };
             resend = fn: std.kernel.expression.make "resend" { inherit fn; };
             atom = value: std.kernel.expression.make "atom" { inherit value; };
+            final = value: std.kernel.expression.make "final" { inherit value; };
             metadata = metadata: value: std.kernel.expression.make "metadata" { inherit metadata value; };
           };
 
@@ -312,14 +313,14 @@ directory:
             derivation = attrs: builtins.isAttrs attrs && attrs ? type && attrs.type == "derivation";
           };
 
-          isObject = value: !(value |> std.kernel.mirrorOf |> std.Option.isEmpty);
+          isObject = value: !(value |> std.kernel.metadataOf |> std.Option.isEmpty);
           isAtom = value: std.kernel.implicitAtoms |> std.Attrs.values |> std.List.any (pred: pred value);
 
           slot = {
             isParent = std.String.endsWith "-";
             isInternal = std.String.startsWith "__";
             isRegular = name: !std.kernel.slot.isParent name && !std.kernel.slot.isInternal name;
-            isDefined = name: !std.kernel.slot.isParent name && name != mirror.slot;
+            isDefined = name: !std.kernel.slot.isParent name && name != metadata.slot;
 
             names =
               layers:
@@ -440,6 +441,7 @@ directory:
                 parentDepth ? 0,
                 metadata ? std.List.empty,
                 source ? std.Option.None,
+                final ? false,
               }:
               value:
               let
@@ -448,6 +450,7 @@ directory:
                     parentDepth
                     metadata
                     source
+                    final
                     body
                     ;
                 };
@@ -469,10 +472,16 @@ directory:
                           )
                         ))
                       ];
+                      final =
+                        value.value
+                        |> std.kernel.definition.flatten {
+                          inherit parentDepth metadata source;
+                          final = true;
+                        };
                       merge =
                         let
                           next = {
-                            inherit parentDepth source;
+                            inherit parentDepth source final;
                           };
                         in
                         (value.fst |> std.kernel.definition.flatten next)
@@ -481,7 +490,7 @@ directory:
                       metadata =
                         value.value
                         |> std.kernel.definition.flatten {
-                          inherit parentDepth source;
+                          inherit parentDepth source final;
                           metadata =
                             metadata ++ (value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; });
                         };
@@ -497,13 +506,36 @@ directory:
 
             ofParent =
               resolved:
-              mirror.private resolved.target
+              metadata.private resolved.target
               |> std.Option.mapOr (resolved.target |> std.kernel.definition.flatten { }) (
                 { definitions, ... }: definitions
               );
 
+            checkFinal =
+              path: definitions: value:
+              definitions
+              |> std.List.filter ({ final, ... }: final)
+              |> std.List.minBy (left: right: right.parentDepth < left.parentDepth)
+              |> std.Option.mapOr value (
+                finalEntry:
+                let
+                  violated =
+                    definitions
+                    |> std.List.any (
+                      entry:
+                      entry.parentDepth < finalEntry.parentDepth
+                      || (entry.parentDepth == finalEntry.parentDepth && !entry.final)
+                    );
+                  origin =
+                    finalEntry.source
+                    |> std.Option.mapOr "" (source: " (declared final in ${std.Path.display source})");
+                in
+                value
+                |> std.throwIf violated "std.kernel: cannot override final slot ${std.Path.display path}${origin}"
+              );
+
             resolveWith =
-              path:
+              path: definitions:
               std.Function.fix (
                 step: remaining:
                 !std.List.isEmpty remaining
@@ -519,7 +551,7 @@ directory:
                       std.Bool.branch
                         (
                           step shallow.rest
-                          |> std.Option.expect' "std.kernel: resend used on ${std.Path.render path} with no earlier definition"
+                          |> std.Option.expect' "std.kernel: resend used on ${std.Path.display path} with no earlier definition"
                           |> (
                             { value, ... }:
                             std.Option.Some {
@@ -538,12 +570,13 @@ directory:
                         )
                   )
                   |> std.throwIf (std.List.length shallow.top > 1) (
-                    "std.kernel: ambiguous slot ${std.Path.render path}: ${std.Integer.toString (std.List.length shallow.top)} definitions "
-                    + "at depth ${std.Integer.toString shallow.minLayer.parentDepth}; "
+                    "std.kernel: ambiguous slot ${std.Path.display path}: ${std.Integer.display (std.List.length shallow.top)} definitions "
+                    + "at depth ${std.Integer.display shallow.minLayer.parentDepth}; "
                     + "disambiguate by overriding on the child"
                   )
                 )
-              );
+              ) definitions
+              |> std.kernel.definition.checkFinal path definitions;
 
             resolve =
               path: definitions:
@@ -551,10 +584,11 @@ directory:
               |> std.Option.mapOr std.kernel.expression.empty ({ value, ... }: value);
           };
 
-          mirrorOf = mirror.public;
+          metadataOf = metadata.public;
 
-          mirrorOf' =
-            value: std.kernel.mirrorOf value |> std.Option.expect' "std.kernel.mirrorOf': expected an object";
+          metadataOf' =
+            value:
+            std.kernel.metadataOf value |> std.Option.expect' "std.kernel.metadataOf': expected an object";
 
           object =
             definition:
@@ -563,7 +597,7 @@ directory:
 
               parentPath =
                 ownerPath: slotName: target:
-                mirror.private target
+                metadata.private target
                 |> std.Option.filter (private: private.root.identity == rootIdentity)
                 |> std.Option.flatMap (std.Function.const (std.Path.of target))
                 |> std.Option.unwrapOr (ownerPath ++ [ slotName ]);
@@ -577,7 +611,7 @@ directory:
                     |> std.Bool.branch (
                       entry.body.fn self
                       |> std.kernel.definition.flatten {
-                        inherit (entry) parentDepth source;
+                        inherit (entry) parentDepth source final;
                       }
                       |> expand
                       |> std.kernel.definition.attachMetadata entry.metadata
@@ -623,7 +657,7 @@ directory:
                           in
                           [
                             {
-                              identity = mirror.private value.target |> std.Option.map ({ identity, ... }: identity);
+                              identity = metadata.private value.target |> std.Option.map ({ identity, ... }: identity);
                               parentDepth = childParentDepth;
                               entries =
                                 subtree.expanded
@@ -726,6 +760,7 @@ directory:
                                   parentDepth
                                   source
                                   ;
+                                final = objectDefinitions |> std.List.any ({ final, ... }: final);
                                 metadata = std.List.empty;
                                 body = std.kernel.definition.body.atom childObject;
                               }
@@ -734,6 +769,7 @@ directory:
                           )
                         )
                       )
+                      |> std.kernel.definition.checkFinal slotPath slotDefinitions
                     );
 
                   parentViews =
@@ -743,7 +779,7 @@ directory:
                       instantiate {
                         inherit path self;
                         identity =
-                          mirror.private resolved.target
+                          metadata.private resolved.target
                           |> std.Option.mapOr (freshIdentity null) ({ identity, ... }: identity);
                         definitions = std.kernel.definition.ofParent resolved;
                       }
@@ -795,7 +831,7 @@ directory:
                             || (org.nixos.nix.eval.try slots.${slotName} |> std.Option.mapOr false std.kernel.isObject)
                           )
                         );
-                      # Leaf-slot metadata only; child objects carry their own metadata on `child.__mirror`.
+                      # Leaf-slot metadata only; child objects carry their own metadata on `child.__metadata`.
                       metadataDefinitions =
                         hasDefinitions && !isChild
                         |> std.Bool.thenList (rawDefinitions |> std.kernel.definition.collectMetadata);
@@ -827,18 +863,27 @@ directory:
                 in
                 slots
                 // parentViews
-                // mirror.attach {
+                // metadata.attach {
                   private = {
                     inherit identity definitions;
                     root.identity = rootIdentity;
                   };
-                  public = {
-                    inherit path;
-                    metadata = evaluateMetadata path (std.kernel.definition.collectMetadata collected.expanded);
-                    slots =
-                      (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
-                      // (collected.resolvedParents |> std.Attrs.imap parentSlotInfo);
-                  };
+                  public = evaluateMetadata path (
+                    (
+                      {
+                        std.object = std.kernel.expression.final (
+                          std.kernel.expression.atom {
+                            inherit path;
+                            slots =
+                              (allSlotNames |> std.Attrs.fromKeys regularSlotInfo)
+                              // (collected.resolvedParents |> std.Attrs.imap parentSlotInfo);
+                          }
+                        );
+                      }
+                      |> std.kernel.definition.flatten { }
+                    )
+                    ++ std.kernel.definition.collectMetadata collected.expanded
+                  );
                 };
 
               evaluateObject =

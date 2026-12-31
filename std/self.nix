@@ -13,16 +13,15 @@ in
 {
   define = document "Marks a lambda (`self: ...`) as an open Self object definition." std.kernel.expression.define;
   resend = document "Wraps an undirected resend function (`prev: ...`) that transforms an earlier slot definition." std.kernel.expression.resend;
+  final = document "Marks a slot or object definition as final (forbids any child override, resend, or merge)." std.kernel.expression.final;
 
   metadata =
     document
-      "Attaches a Self metadata definition (evaluated into the object/slot mirror's `.metadata` Self tree) to any value or Self object; provides `of` and `of'`."
+      "Attaches a Self metadata definition (evaluated into the object/slot's metadata Self tree, which also holds kernel-owned `std.object.{path,slots}`) to any value or Self object; provides `of` and `of'`."
       (
         callable std.kernel.expression.metadata
         // {
-          of =
-            document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)."
-              (value: value |> std.object.mirror |> std.Option.map ({ metadata, ... }: metadata));
+          of = document "Returns the metadata Self object (`Option Object`) of `value` (`None` for non-objects)." std.kernel.metadataOf;
           of' = document "Returns the metadata Self object of an object, throwing on non-objects." (
             value: value |> std.metadata.of |> std.Option.expect' "std.metadata.of': expected an object"
           );
@@ -31,13 +30,13 @@ in
 
   document =
     document
-      "Attaches markdown documentation (`org.markdown.documentation` in mirror metadata) to any value or Self object; provides `of` and `tree`."
+      "Attaches markdown documentation (`org.markdown.documentation` in metadata) to any value or Self object; provides `of` and `tree`."
       (
         callable document
         // {
           of =
             document
-              "Reads `org.markdown.documentation` from a Self object's mirror metadata as `Option<String>` (`None` for non-objects)."
+              "Reads `org.markdown.documentation` from a Self object's metadata as `Option<String>` (`None` for non-objects)."
               (object: object |> std.metadata.of |> std.Option.flatMap documentOfMetadata);
 
           tree =
@@ -47,18 +46,19 @@ in
             <| std.Function.fix (
               walk: relativePath: node:
               let
-                mirror = std.object.mirror' node;
+                metadata = std.metadata.of' node;
+                inherit (metadata.std.object) slots;
               in
               {
-                path = std.Path.render relativePath;
-                document = documentOfMetadata mirror.metadata;
+                path = std.Path.display relativePath;
+                document = documentOfMetadata metadata;
                 slots =
-                  mirror.slots
+                  slots
                   |> std.Attrs.filterMap (
                     slot: slot |> std.Attrs.get "metadata" |> std.Option.flatMap documentOfMetadata
                   );
                 children =
-                  mirror.slots
+                  slots
                   |> std.Attrs.filter (slot: slot.child or false)
                   |> std.Attrs.imap (name: _: walk (relativePath ++ [ name ]) node.${name})
                   |> std.Attrs.filter (
@@ -204,7 +204,7 @@ in
 
   aggregate =
     std.document
-      "Generic bottom-up mirror-metadata trie aggregator (`{ select; combine; }`), local to its `node` argument."
+      "Generic bottom-up metadata trie aggregator (`{ select; combine; }`), local to its `node` argument."
       (
         {
           select,
@@ -272,7 +272,7 @@ in
 
           extract =
             relativePath: node:
-            (std.object.mirror' node).slots
+            (std.metadata.of' node).std.object.slots
             |> std.Attrs.entries
             |> std.List.filterMap (
               { name, value }:
@@ -291,7 +291,7 @@ in
                 ]
                 |> std.Option.unwrapOr (trie.fromTagTrie node.${name} tagNode)
               )
-              |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.Path.render slotPath}'"
+              |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.Path.display slotPath}'"
             )
             |> trie.merge;
 
@@ -299,7 +299,7 @@ in
             relativePath: node:
             [ (trie.extract relativePath node) ]
             ++ (
-              (std.object.mirror' node).slots
+              (std.metadata.of' node).std.object.slots
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
@@ -324,7 +324,7 @@ in
                 std.callable.withArguments { } (
                   { }:
                   combine keyPath items
-                  |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.Path.render keyPath}'"
+                  |> org.nixos.nix.eval.addErrorContext "while materializing aggregate '${std.Path.display keyPath}'"
                 )
                 // {
                   _items = items;

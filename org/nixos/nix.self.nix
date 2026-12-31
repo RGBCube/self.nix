@@ -169,10 +169,12 @@ std.document ''
 
     Path =
       std.document ''
-        Host Nix `path` atom type and filesystem FFI (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseNameOf`, `join`, `toString`, `toFilesystem`).
+        Host Nix `path` atom type and filesystem FFI (`exists`, `read`, `readTrimmed`, `readLines`, `readDir`, `dirOf`, `baseNameOf`, `join`, `display`, `describe`, `toFilesystem`).
       ''
       <| std.define (self: {
         value- = std.Value.Atom "org.nixos.nix.Path";
+        displayable- = std.Displayable;
+        describable- = std.Describable;
 
         exists = std.document "Returns whether `path` exists on disk." std.__builtins.pathExists;
         read = std.document "Reads `path` as a string." std.__builtins.readFile;
@@ -192,7 +194,8 @@ std.document ''
         join = std.document "Joins a relative subpath onto `path` without copying to the store." (
           sub: path: path + "/${sub |> std.String.trimStartMatches "/"}"
         );
-        toString = std.document "Converts `path` to a string without copying it to the Nix store." std.__builtins.toString;
+        display = std.document "Converts `path` to a string without copying it to the Nix store." std.__builtins.toString;
+        describe = self.display;
 
         toFilesystem =
           std.document

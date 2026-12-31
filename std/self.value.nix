@@ -177,7 +177,7 @@ let
       }
       {
         when = std.__builtins.isPath value;
-        value = org.nixos.nix.Path.toString value;
+        value = org.nixos.nix.Path.display value;
       }
       {
         when = std.__builtins.isFunction value;
@@ -911,7 +911,7 @@ let
       got,
       reason,
     }:
-    "at ${std.Path.render path}: ${reason} (expected ${expected}, got ${got})";
+    "at ${std.Path.display path}: ${reason} (expected ${expected}, got ${got})";
 in
 {
   Value =
@@ -927,6 +927,7 @@ in
       self:
       std.test.suite {
         lattice- = std.test.spec.of' std.Lattice;
+        describable- = std.test.spec.of' std.Describable;
         target = self;
         values = [
           std.Never
@@ -995,7 +996,7 @@ in
           typedFunctionContract =
             let
               addOne = std.Function.of std.Integer std.Integer (value: value + 1);
-              badOutput = std.Function.of std.Integer std.Integer std.Integer.toString;
+              badOutput = std.Function.of std.Integer std.Integer std.Integer.display;
             in
             {
               subtyping =
@@ -1320,6 +1321,7 @@ in
           };
 
         lattice- = std.Lattice;
+        describable- = std.Describable;
 
         top = anyNode;
         bottom = neverNode;
@@ -1330,18 +1332,18 @@ in
 
         abstract =
           std.document
-            "Declares a required abstract trait slot carrying `std.Value.requires = schema` in mirror metadata."
+            "Declares a required abstract trait slot carrying `std.Value.requires = schema` in metadata."
             (schema: std.metadata { std.Value.requires = schema; } <| abstractUnit);
 
         interfaceOf =
           interface:
           interface
-          |> std.object.mirror
+          |> std.metadata.of
           |> std.Option.mapOr interface (
-            { slots, ... }:
+            metadata:
             let
               fields =
-                slots
+                metadata.std.object.slots
                 |> std.Attrs.filterMap (
                   slot:
                   slot ? metadata && slot.metadata ? std.Value.requires
@@ -1424,11 +1426,11 @@ in
                     [
                       {
                         when = expectedLength |> std.Integer.gt actualLength;
-                        value = fail "expected at least ${std.Integer.toString expectedLength} elements, got ${std.Integer.toString actualLength}";
+                        value = fail "expected at least ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
                       }
                       {
                         when = isNeverNode expectedNode.tail && (actualLength |> std.Integer.gt expectedLength);
-                        value = fail "expected exactly ${std.Integer.toString expectedLength} elements, got ${std.Integer.toString actualLength}";
+                        value = fail "expected exactly ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
                       }
                     ]
                     |> std.Bool.cond (
@@ -1440,7 +1442,7 @@ in
                             |> std.Integer.lt expectedLength
                             |> std.Bool.branch (expectedNode.elements |> std.List.get' index) expectedNode.tail;
                         in
-                        validateAt (path ++ [ "[${std.Integer.toString index}]" ]) expectedElem (
+                        validateAt (path ++ [ "[${std.Integer.display index}]" ]) expectedElem (
                           actualNode.elements |> std.List.get' index
                         )
                       ) actualLength
@@ -1528,7 +1530,7 @@ in
                 }
               ]
               |> std.Bool.cond (fail "value mismatch")
-              |> org.nixos.nix.eval.addErrorContext "while validating ${std.Path.render path}";
+              |> org.nixos.nix.eval.addErrorContext "while validating ${std.Path.display path}";
           in
           super: value: validateAt std.List.empty super value;
 

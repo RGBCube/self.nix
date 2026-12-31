@@ -1,6 +1,6 @@
 { std, org }:
 std.document ''
-  String type (`Reducible`, `Orderable`) and pipe-last string operations.
+  String type (`Reducible`, `Orderable`, `Displayable`, `Describable`) and pipe-last string operations.
 ''
 <| std.define (
   self:
@@ -17,6 +17,8 @@ std.document ''
   std.test.suite {
     reducible- = std.test.spec.of' std.Reducible;
     orderable- = std.test.spec.of' std.Orderable;
+    displayable- = std.test.spec.of' std.Displayable;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       ""
@@ -72,12 +74,19 @@ std.document ''
         |> std.test.eq "foo";
       trimBy = "0004200" |> self.trimBy (std.cmp.eq "0") |> std.test.eq "42";
       times = "ab" |> self.times 3 |> std.test.eq "ababab";
+      displayAndDescribe =
+        ("hi" |> self.display) == "hi" && ("hi" |> self.describe) == "\"hi\"" |> std.test.ok;
     };
   }
   <| {
     value- = std.Value.Atom "std.String";
     reducible- = std.Reducible;
     orderable- = std.Orderable;
+    displayable- = std.Displayable;
+    describable- = std.Describable;
+
+    display = std.Function.id;
+    describe = std.Json.encode;
 
     empty = "";
     join = std.__builtins.concatStringsSep;

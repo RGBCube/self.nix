@@ -8,6 +8,8 @@ std.document ''
     reducible- = std.test.spec.of' std.Reducible;
     orderable- = std.test.spec.of' std.Orderable;
     codec- = std.test.spec.of' std.Codec;
+    displayable- = std.test.spec.of' std.Displayable;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       [ ]
@@ -114,15 +116,15 @@ std.document ''
             ]
           ) == std.Option.None
         |> std.test.ok;
-      renderAndParse =
-        (self.root |> self.render) == "$"
+      displayAndParse =
+        (self.root |> self.display) == "$"
         &&
           (
             [
               "a"
               "b"
             ]
-            |> self.render
+            |> self.display
           ) == "$.a.b"
         && ("$" |> self.parse) == std.Option.Some self.root
         &&
@@ -152,6 +154,8 @@ std.document ''
     reducible- = std.Reducible;
     orderable- = std.Orderable;
     codec- = std.Codec;
+    displayable- = std.Displayable;
+    describable- = std.Describable;
 
     root = std.document "The empty root path (`[ ]`, rendered as `$`)." std.List.empty;
     empty = self.root;
@@ -195,14 +199,15 @@ std.document ''
 
     of =
       std.document "Returns the root-relative path (`Option Path`) of an object (`None` for non-objects)."
-        (value: value |> std.object.mirror |> std.Option.map ({ path, ... }: path));
+        (value: value |> std.metadata.of |> std.Option.map (metadata: metadata.std.object.path));
     of' =
       std.document "Returns the root-relative path (`Path`) of an object, throwing on non-objects."
         (value: value |> self.of |> std.Option.expect' "std.Path.of': expected an object");
 
-    render = std.document "Formats `path` using the `$` root sigil (`$` or `$.a.b`)." (
+    display = std.document "Formats `path` using the `$` root sigil (`$` or `$.a.b`)." (
       path: [ "$" ] ++ path |> std.String.join "."
     );
+    describe = self.display;
 
     parse =
       std.document "Parses a `$`-rooted dot-separated path string (`$` or `$.a.b`) into `Option Path`."
@@ -221,7 +226,7 @@ std.document ''
       text: text |> self.parse |> std.Option.expect' "std.Path.parse': invalid path '${text}'"
     );
 
-    encode = self.render;
+    encode = self.display;
     decode' = self.parse';
   }
 )

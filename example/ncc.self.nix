@@ -33,7 +33,7 @@ let
           rawRecipients = [ "ssh-ed25519 ADMIN" ];
           recipients =
             std.document "SSH public keys allowed to decrypt this secret."
-            <| (self.rawRecipients |> std.List.unique |> std.Value.check' (std.List std.String));
+            <| std.final (self.rawRecipients |> std.List.unique |> std.Value.check' (std.List std.String));
           ciphertext = "";
 
           edit = "rage --decrypt [${self.ciphertext |> std.Value.check' std.String}] --recipients ${
@@ -147,8 +147,8 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    (std.object.mirror' workspace.be.rgbcu.secret.wifi)
-    .slots.recipients.metadata.org.markdown.documentation
+    (std.metadata.of' workspace.be.rgbcu.secret.wifi)
+    .std.object.slots.recipients.metadata.org.markdown.documentation
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
   ownDocAbsent = std.document.of workspace.be.rgbcu.secret.wifi |> std.test.eq std.Option.None;
   verifyAggregated =

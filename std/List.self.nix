@@ -56,16 +56,16 @@ std.document ''
           ]
         ];
       };
-      fold1NonEmpty =
+      reduceNonEmpty =
         [
           1
           2
           3
         ]
-        |> self.fold1 (acc: value: acc |> std.Integer.add value)
+        |> self.reduce (acc: value: acc |> std.Integer.add value)
         |> std.test.eq (std.Option.Some 6);
-      fold1Empty =
-        [ ] |> self.fold1 (acc: value: acc |> std.Integer.add value) |> std.test.eq std.Option.None;
+      reduceEmpty =
+        [ ] |> self.reduce (acc: value: acc |> std.Integer.add value) |> std.test.eq std.Option.None;
       unfoldCountdown =
         3
         |> self.unfold (
@@ -118,7 +118,7 @@ std.document ''
             value
             |> std.Integer.gt 0
             |> std.Bool.branch (std.Validation.Valid value) (
-              std.Validation.Invalid [ "non-pos:${std.Integer.toString value}" ]
+              std.Validation.Invalid [ "non-pos:${std.Integer.display value}" ]
             );
         in
         [
@@ -347,13 +347,128 @@ std.document ''
       traversable- = std.IndexedTraversable;
 
       NonEmpty =
-        std.document "Non-empty list value schema (`[ T, ...T ]`)."
-        <| (
-          element:
-          std.Value.List {
-            elements = [ element ];
-            tail = element;
+        std.document "Non-empty list value schema (`[ T, ...T ]`, callable as `std.List.NonEmpty Element`), implementing `Combinable`, `Chainable`, `IndexedTraversable`, with total `head`, `tail`, `last`, `init`, `reduce`, `minBy`, `min`, `maxBy`, `max`."
+        <| std.define (
+          nonEmptySelf:
+          std.test.suite {
+            combinable- = std.test.spec.of' std.Combinable;
+            chainable- = std.test.spec.of' std.Chainable;
+            traversable- = std.test.spec.of' std.IndexedTraversable;
+
+            target = nonEmptySelf;
+            values = [
+              [ 1 ]
+              [
+                2
+                3
+              ]
+            ];
+            sample = 3;
+            fn1 = std.Integer.add 1;
+            fn2 = std.Integer.mul 2;
+            lifted1 = [
+              (std.Integer.add 1)
+              (std.Integer.mul 2)
+            ];
+            lifted2 = [ (std.Integer.sub 3) ];
+            bind1 = value: [
+              value
+              (value |> std.Integer.add 1)
+            ];
+            bind2 = value: [ (value |> std.Integer.mul 10) ];
+
+            cases = {
+              fromList =
+                ([ ] |> nonEmptySelf.fromList) == std.Option.None
+                &&
+                  (
+                    [
+                      1
+                      2
+                    ]
+                    |> nonEmptySelf.fromList
+                  ) == std.Option.Some [
+                    1
+                    2
+                  ]
+                |> std.test.ok;
+              totalOps =
+                let
+                  sample = [
+                    3
+                    1
+                    2
+                  ];
+                in
+                (sample |> nonEmptySelf.head) == 3
+                &&
+                  (sample |> nonEmptySelf.tail) == [
+                    1
+                    2
+                  ]
+                && (sample |> nonEmptySelf.last) == 2
+                &&
+                  (sample |> nonEmptySelf.init) == [
+                    3
+                    1
+                  ]
+                && (sample |> nonEmptySelf.reduce std.Integer.add) == 6
+                &&
+                  (
+                    [
+                      "a"
+                      "b"
+                      "c"
+                    ]
+                    |> nonEmptySelf.reduce (acc: item: "${acc}-${item}")
+                  ) == "a-b-c"
+                && (sample |> nonEmptySelf.min) == 1
+                && (sample |> nonEmptySelf.max) == 3
+                |> std.test.ok;
+              fitsSchema =
+                ([ 1 ] |> std.Value.lte nonEmptySelf)
+                && !([ ] |> std.Value.lte nonEmptySelf)
+                && (nonEmptySelf std.Integer |> std.Value.lte (self std.Integer))
+                |> std.test.ok;
+            };
           }
+          <|
+            std.Value.Parameterized (NonEmpty: NonEmpty std.Any) (
+              element:
+              std.Value.List {
+                elements = [ element ];
+                tail = element;
+              }
+            )
+            // {
+              combinable- = std.Combinable;
+              chainable- = std.Chainable;
+              traversable- = std.IndexedTraversable;
+
+              fromList = std.Option.takeIfNot self.isEmpty;
+
+              inherit (self)
+                combine
+                pure
+                map
+                flatMap
+                fold
+                itraverse
+                ;
+
+              head = self.head';
+              tail = self.tail';
+              last = self.last';
+              init = self.init';
+              reduce =
+                std.document
+                  "Reduces a non-empty list left-to-right using its first element as the initial accumulator."
+                  (fn: list: list |> nonEmptySelf.tail |> self.fold (nonEmptySelf.head list) fn);
+              minBy = lt: nonEmptySelf.reduce (best: item: lt item best |> std.Bool.branch item best);
+              min = nonEmptySelf.minBy compareLess;
+              maxBy = lt: nonEmptySelf.reduce (best: item: lt best item |> std.Bool.branch item best);
+              max = nonEmptySelf.maxBy compareLess;
+            }
         );
 
       all = std.__builtins.all;
@@ -383,10 +498,10 @@ std.document ''
         init: fn: list:
         std.__builtins.foldl' fn init list |> std.seq init;
 
-      fold1 =
+      reduce =
         std.document
-          "Left-folds a non-empty list using its first element as the initial accumulator, returning `Option`."
-          (fn: list: list |> self.head |> std.Option.map (first: list |> self.tail' |> self.fold first fn));
+          "Reduces a list left-to-right using its first element as the initial accumulator, returning `Option`."
+          (fn: list: list |> self.NonEmpty.fromList |> std.Option.map (self.NonEmpty.reduce fn));
 
       partition =
         pred: list:
@@ -405,7 +520,7 @@ std.document ''
 
       minBy =
         std.document "Returns the first minimum element under strict `<` comparator `lt` as `Option`."
-          (lt: self.fold1 (best: item: lt item best |> std.Bool.branch item best));
+          (lt: self.reduce (best: item: lt item best |> std.Bool.branch item best));
       min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy compareLess);
 
       unfold =
@@ -497,7 +612,7 @@ std.document ''
         index: list:
         list
         |> self.get index
-        |> std.Option.expect' "std.List.get': index ${std.Integer.toString index} out of bounds";
+        |> std.Option.expect' "std.List.get': index ${std.Integer.display index} out of bounds";
 
       findMap' =
         fn: list: list |> self.findMap fn |> std.Option.expect' "std.List.findMap': no matching element";
@@ -566,7 +681,7 @@ std.document ''
         |> self.update index fn
         |> std.throwIf (
           index |> std.Integer.lt 0 |> std.Bool.or (index |> std.Integer.gte (self.length list))
-        ) "std.List.update': index ${std.Integer.toString index} out of bounds";
+        ) "std.List.update': index ${std.Integer.display index} out of bounds";
 
       groupBy = std.document "Groups elements into an attrset of lists keyed by `key : item -> String`." std.__builtins.groupBy;
       isSortedBy =
@@ -589,7 +704,7 @@ std.document ''
 
       maxBy =
         std.document "Returns the first maximum element under strict `<` comparator `lt` as `Option`."
-          (lt: self.fold1 (best: item: lt best item |> std.Bool.branch item best));
+          (lt: self.reduce (best: item: lt best item |> std.Bool.branch item best));
       maxBy' = lt: list: list |> self.maxBy lt |> std.Option.expect' "std.List.maxBy': empty list";
       max = std.document "Returns the maximum element using `<` as `Option`." (self.maxBy compareLess);
       max' = list: list |> self.max |> std.Option.expect' "std.List.max': empty list";
@@ -671,11 +786,7 @@ std.document ''
             )
         );
 
-      chunk' =
-        size: list:
-        list
-        |> self.chunk size
-        |> std.throwIf (size |> std.Integer.lte 0) "std.List.chunk': size must be > 0";
+      chunk' = std.Function.of std.Integer.Positive std.Function self.chunk;
 
       window =
         size: list:
@@ -688,10 +799,6 @@ std.document ''
           )
         );
 
-      window' =
-        size: list:
-        list
-        |> self.window size
-        |> std.throwIf (size |> std.Integer.lte 0) "std.List.window': size must be > 0";
+      window' = std.Function.of std.Integer.Positive std.Function self.window;
     }
 )

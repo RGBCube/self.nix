@@ -1,6 +1,6 @@
 { std }:
 std.document ''
-  Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `cond`, `match`, `not`, `and`, `or`, `toString`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
+  Bool value (`Lattice`, `Bounded`, `Steppable`, `Orderable`, `Displayable`, `Describable`, `All`/`Any` Reducibles) and pipe-last helpers (`branch`, `cond`, `match`, `not`, `and`, `or`, `display`, `describe`, `thenSome`, `thenString`, `thenList`, `thenAttrs`).
 ''
 <| std.define (
   self:
@@ -8,6 +8,8 @@ std.document ''
     lattice- = std.test.spec.of' std.Lattice;
     bounded- = std.test.spec.of' std.Bounded;
     steppable- = std.test.spec.of' std.Steppable;
+    displayable- = std.test.spec.of' std.Displayable;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       false
@@ -31,8 +33,8 @@ std.document ''
           true
         ];
       };
-      toStringTrue = true |> self.toString |> std.test.eq "true";
-      toStringFalse = false |> self.toString |> std.test.eq "false";
+      displayTrue = true |> self.display |> std.test.eq "true";
+      displayFalse = false |> self.display |> std.test.eq "false";
       branchTrue = true |> self.branch "yes" "no" |> std.test.eq "yes";
       branchFalse = false |> self.branch "yes" "no" |> std.test.eq "no";
       condShortCircuits =
@@ -96,6 +98,8 @@ std.document ''
     lattice- = std.Lattice;
     bounded- = std.Bounded;
     steppable- = std.Steppable;
+    displayable- = std.Displayable;
+    describable- = std.Describable;
 
     # Explicitly disambiguate overlapping Lattice/Orderable ops via directed resend:
     eq = self.bounded-.eq;
@@ -132,9 +136,10 @@ std.document ''
           ).value
         );
     not = self.branch false true;
-    toString = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
+    display = std.document "Converts a bool to `\"true\"` or `\"false\"` (unlike Nix's `toString`)." (
       self.branch "true" "false"
     );
+    describe = self.display;
     thenSome = value: self.branch (std.Option.Some value) std.Option.None;
     thenString = text: self.branch text "";
     thenList = list: self.branch list std.List.empty;

@@ -6,6 +6,7 @@ std.document ''
   self:
   std.test.suite {
     adapter- = std.test.spec.of' std.Adapter;
+    describable- = std.test.spec.of' std.Describable;
     target = self;
     values = [
       (std.Integer.add 1)
@@ -71,11 +72,11 @@ std.document ''
         let
           addOne = self.of std.Integer std.Integer (std.Integer.add 1);
           double = self.of std.Integer std.Integer (std.Integer.mul 2);
-          toString = self.of std.Integer std.String std.Integer.toString;
+          display = self.of std.Integer std.String std.Integer.display;
           pipeline = self.Typed.chain [
             addOne
             double
-            toString
+            display
           ];
           adapted = addOne.adapt (text: text |> std.String.length) (std.Integer.mul 10);
         in
@@ -84,7 +85,7 @@ std.document ''
             pipeline 4 == "10"
             && (pipeline |> std.Value.lte (self std.Integer std.String))
             && (pipeline |> std.Value.lte self)
-            && toString.compose addOne 5 == "6"
+            && display.compose addOne 5 == "6"
             && adapted "abc" == 40
             && (self.wrap (std.Integer.add 1)).pipe (std.Integer.mul 3) 2 == 9
             && (self.wrap addOne |> std.Value.lte (self std.Integer std.Integer))
@@ -96,7 +97,7 @@ std.document ''
               ] 4 == 10
             && ((self.of std.String std.Never throw).pipe addOne |> std.Value.lte (self std.String std.Integer))
             &&
-              (self.of std.Integer std.Any std.Integer.toString).pipe (self.of std.String std.String
+              (self.of std.Integer std.Any std.Integer.display).pipe (self.of std.String std.String
                 std.String.toUpper
               ) 7 == "7"
             |> std.test.ok;
@@ -227,6 +228,7 @@ std.document ''
     )
     // {
       adapter- = std.Adapter;
+      describable- = std.Describable;
 
       id = value: value;
       const = value: _: value;
