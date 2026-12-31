@@ -22,18 +22,18 @@ std.document ''
     pred = std.Integer.gt 1;
     lifted1 = self.Some (std.Integer.add 10);
     lifted2 = self.Some (std.Integer.mul 2);
-    bind1 = value: (value |> std.Integer.gt 0) |> std.Bool.thenSome (value |> std.Integer.add 1);
+    bind1 = value: value |> std.Integer.gt 0 |> std.Bool.thenSome (value |> std.Integer.add 1);
     bind2 = value: self.Some (value |> std.Integer.mul 2);
 
     cases = {
       sequenceAllSome =
-        (
-          [
-            (self.Some 1)
-            (self.Some 2)
-          ]
-          |> std.List.sequence self
-        )
+
+        [
+          (self.Some 1)
+          (self.Some 2)
+        ]
+        |> std.List.sequence self
+
         |> std.test.eq (
           self.Some [
             1
@@ -41,39 +41,39 @@ std.document ''
           ]
         );
       sequenceWithNone =
-        (
-          [
-            (self.Some 1)
-            self.None
-          ]
-          |> std.List.sequence self
-        )
+
+        [
+          (self.Some 1)
+          self.None
+        ]
+        |> std.List.sequence self
+
         |> std.test.eq self.None;
-      voidUsesUnit = (self.Some 1 |> self.void) |> std.test.eq (self.Some std.Unit);
-      guardUsesUnit = (self.guard true) |> std.test.eq (self.Some std.Unit);
-      xorBothSome = (self.Some 1 |> self.xor (self.Some 2)) |> std.test.eq self.None;
-      xorOneSome = (self.Some 1 |> self.xor self.None) |> std.test.eq (self.Some 1);
-      toResult = (self.None |> self.toResult "err") |> std.test.eq (std.Result.Err "err");
-      fromResult = (std.Result.Ok 4 |> self.fromResult) |> std.test.eq (self.Some 4);
-      orAlias = (self.None |> self.or (self.Some 5)) |> std.test.eq (self.Some 5);
+      voidUsesUnit = self.Some 1 |> self.void |> std.test.eq (self.Some std.Unit);
+      guardUsesUnit = self.guard true |> std.test.eq (self.Some std.Unit);
+      xorBothSome = self.Some 1 |> self.xor (self.Some 2) |> std.test.eq self.None;
+      xorOneSome = self.Some 1 |> self.xor self.None |> std.test.eq (self.Some 1);
+      toResult = self.None |> self.toResult "err" |> std.test.eq (std.Result.Err "err");
+      fromResult = std.Result.Ok 4 |> self.fromResult |> std.test.eq (self.Some 4);
+      orAlias = self.None |> self.or (self.Some 5) |> std.test.eq (self.Some 5);
       anyOf =
-        (self.anyOf [
+        self.anyOf [
           self.None
           (self.Some 7)
           (self.Some 9)
-        ])
+        ]
         |> std.test.eq (self.Some 7);
       takeIfAndNot =
-        (
-          (5 |> self.takeIf (std.Integer.gt 0)) == self.Some 5
-          && ((-1) |> self.takeIf (std.Integer.gt 0)) == self.None
-          && (5 |> self.takeIfNot (std.Integer.lt 0)) == self.Some 5
-          && ((-1) |> self.takeIfNot (std.Integer.lt 0)) == self.None
-        )
+
+        (5 |> self.takeIf (std.Integer.gt 0)) == self.Some 5
+        && (-1 |> self.takeIf (std.Integer.gt 0)) == self.None
+        && (5 |> self.takeIfNot (std.Integer.lt 0)) == self.Some 5
+        && (-1 |> self.takeIfNot (std.Integer.lt 0)) == self.None
+
         |> std.test.ok;
     };
   }
-  <| (
+  <|
     std.Value.Parameterized (Option: Option std.Any) (
       type:
       std.Function.fix (
@@ -254,5 +254,5 @@ std.document ''
           }
         );
     }
-  )
+
 )

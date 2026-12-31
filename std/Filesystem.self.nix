@@ -60,42 +60,42 @@ std.document ''
   in
   std.test.suite {
     fileAndDirPredicates =
-      (
-        self.isDir memTree
-        && !self.isFile memTree
-        && self.isFile memTree."notes.txt"
-        && !self.isDir memTree."notes.txt"
-        && self.isDir memTree.nested
-      )
+
+      self.isDir memTree
+      && !self.isFile memTree
+      && self.isFile memTree."notes.txt"
+      && !self.isDir memTree."notes.txt"
+      && self.isDir memTree.nested
+
       |> std.test.ok;
     fileReadHelpers =
-      (
-        memTree."notes.txt".readTrimmed == "hello\nworld"
-        &&
-          memTree."notes.txt".readLines == [
-            "hello"
-            "world"
-          ]
-      )
+
+      memTree."notes.txt".readTrimmed == "hello\nworld"
+      &&
+        memTree."notes.txt".readLines == [
+          "hello"
+          "world"
+        ]
+
       |> std.test.ok;
-    keysExcludeInternal = (memTree.nested |> std.Attrs.keys) |> std.test.eq [ "a.b.self.nix" ];
+    keysExcludeInternal = memTree.nested |> std.Attrs.keys |> std.test.eq [ "a.b.self.nix" ];
     discoverInMemory =
       let
         mounted = std.evaluate { mem = self.discover memTree; };
       in
-      (
-        mounted.mem.root == 1
-        && mounted.mem.extra == 2
-        && mounted.mem.sub.x == 42
-        && mounted.mem.sub.y == 9
-        && mounted.mem.nested.a.b.v == 7
-        && !(mounted.mem |> std.Attrs.containsKey ".hidden")
-        && !(mounted.mem |> std.Attrs.containsKey "plain")
-        && !(mounted.mem |> std.Attrs.containsKey "emptyDir")
-        && !(mounted.mem |> std.Attrs.containsKey "notes.txt")
-      )
+
+      mounted.mem.root == 1
+      && mounted.mem.extra == 2
+      && mounted.mem.sub.x == 42
+      && mounted.mem.sub.y == 9
+      && mounted.mem.nested.a.b.v == 7
+      && !(mounted.mem |> std.Attrs.containsKey ".hidden")
+      && !(mounted.mem |> std.Attrs.containsKey "plain")
+      && !(mounted.mem |> std.Attrs.containsKey "emptyDir")
+      && !(mounted.mem |> std.Attrs.containsKey "notes.txt")
+
       |> std.test.ok;
-    discoverEmptyDir = (self.discover memTree.emptyDir) |> std.test.eq std.merge.empty;
+    discoverEmptyDir = self.discover memTree.emptyDir |> std.test.eq std.merge.empty;
   }
   <| {
     File =
@@ -140,11 +140,11 @@ std.document ''
         );
 
     isFile = std.document "Returns whether `node` is a `std.Filesystem.File`." (
-      node: (node ? __filesystem) && node.__filesystem == "file"
+      node: node ? __filesystem && node.__filesystem == "file"
     );
 
     isDir = std.document "Returns whether `node` is a `std.Filesystem.Dir`." (
-      node: (node ? __filesystem) && node.__filesystem == "dir"
+      node: node ? __filesystem && node.__filesystem == "dir"
     );
 
     discover =

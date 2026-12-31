@@ -7,7 +7,7 @@ let
     };
   documentOfMetadata =
     metadata:
-    (metadata ? org.markdown.documentation) |> std.Bool.thenSome metadata.org.markdown.documentation;
+    metadata ? org.markdown.documentation |> std.Bool.thenSome metadata.org.markdown.documentation;
 in
 {
   object = document "Marks a lambda (`self: ...`) as a Self object definition." std.kernel.expression.object;
@@ -21,8 +21,8 @@ in
   isAtom =
     document "Returns whether `value` matches any implicit atom predicate (`std.atom.implicit`)."
     <| std.test.suite {
-      taggedIsAtom = (std.Option.None |> std.isAtom) |> std.test.ok;
-      objectIsAtom = (std.Option |> std.isAtom) |> std.test.ok;
+      taggedIsAtom = std.Option.None |> std.isAtom |> std.test.ok;
+      objectIsAtom = std.Option |> std.isAtom |> std.test.ok;
       plainAttrsNotAtom = !({ a = 1; } |> std.isAtom) |> std.test.ok;
     }
     <| std.kernel.isAtom;
@@ -45,7 +45,7 @@ in
   throwIf =
     document "Returns `value` unchanged when `cond` is false, or throws `message` when true (`value |> std.throwIf cond message`)."
     <| std.test.suite {
-      falseReturnsValue = (42 |> std.throwIf false "boom") |> std.test.eq 42;
+      falseReturnsValue = 42 |> std.throwIf false "boom" |> std.test.eq 42;
       trueThrows = std.test.throws (42 |> std.throwIf true "boom");
     }
     <| (
@@ -56,7 +56,7 @@ in
   throwIfNot =
     std.document "Returns `value` unchanged when `cond` is true, or throws `message` when false (`value |> std.throwIfNot cond message`)."
     <| std.test.suite {
-      trueReturnsValue = (42 |> std.throwIfNot true "boom") |> std.test.eq 42;
+      trueReturnsValue = 42 |> std.throwIfNot true "boom" |> std.test.eq 42;
       falseThrows = std.test.throws (42 |> std.throwIfNot false "boom");
     }
     <| (
@@ -70,23 +70,22 @@ in
     ''
     <| std.test.suite {
       forcesFirst = std.test.throws (42 |> std.seq (throw "forced"));
-      returnsSecond = (42 |> std.seq 1) |> std.test.eq 42;
+      returnsSecond = 42 |> std.seq 1 |> std.test.eq 42;
       fitsFunction = std.seq |> std.test.fits std.Function;
       deepForcesNested = std.test.throws (42 |> std.seq.deep { inner = throw "deep"; });
-      deepReturnsSecond = (42 |> std.seq.deep { inner = 1; }) |> std.test.eq 42;
+      deepReturnsSecond = 42 |> std.seq.deep { inner = 1; } |> std.test.eq 42;
     }
-    <| (
+    <|
       std.callable std.__builtins.seq
       // {
         deep = std.document "Forces `forced` deeply (`builtins.deepSeq`) before returning `value` (`value |> std.seq.deep forced`)." std.__builtins.deepSeq;
-      }
-    );
+      };
 
   callable =
     document "Wraps `fn` into a callable attrset (`{ __functor = _: fn; }`), usable standalone as a Self object or merged into one."
     <| std.test.suite {
-      callsUnderlying = ((std.callable (value: value + 1)) 41) |> std.test.eq 42;
-      fitsFunction = (std.callable std.Function.id) |> std.test.fits std.Function;
+      callsUnderlying = std.callable (value: value + 1) 41 |> std.test.eq 42;
+      fitsFunction = std.callable std.Function.id |> std.test.fits std.Function;
     }
     <| (fn: { __functor = _: fn; });
 
@@ -110,30 +109,30 @@ in
         conformsReducible = self |> std.test.implements std.Reducible;
         emptyIdentity =
           (std.evaluate {
-            result = (self.empty |> self 42) |> self self.empty;
+            result = self.empty |> self 42 |> self self.empty;
           }).result
           |> std.test.eq 42;
         concatCombinesLayers =
-          (
-            (std.evaluate {
-              result = self.concat [
-                { first = 1; }
-                { second = 2; }
-              ];
-            }).result
-            |> ({ first, second, ... }: first + second)
-          )
+
+          (std.evaluate {
+            result = self.concat [
+              { first = 1; }
+              { second = 2; }
+            ];
+          }).result
+          |> ({ first, second, ... }: first + second)
+
           |> std.test.eq 3;
-        whenFalseIsEmpty = (self.when false 1 == self.empty) |> std.test.ok;
+        whenFalseIsEmpty = self.when false 1 == self.empty |> std.test.ok;
       }
-      <| (
+      <|
         std.callable self.combine
         // {
           reducible- = std.Reducible;
           empty = std.atom std.kernel.expression.empty;
           combine = std.kernel.expression.merge;
         }
-      )
+
     );
 
   documentOf =
@@ -213,21 +212,21 @@ in
               let
                 slotPath = relativePath ++ [ name ];
               in
-              (
-                (value ? metadata)
-                |> std.Bool.thenSome value.metadata
-                |> std.Option.flatMap select
-                |> std.Option.filter (std.cmp.ne false)
-                |> std.Option.map (
-                  tagNode:
-                  if node.${name} == std.merge.empty then
-                    trie.empty
-                  else if tagNode == true then
-                    trie.atPath slotPath node.${name}
-                  else
-                    trie.fromTagTrie node.${name} tagNode
-                )
+
+              value ? metadata
+              |> std.Bool.thenSome value.metadata
+              |> std.Option.flatMap select
+              |> std.Option.filter (std.cmp.ne false)
+              |> std.Option.map (
+                tagNode:
+                if node.${name} == std.merge.empty then
+                  trie.empty
+                else if tagNode == true then
+                  trie.atPath slotPath node.${name}
+                else
+                  trie.fromTagTrie node.${name} tagNode
               )
+
               |> org.nixos.nix.eval.addErrorContext "while aggregating '${std.kernel.slot.renderPath slotPath}'"
             )
             |> trie.merge;
@@ -240,7 +239,7 @@ in
               |> std.Attrs.entries
               |> std.List.filterMap (
                 { name, value }:
-                (value.child or false) |> std.Bool.thenSome (trie.walk (relativePath ++ [ name ]) node.${name})
+                value.child or false |> std.Bool.thenSome (trie.walk (relativePath ++ [ name ]) node.${name})
               )
             )
             |> trie.merge;
@@ -277,7 +276,7 @@ in
     std.document ''
       Extracts a JSON-safe documentation tree (`{ path; document; slots; children; }`) with paths relative to `node`.
     ''
-    <| (std.Function.fix (
+    <| std.Function.fix (
       walk: relativePath: node:
       let
         mirror = std.mirrorOf' node;
@@ -288,7 +287,7 @@ in
         slots =
           mirror.slots
           |> std.Attrs.filterMap (
-            slot: (slot ? metadata) |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
+            slot: slot ? metadata |> std.Bool.thenSome slot.metadata |> std.Option.flatMap documentOfMetadata
           );
         children =
           mirror.slots
@@ -301,5 +300,5 @@ in
             || !std.Attrs.isEmpty child.children
           );
       }
-    ) std.List.empty);
+    ) std.List.empty;
 }

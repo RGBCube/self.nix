@@ -17,20 +17,23 @@
             symmetry =
               self.values
               |> std.test.forAllPairs "std.Equatable.symmetry" (
-                left: right: (left |> self.target.eq right) |> std.cmp.eq (right |> self.target.eq left)
+                left: right: left |> self.target.eq right |> std.cmp.eq (right |> self.target.eq left)
               );
             transitivity =
               self.values
               |> std.test.forAllTriples "std.Equatable.transitivity" (
                 first: second: third:
-                ((first |> self.target.eq second) |> std.Bool.and (second |> self.target.eq third) |> std.Bool.not)
+                first
+                |> self.target.eq second
+                |> std.Bool.and (second |> self.target.eq third)
+                |> std.Bool.not
                 |> std.Bool.or (first |> self.target.eq third)
               );
             negation =
               self.values
               |> std.test.forAllPairs "std.Equatable.negation" (
                 left: right:
-                (left |> self.target.ne right) |> std.cmp.eq (left |> self.target.eq right |> std.Bool.not)
+                left |> self.target.ne right |> std.cmp.eq (left |> self.target.eq right |> std.Bool.not)
               );
           };
         })
@@ -67,14 +70,15 @@
         cases = {
           invert = self.invert self.Less |> std.test.eq self.Greater;
           lexicographic =
-            (self.concat [
+            self.concat [
               self.Equal
               self.Less
               self.Greater
-            ])
+            ]
             |> std.test.eq self.Less;
           stepRange =
-            (self.minBound |> self.range self.maxBound)
+            self.minBound
+            |> self.range self.maxBound
             |> std.test.eq [
               self.Less
               self.Equal
@@ -132,11 +136,13 @@
 
         fromCompare =
           other: value:
-          (value |> std.cmp.lt other)
+          value
+          |> std.cmp.lt other
           |> std.Bool.match {
             true = self.Less;
             false =
-              (value |> std.cmp.gt other)
+              value
+              |> std.cmp.gt other
               |> std.Bool.match {
                 true = self.Greater;
                 false = self.Equal;
@@ -161,28 +167,33 @@
               self.values
               |> std.test.forAllPairs "std.Orderable.antisymmetry" (
                 left: right:
-                (left |> self.target.compare right)
+                left
+                |> self.target.compare right
                 |> std.cmp.eq (right |> self.target.compare left |> std.Ordering.invert)
               );
             eqConsistency =
               self.values
               |> std.test.forAllPairs "std.Orderable.eqConsistency" (
                 left: right:
-                (left |> self.target.eq right)
-                |> std.cmp.eq ((left |> self.target.compare right) |> std.cmp.eq std.Ordering.Equal)
+                left
+                |> self.target.eq right
+                |> std.cmp.eq (left |> self.target.compare right |> std.cmp.eq std.Ordering.Equal)
               );
             totality =
               self.values
               |> std.test.forAllPairs "std.Orderable.totality" (
-                left: right: (left |> self.target.lte right) |> std.Bool.or (right |> self.target.lte left)
+                left: right: left |> self.target.lte right |> std.Bool.or (right |> self.target.lte left)
               );
             transitivity =
               self.values
               |> std.test.forAllTriples "std.Orderable.transitivity" (
                 first: second: third:
-                (
-                  (first |> self.target.lte second) |> std.Bool.and (second |> self.target.lte third) |> std.Bool.not
-                )
+
+                first
+                |> self.target.lte second
+                |> std.Bool.and (second |> self.target.lte third)
+                |> std.Bool.not
+
                 |> std.Bool.or (first |> self.target.lte third)
               );
             sortIsSorted =
@@ -218,8 +229,8 @@
         gt = other: value: other |> self.lt value;
         lte = other: value: value |> self.gt other |> std.Bool.not;
         gte = other: value: value |> self.lt other |> std.Bool.not;
-        min = other: value: (value |> self.lte other) |> std.Bool.branch value other;
-        max = other: value: (value |> self.gte other) |> std.Bool.branch value other;
+        min = other: value: value |> self.lte other |> std.Bool.branch value other;
+        max = other: value: value |> self.gte other |> std.Bool.branch value other;
         clamp =
           lo: hi: value:
           value |> self.max lo |> self.min hi;
@@ -238,7 +249,7 @@
           std.evaluate {
             orderable- = std.Orderable;
             compare =
-              other: value: (value |> self.compare other) |> std.Ordering.combine (value |> second.compare other);
+              other: value: value |> self.compare other |> std.Ordering.combine (value |> second.compare other);
           };
 
         chain =
@@ -275,7 +286,7 @@
               |> std.test.forAll "std.Bounded.maxIsGreatest" (
                 value: value |> self.target.lte self.target.maxBound
               );
-            boundsOrdered = (self.target.minBound |> self.target.lte self.target.maxBound) |> std.test.ok;
+            boundsOrdered = self.target.minBound |> self.target.lte self.target.maxBound |> std.test.ok;
           };
         })
       )
@@ -305,7 +316,7 @@
                 value:
                 value
                 |> self.target.next
-                |> std.Option.all (nextValue: (nextValue |> self.target.prev) |> std.cmp.eq (std.Option.Some value))
+                |> std.Option.all (nextValue: nextValue |> self.target.prev |> std.cmp.eq (std.Option.Some value))
               );
             prevNext =
               self.values
@@ -313,7 +324,7 @@
                 value:
                 value
                 |> self.target.prev
-                |> std.Option.all (prevValue: (prevValue |> self.target.next) |> std.cmp.eq (std.Option.Some value))
+                |> std.Option.all (prevValue: prevValue |> self.target.next |> std.cmp.eq (std.Option.Some value))
               );
             nextIncreases =
               self.values

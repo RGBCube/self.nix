@@ -52,7 +52,8 @@ std.document ''
     next = version: std.Option.Some (version // { patch = version.patch + 1; });
     prev =
       version:
-      (version.patch |> std.Integer.gt 0)
+      version.patch
+      |> std.Integer.gt 0
       |> std.Bool.thenSome (version // { patch = version.patch |> std.Integer.sub 1; });
 
     format =

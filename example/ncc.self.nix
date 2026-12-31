@@ -3,7 +3,7 @@
 { std }:
 let
   buildsOf = std.aggregate {
-    select = metadata: (metadata ? org.nixos.build) |> std.Bool.thenSome metadata.org.nixos.build;
+    select = metadata: metadata ? org.nixos.build |> std.Bool.thenSome metadata.org.nixos.build;
     combine = keyPath: items: {
       kind = "build-farm";
       key = keyPath |> std.String.join ".";
@@ -12,7 +12,7 @@ let
   };
 
   runsOf = std.aggregate {
-    select = metadata: (metadata ? org.nixos.run) |> std.Bool.thenSome metadata.org.nixos.run;
+    select = metadata: metadata ? org.nixos.run |> std.Bool.thenSome metadata.org.nixos.run;
     combine = keyPath: items: {
       kind = "run-sequence";
       key = keyPath |> std.String.join ".";
@@ -147,10 +147,10 @@ std.test.suite {
       "ssh-ed25519 PALA"
     ];
   docInherited =
-    ((std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation
-    )
+    (std.mirrorOf' workspace.be.rgbcu.secret.wifi).slots.recipients.metadata.org.markdown.documentation
+
     |> std.test.eq "SSH public keys allowed to decrypt this secret.";
-  ownDocAbsent = (std.documentOf workspace.be.rgbcu.secret.wifi) |> std.test.eq std.Option.None;
+  ownDocAbsent = std.documentOf workspace.be.rgbcu.secret.wifi |> std.test.eq std.Option.None;
   verifyAggregated =
     (builds.org.age-encryption.verify { }).items
     |> std.test.eq [ "verify-secret(be.rgbcu.secret.wifi)" ];

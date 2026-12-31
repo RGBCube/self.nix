@@ -8,11 +8,11 @@ std.object (
     charlie = example.charlie.greeting |> std.test.eq "hello, charlie / bonjour, charlie";
     ambiguousThrows = std.test.throws example.ambiguous.greeting;
     colorVariant =
-      (example.Color.Rgb {
+      example.Color.Rgb {
         r = 1;
         g = 2;
         b = 3;
-      })
+      }
       |> std.test.fits example.Color;
     serviceEndpoint = example.service.endpoint.host |> std.test.eq "localhost";
   }

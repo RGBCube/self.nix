@@ -26,47 +26,54 @@ std.document ''
     ];
 
     cases = {
-      slice = ("abcdef" |> self.slice 1 4) |> std.test.eq "bcd";
-      stripStart = ("hello world" |> self.stripStart "hello ") |> std.test.eq (std.Option.Some "world");
-      stripEnd = ("hello.nix" |> self.stripEnd ".nix") |> std.test.eq (std.Option.Some "hello");
-      caseConv = ("Hello" |> self.toUpper |> self.toLower) |> std.test.eq "hello";
-      contains = ("foobar" |> self.contains "oba") |> std.test.ok;
+      slice = "abcdef" |> self.slice 1 4 |> std.test.eq "bcd";
+      stripStart = "hello world" |> self.stripStart "hello " |> std.test.eq (std.Option.Some "world");
+      stripEnd = "hello.nix" |> self.stripEnd ".nix" |> std.test.eq (std.Option.Some "hello");
+      caseConv =
+        "Hello"
+        |> self.toUpper
+        |> self.toLower
+        |> std.test.eq "hello";
+      contains = "foobar" |> self.contains "oba" |> std.test.ok;
       split =
-        ("a,b,c" |> self.split ",")
+        "a,b,c"
+        |> self.split ","
         |> std.test.eq [
           "a"
           "b"
           "c"
         ];
       lines =
-        ("a\nb\r\nc\n" |> self.lines)
+        "a\nb\r\nc\n"
+        |> self.lines
         |> std.test.eq [
           "a"
           "b"
           "c"
         ];
-      linesEmpty = ("" |> self.lines) |> std.test.eq std.List.empty;
+      linesEmpty = "" |> self.lines |> std.test.eq std.List.empty;
       words =
-        ("  foo\tbar\nbaz " |> self.words)
+        "  foo\tbar\nbaz "
+        |> self.words
         |> std.test.eq [
           "foo"
           "bar"
           "baz"
         ];
-      trim = ("  hi \n" |> self.trim) |> std.test.eq "hi";
-      trimMatches = ("///foo///" |> self.trimMatches "/") |> std.test.eq "foo";
+      trim = "  hi \n" |> self.trim |> std.test.eq "hi";
+      trimMatches = "///foo///" |> self.trimMatches "/" |> std.test.eq "foo";
       trimAny =
-        (
-          ".rs.foo.nix"
-          |> self.trimAny [
-            ".rs"
-            ".nix"
-            "."
-          ]
-        )
+
+        ".rs.foo.nix"
+        |> self.trimAny [
+          ".rs"
+          ".nix"
+          "."
+        ]
+
         |> std.test.eq "foo";
-      trimBy = ("0004200" |> self.trimBy (std.cmp.eq "0")) |> std.test.eq "42";
-      times = ("ab" |> self.times 3) |> std.test.eq "ababab";
+      trimBy = "0004200" |> self.trimBy (std.cmp.eq "0") |> std.test.eq "42";
+      times = "ab" |> self.times 3 |> std.test.eq "ababab";
     };
   }
   <| {
@@ -93,7 +100,7 @@ std.document ''
       start: end: text:
       let
         lo = start |> std.Integer.max 0;
-        length = (end |> std.Integer.sub lo) |> std.Integer.max 0;
+        length = end |> std.Integer.sub lo |> std.Integer.max 0;
       in
       std.__builtins.substring lo length text;
 
@@ -102,8 +109,9 @@ std.document ''
       let
         prefixLength = self.length prefix;
       in
-      (self.length text |> std.Integer.gte prefixLength)
-      |> std.Bool.and ((text |> self.slice 0 prefixLength) |> self.eq prefix);
+      self.length text
+      |> std.Integer.gte prefixLength
+      |> std.Bool.and (text |> self.slice 0 prefixLength |> self.eq prefix);
 
     endsWith =
       suffix: text:
@@ -111,14 +119,16 @@ std.document ''
         textLength = self.length text;
         suffixLength = self.length suffix;
       in
-      (textLength |> std.Integer.gte suffixLength)
+      textLength
+      |> std.Integer.gte suffixLength
       |> std.Bool.and (
-        (text |> self.slice (textLength |> std.Integer.sub suffixLength) textLength) |> self.eq suffix
+        text |> self.slice (textLength |> std.Integer.sub suffixLength) textLength |> self.eq suffix
       );
 
     stripStart =
       prefix: text:
-      (text |> self.startsWith prefix)
+      text
+      |> self.startsWith prefix
       |> std.Bool.thenSome (text |> self.slice (self.length prefix) (self.length text));
     stripStart' =
       prefix: text:
@@ -128,7 +138,8 @@ std.document ''
 
     stripEnd =
       suffix: text:
-      (text |> self.endsWith suffix)
+      text
+      |> self.endsWith suffix
       |> std.Bool.thenSome (
         text |> self.slice 0 (self.length text |> std.Integer.sub (self.length suffix))
       );
@@ -148,7 +159,7 @@ std.document ''
       std.List.generate (index: text |> self.slice index (index |> std.Integer.add 1)) (self.length text);
 
     contains =
-      needle: text: self.isEmpty needle |> std.Bool.or ((text |> self.replace needle "") |> self.ne text);
+      needle: text: self.isEmpty needle |> std.Bool.or (text |> self.replace needle "" |> self.ne text);
 
     split =
       let
@@ -187,7 +198,7 @@ std.document ''
       text:
       std.__builtins.split "[ \t\n\r]+" text
       |> std.List.filter (
-        part: (part |> std.Value.lte self) |> std.Bool.and (self.isEmpty part |> std.Bool.not)
+        part: part |> std.Value.lte self |> std.Bool.and (self.isEmpty part |> std.Bool.not)
       )
       |> std.List.map (org.nixos.nix.String.copyContextFrom text);
 
@@ -263,7 +274,9 @@ std.document ''
       pred:
       std.Function.fix (
         step: text:
-        (self.isEmpty text |> std.Bool.not |> std.Bool.and (pred (text |> self.slice 0 1)))
+        self.isEmpty text
+        |> std.Bool.not
+        |> std.Bool.and (pred (text |> self.slice 0 1))
         |> std.Bool.branch (step (text |> self.slice 1 (self.length text))) text
       )
     );
@@ -275,10 +288,11 @@ std.document ''
         let
           length = self.length text;
         in
-        (
-          (length |> std.Integer.gt 0)
-          |> std.Bool.and (pred (text |> self.slice (length |> std.Integer.sub 1) length))
-        )
+
+        length
+        |> std.Integer.gt 0
+        |> std.Bool.and (pred (text |> self.slice (length |> std.Integer.sub 1) length))
+
         |> std.Bool.branch (step (text |> self.slice 0 (length |> std.Integer.sub 1))) text
       )
     );

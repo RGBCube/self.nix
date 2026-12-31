@@ -23,34 +23,35 @@ std.document ''
 
     cases = {
       setPath =
-        ({ } |> self.setPath [ "a" "b" ] 42)
+        { }
+        |> self.setPath [ "a" "b" ] 42
         |> std.test.eq {
           a.b = 42;
         };
       getPath =
-        (
-          {
-            a.b = 42;
-          }
-          |> self.getPath [
-            "a"
-            "b"
-          ]
-        )
+
+        {
+          a.b = 42;
+        }
+        |> self.getPath [
+          "a"
+          "b"
+        ]
+
         |> std.test.eq (std.Option.Some 42);
       removePath =
-        (
-          {
-            a = {
-              b = 1;
-              c = 2;
-            };
-          }
-          |> self.removePath [
-            "a"
-            "b"
-          ]
-        )
+
+        {
+          a = {
+            b = 1;
+            c = 2;
+          };
+        }
+        |> self.removePath [
+          "a"
+          "b"
+        ]
+
         |> std.test.eq { a.c = 2; };
       selectAndOmit =
         let
@@ -60,32 +61,32 @@ std.document ''
             c = 3;
           };
         in
+
         (
-          (
-            sample
-            |> self.select [
-              "a"
-              "c"
-            ]
-          ) == {
+          sample
+          |> self.select [
+            "a"
+            "c"
+          ]
+        ) == {
+          a = 1;
+          c = 3;
+        }
+        &&
+          (sample |> self.omit [ "b" ]) == {
             a = 1;
             c = 3;
           }
-          &&
-            (sample |> self.omit [ "b" ]) == {
-              a = 1;
-              c = 3;
-            }
-        )
+
         |> std.test.ok;
       mapKeys =
-        (
-          {
-            a = 1;
-            b = 2;
-          }
-          |> self.mapKeys (key: "k_${key}")
-        )
+
+        {
+          a = 1;
+          b = 2;
+        }
+        |> self.mapKeys (key: "k_${key}")
+
         |> std.test.eq {
           k_a = 1;
           k_b = 2;
@@ -99,14 +100,14 @@ std.document ''
             else
               std.Validation.Invalid [ "bad:${std.Integer.toString value}" ];
         in
-        (
-          {
-            a = 1;
-            b = -2;
-            c = 0;
-          }
-          |> self.traverse std.Validation checkPositive
-        )
+
+        {
+          a = 1;
+          b = -2;
+          c = 0;
+        }
+        |> self.traverse std.Validation checkPositive
+
         |> std.test.eq (
           std.Validation.Invalid [
             "bad:-2"
@@ -194,23 +195,24 @@ std.document ''
               };
               z = 3;
             };
-          disjointKeys = (merged.onlyBase == 10 && merged.onlyOverride == 20) |> std.test.ok;
+          disjointKeys = merged.onlyBase == 10 && merged.onlyOverride == 20 |> std.test.ok;
           mismatchedKindsReplace =
-            (merged.scalarToAttrs == { now = "attrs"; } && merged.attrsToScalar == 99) |> std.test.ok;
+            merged.scalarToAttrs == { now = "attrs"; } && merged.attrsToScalar == 99 |> std.test.ok;
           doesNotRecurseIntoAtoms =
-            (
-              merged.derivation == {
-                type = "derivation";
-                name = "new";
-              }
-              && merged.option == std.Option.None
-            )
+
+            merged.derivation == {
+              type = "derivation";
+              name = "new";
+            }
+            && merged.option == std.Option.None
+
             |> std.test.ok;
           doesNotRecurseIntoLattices =
             merged.schema |> std.test.eq (std.Value.Attrs { fields.b = std.String; });
           lazyOnOverriddenAndUntouched = merged.lazyOverridden |> std.test.eq "safe";
           projectsSelfObjects =
-            (selfBase |> self.combineRecursive selfOverrides)
+            selfBase
+            |> self.combineRecursive selfOverrides
             |> std.test.eq {
               nested = {
                 a = 1;
@@ -220,39 +222,39 @@ std.document ''
             };
         };
       concatRightBiased =
-        (
-          [
-            {
-              a = 1;
-              b = 2;
-            }
-            {
-              b = 20;
-              c = 3;
-            }
-            { c = 30; }
-          ]
-          |> self.concat
-        )
+
+        [
+          {
+            a = 1;
+            b = 2;
+          }
+          {
+            b = 20;
+            c = 3;
+          }
+          { c = 30; }
+        ]
+        |> self.concat
+
         |> std.test.eq {
           a = 1;
           b = 20;
           c = 30;
         };
       zipWithMergesByKey =
-        (
-          [
-            {
-              a = 1;
-              b = 2;
-            }
-            {
-              b = 3;
-              c = 4;
-            }
-          ]
-          |> self.zipWith (_: std.Integer.sum)
-        )
+
+        [
+          {
+            a = 1;
+            b = 2;
+          }
+          {
+            b = 3;
+            c = 4;
+          }
+        ]
+        |> self.zipWith (_: std.Integer.sum)
+
         |> std.test.eq {
           a = 1;
           b = 5;
@@ -270,35 +272,35 @@ std.document ''
           updated = sample |> self.upsert "c" 3;
           removed = sample |> self.remove "a";
         in
-        (
-          (sample |> self.keys) == [
-            "a"
-            "b"
+
+        (sample |> self.keys) == [
+          "a"
+          "b"
+        ]
+        &&
+          (sample |> self.values) == [
+            1
+            2
           ]
-          &&
-            (sample |> self.values) == [
-              1
-              2
-            ]
-          && (sample |> self.containsKey "a")
-          && !(sample |> self.containsKey "__mirror")
-          && !(sample |> self.containsKey "__hidden")
-          && !(sample |> self.containsKey "base-")
-          &&
-            (sample |> self.map (std.Integer.mul 10)) == {
-              a = 10;
-              b = 20;
-            }
-          && !std.isObject updated
-          &&
-            updated == {
-              a = 1;
-              b = 2;
-              c = 3;
-            }
-          && !std.isObject removed
-          && removed == { b = 2; }
-        )
+        && (sample |> self.containsKey "a")
+        && !(sample |> self.containsKey "__mirror")
+        && !(sample |> self.containsKey "__hidden")
+        && !(sample |> self.containsKey "base-")
+        &&
+          (sample |> self.map (std.Integer.mul 10)) == {
+            a = 10;
+            b = 20;
+          }
+        && !std.isObject updated
+        &&
+          updated == {
+            a = 1;
+            b = 2;
+            c = 3;
+          }
+        && !std.isObject removed
+        && removed == { b = 2; }
+
         |> std.test.ok;
       plainDataPreservesAllKeys =
         let
@@ -308,18 +310,18 @@ std.document ''
             "base-" = 2;
           };
         in
-        (
-          !std.isObject raw
-          &&
-            (raw |> self.keys) == [
-              "__hidden"
-              "__mirror"
-              "base-"
-            ]
-          && (raw |> self.containsKey "__mirror")
-          && (raw |> self.containsKey "__hidden")
-          && (raw |> self.containsKey "base-")
-        )
+
+        !std.isObject raw
+        &&
+          (raw |> self.keys) == [
+            "__hidden"
+            "__mirror"
+            "base-"
+          ]
+        && (raw |> self.containsKey "__mirror")
+        && (raw |> self.containsKey "__hidden")
+        && (raw |> self.containsKey "base-")
+
         |> std.test.ok;
     };
   }
@@ -340,7 +342,7 @@ std.document ''
         let
           mirror = std.mirrorOf attrs;
         in
-        (mirror ? __value)
+        mirror ? __value
         |> std.Bool.branch (
           mirror.__value.slots
           |> std.__builtins.attrNames
@@ -375,8 +377,8 @@ std.document ''
 
       containsKey =
         key: attrs:
-        if std.isObject attrs then std.kernel.slot.isRegular key && (attrs ? ${key}) else attrs ? ${key};
-      get = key: attrs: (attrs |> self.containsKey key) |> std.Bool.thenSome attrs.${key};
+        if std.isObject attrs then std.kernel.slot.isRegular key && attrs ? ${key} else attrs ? ${key};
+      get = key: attrs: attrs |> self.containsKey key |> std.Bool.thenSome attrs.${key};
 
       length = attrs: attrs |> self.keys |> std.List.length;
       isEmpty = attrs: self.length attrs |> std.Integer.eq 0;
@@ -465,7 +467,7 @@ std.document ''
                   toPlain (list |> std.List.get' start)
                 else
                   let
-                    mid = (start + end) |> std.Integer.div' 2;
+                    mid = start + end |> std.Integer.div' 2;
                   in
                   mergeRange start mid // mergeRange mid end;
             in
@@ -542,7 +544,7 @@ std.document ''
                   Some =
                     key:
                     let
-                      base = (curr |> std.Value.lte self) |> std.Bool.branch curr self.empty;
+                      base = curr |> std.Value.lte self |> std.Bool.branch curr self.empty;
                       child = base |> self.get key |> std.Option.unwrapOr self.empty;
                     in
                     base
@@ -572,7 +574,8 @@ std.document ''
               (
                 step:
                 { remaining, curr }:
-                (curr |> std.Value.lte self)
+                curr
+                |> std.Value.lte self
                 |> std.Bool.branch (
                   remaining
                   |> std.List.head

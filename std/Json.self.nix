@@ -30,21 +30,21 @@ std.document ''
       rejectsFunction = std.test.throws ((value: value) |> self.encode);
       rejectsPath = std.test.throws (./Json.self.nix |> self.encode);
       encoderPreMap =
-        (std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode) |> std.test.eq "null";
+        std.Option.None |> (self.preMap org.nixos.nix.Null.fromOption).encode |> std.test.eq "null";
       encodesSelfObject =
-        (
-          std.evaluate {
-            base- = {
-              inherited = 1;
-            };
-            __hidden = 99;
-            nested = {
-              ok = true;
-            };
-          }
-          |> self.encode
-          |> self.decode'
-        )
+
+        std.evaluate {
+          base- = {
+            inherited = 1;
+          };
+          __hidden = 99;
+          nested = {
+            ok = true;
+          };
+        }
+        |> self.encode
+        |> self.decode'
+
         |> std.test.eq {
           inherited = 1;
           nested.ok = true;
@@ -57,7 +57,10 @@ std.document ''
             "base-" = 2;
           };
         in
-        (raw |> self.encode |> self.decode') |> std.test.eq raw;
+        raw
+        |> self.encode
+        |> self.decode'
+        |> std.test.eq raw;
     };
   }
   <| {

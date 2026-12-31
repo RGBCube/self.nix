@@ -7,14 +7,14 @@ std.document ''
   std.test.suite {
     nullFits = null |> std.test.fits self.Null;
     nullNotInteger = null |> std.test.notFits std.Integer;
-    nullToOptionNull = (null |> self.Null.toOption) |> std.test.eq std.Option.None;
-    nullToOptionValue = (42 |> self.Null.toOption) |> std.test.eq (std.Option.Some 42);
-    nullFromOptionNone = (std.Option.None |> self.Null.fromOption) |> std.test.eq null;
-    nullFromOptionSome = (std.Option.Some 42 |> self.Null.fromOption) |> std.test.eq 42;
+    nullToOptionNull = null |> self.Null.toOption |> std.test.eq std.Option.None;
+    nullToOptionValue = 42 |> self.Null.toOption |> std.test.eq (std.Option.Some 42);
+    nullFromOptionNone = std.Option.None |> self.Null.fromOption |> std.test.eq null;
+    nullFromOptionSome = std.Option.Some 42 |> self.Null.fromOption |> std.test.eq 42;
     nullFromOptionRejectsSomeNull = std.test.throws (std.Option.Some null |> self.Null.fromOption);
     nullSomeRejectsNull = std.test.throws (null |> self.Null.some.build);
     nullNonNullSchema =
-      ((42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull))
+      (42 |> std.Value.lte self.Null.NonNull) && !(null |> std.Value.lte self.Null.NonNull)
       |> std.test.ok;
     nullSomePrism = {
       prism- = (std.metadataOf' std.Optic.Prism).std.test.spec;
@@ -68,22 +68,24 @@ std.document ''
 
     pathFits = ./nix.self.nix |> std.test.fits self.Path;
     pathNotString = "./nix.self.nix" |> std.test.notFits self.Path;
-    pathExists = (./nix.self.nix |> self.Path.exists) |> std.test.ok;
-    pathBaseNameOf = (./nix.self.nix |> self.Path.baseNameOf) |> std.test.eq "nix.self.nix";
-    pathJoin = ((./. |> self.Path.join "/nix.self.nix") == ./nix.self.nix) |> std.test.ok;
+    pathExists = ./nix.self.nix |> self.Path.exists |> std.test.ok;
+    pathBaseNameOf = ./nix.self.nix |> self.Path.baseNameOf |> std.test.eq "nix.self.nix";
+    pathJoin = (./. |> self.Path.join "/nix.self.nix") == ./nix.self.nix |> std.test.ok;
     pathReadLines =
-      (./nix.self.nix |> self.Path.readLines |> std.List.head)
+      ./nix.self.nix
+      |> self.Path.readLines
+      |> std.List.head
       |> std.test.eq (std.Option.Some "{ std }:");
     pathToFilesystem =
       let
         dir = self.Path.toFilesystem ./..;
       in
-      (
-        std.Filesystem.isDir dir
-        && std.Filesystem.isDir dir.nixos
-        && std.Filesystem.isFile dir.nixos."nix.self.nix"
-        && (dir.nixos."nix.self.nix".readLines |> std.List.head) == std.Option.Some "{ std }:"
-      )
+
+      std.Filesystem.isDir dir
+      && std.Filesystem.isDir dir.nixos
+      && std.Filesystem.isFile dir.nixos."nix.self.nix"
+      && (dir.nixos."nix.self.nix".readLines |> std.List.head) == std.Option.Some "{ std }:"
+
       |> std.test.ok;
 
     pureStringFits = "hello" |> std.test.fits self.String.Pure;
@@ -104,23 +106,23 @@ std.document ''
         };
       }
       |> std.test.notFits self.String.Context;
-    emptyContext = ("hello" |> self.String.getContext) |> std.test.eq { };
-    discardContextPreservesText = ("hello" |> self.String.discardContext) |> std.test.eq "hello";
+    emptyContext = "hello" |> self.String.getContext |> std.test.eq { };
+    discardContextPreservesText = "hello" |> self.String.discardContext |> std.test.eq "hello";
 
-    evalTryOk = (42 |> self.eval.try) |> std.test.eq (std.Option.Some 42);
-    evalTryThrows = (throw "boom" |> self.eval.try) |> std.test.eq std.Option.None;
+    evalTryOk = 42 |> self.eval.try |> std.test.eq (std.Option.Some 42);
+    evalTryThrows = throw "boom" |> self.eval.try |> std.test.eq std.Option.None;
     evalAddErrorContextPreservesValue =
-      (42 |> self.eval.addErrorContext "while testing") |> std.test.eq 42;
+      42 |> self.eval.addErrorContext "while testing" |> std.test.eq 42;
     evalAddErrorContextPropagatesThrow = std.test.throws (
       throw "boom" |> self.eval.addErrorContext "while testing"
     );
     evalAttrPosPresent =
-      (
-        {
-          present = 1;
-        }
-        |> self.eval.attrPos "present"
-      )
+
+      {
+        present = 1;
+      }
+      |> self.eval.attrPos "present"
+
       |> std.test.fits (
         std.Option.Some (
           std.Value.Attrs {
@@ -132,8 +134,7 @@ std.document ''
           }
         )
       );
-    evalAttrPosMissing =
-      ({ present = 1; } |> self.eval.attrPos "missing") |> std.test.eq std.Option.None;
+    evalAttrPosMissing = { present = 1; } |> self.eval.attrPos "missing" |> std.test.eq std.Option.None;
     evalInPureModeFitsBool = self.eval.inPureMode |> std.test.fits std.Bool;
   }
   <| {
@@ -162,7 +163,7 @@ std.document ''
         orDefault =
           default:
           std.Optic.Iso (value: value |> self.toOption |> std.Option.unwrapOr default) (
-            value: (value == default) |> std.Bool.branch null value
+            value: value == default |> std.Bool.branch null value
           );
       });
 
@@ -276,7 +277,7 @@ std.document ''
             (key: attrs: std.__builtins.unsafeGetAttrPos key attrs |> self.Null.toOption);
 
         inPureMode = std.document "Whether the host Nix evaluator is running in pure evaluation mode." (
-          !(std.__builtins ? currentSystem)
+          !std.__builtins ? currentSystem
         );
       };
   }

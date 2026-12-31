@@ -24,38 +24,38 @@ std.document ''
     cases = {
       fitsLambda = (value: value) |> std.test.fits self;
       fitsFunctor = { __functor = _: value: value; } |> std.test.fits self;
-      id = (42 |> self.id) |> std.test.eq 42;
-      const = (self.const 7 "ignored") |> std.test.eq 7;
-      flip = (self.flip (left: right: "${left}-${right}") "b" "a") |> std.test.eq "a-b";
-      compose = (self.compose (std.Integer.mul 2) (std.Integer.add 1) 4) |> std.test.eq 10;
-      pipe = (self.pipe (std.Integer.add 1) (std.Integer.mul 2) 4) |> std.test.eq 10;
+      id = 42 |> self.id |> std.test.eq 42;
+      const = self.const 7 "ignored" |> std.test.eq 7;
+      flip = self.flip (left: right: "${left}-${right}") "b" "a" |> std.test.eq "a-b";
+      compose = self.compose (std.Integer.mul 2) (std.Integer.add 1) 4 |> std.test.eq 10;
+      pipe = self.pipe (std.Integer.add 1) (std.Integer.mul 2) 4 |> std.test.eq 10;
       chainFanoutSplitOn =
+
         (
-          (
-            4
-            |> self.chain [
-              (std.Integer.add 1)
-              (std.Integer.mul 2)
-              (std.Integer.sub 3)
-            ]
-          ) == 7
-          &&
-            (self.fanout (std.Integer.add 1) (std.Integer.mul 2) 5) == {
-              fst = 6;
-              snd = 10;
-            }
-          &&
-            (self.split (std.Integer.add 1) (std.Integer.mul 2) {
-              fst = 3;
-              snd = 4;
-            }) == {
-              fst = 4;
-              snd = 8;
-            }
-          && (self.on (left: right: left |> std.Integer.lt right) (user: user.age) { age = 20; } {
-            age = 30;
-          })
-        )
+          4
+          |> self.chain [
+            (std.Integer.add 1)
+            (std.Integer.mul 2)
+            (std.Integer.sub 3)
+          ]
+        ) == 7
+        &&
+          self.fanout (std.Integer.add 1) (std.Integer.mul 2) 5 == {
+            fst = 6;
+            snd = 10;
+          }
+        &&
+          self.split (std.Integer.add 1) (std.Integer.mul 2) {
+            fst = 3;
+            snd = 4;
+          } == {
+            fst = 4;
+            snd = 8;
+          }
+        && self.on (left: right: left |> std.Integer.lt right) (user: user.age) { age = 20; } {
+          age = 30;
+        }
+
         |> std.test.ok;
       typedFunctionComposable =
         let
@@ -71,33 +71,27 @@ std.document ''
         in
         {
           composition =
-            (
-              (pipeline 4 == "10")
-              && (pipeline |> std.Value.lte (self std.Integer std.String))
-              && (pipeline |> std.Value.lte self)
-              && ((toString.compose addOne) 5 == "6")
-              && (adapted "abc" == 40)
-              && ((self.wrap (std.Integer.add 1)).pipe (std.Integer.mul 3) 2 == 9)
-              && ((self.wrap addOne) |> std.Value.lte (self std.Integer std.Integer))
-              && (
-                (self.Typed.chain [
-                  addOne
-                  (self.cast (std.Value.Bound.gte 0))
-                  (self.of (std.Value.Bound.gte 0) std.Integer (std.Integer.mul 2))
-                ])
-                  4 == 10
-              )
-              && (
-                ((self.of std.String std.Never (message: throw message)).pipe addOne)
-                |> std.Value.lte (self std.String std.Integer)
-              )
-              && (
-                ((self.of std.Integer std.Any std.Integer.toString).pipe (
-                  self.of std.String std.String std.String.toUpper
-                ))
-                  7 == "7"
-              )
-            )
+
+            pipeline 4 == "10"
+            && (pipeline |> std.Value.lte (self std.Integer std.String))
+            && (pipeline |> std.Value.lte self)
+            && toString.compose addOne 5 == "6"
+            && adapted "abc" == 40
+            && (self.wrap (std.Integer.add 1)).pipe (std.Integer.mul 3) 2 == 9
+            && (self.wrap addOne |> std.Value.lte (self std.Integer std.Integer))
+            &&
+              self.Typed.chain [
+                addOne
+                (self.cast (std.Value.Bound.gte 0))
+                (self.of (std.Value.Bound.gte 0) std.Integer (std.Integer.mul 2))
+              ] 4 == 10
+
+            && ((self.of std.String std.Never throw).pipe addOne |> std.Value.lte (self std.String std.Integer))
+            &&
+              (self.of std.Integer std.Any std.Integer.toString).pipe (self.of std.String std.String
+                std.String.toUpper
+              ) 7 == "7"
+
             |> std.test.ok;
           badInputThrows = std.test.throws (pipeline "bad");
           incompatiblePipeThrows = std.test.throws (
@@ -110,11 +104,10 @@ std.document ''
             (self.of std.Integer (std.Integer |> std.Value.join std.String) self.id).pipe addOne
           );
           failedCastThrows = std.test.throws (
-            (self.Typed.chain [
+            self.Typed.chain [
               addOne
               (self.cast (std.Value.Bound.gte 0))
-            ])
-              (-5)
+            ] (-5)
           );
         };
       fix =
@@ -124,66 +117,66 @@ std.document ''
             if num |> std.Integer.lte 1 then 1 else num |> std.Integer.mul (recurse (num |> std.Integer.sub 1))
           );
         in
-        (factorial 5) |> std.test.eq 120;
+        factorial 5 |> std.test.eq 120;
       branchAndApplyIf =
-        (
-          (5 |> self.branch true (std.Integer.add 1) (std.Integer.sub 1)) == 6
-          && (5 |> self.branch false (std.Integer.add 1) (std.Integer.sub 1)) == 4
-          && ((-3) |> self.branchBy (std.Integer.lt 0) (value: -value) self.id) == 3
-          && (5 |> self.applyIf true (std.Integer.mul 2)) == 10
-          && (5 |> self.applyIf false (std.Integer.mul 2)) == 5
-          && (5 |> self.applyIfNot false (std.Integer.mul 2)) == 10
-          && (5 |> self.applyIfNot true (std.Integer.mul 2)) == 5
-          && ((-3) |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
-          && (3 |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
-          && (3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == 4
-          && ((-3) |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == (-3)
-        )
+
+        (5 |> self.branch true (std.Integer.add 1) (std.Integer.sub 1)) == 6
+        && (5 |> self.branch false (std.Integer.add 1) (std.Integer.sub 1)) == 4
+        && (-3 |> self.branchBy (std.Integer.lt 0) (value: -value) self.id) == 3
+        && (5 |> self.applyIf true (std.Integer.mul 2)) == 10
+        && (5 |> self.applyIf false (std.Integer.mul 2)) == 5
+        && (5 |> self.applyIfNot false (std.Integer.mul 2)) == 10
+        && (5 |> self.applyIfNot true (std.Integer.mul 2)) == 5
+        && (-3 |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
+        && (3 |> self.applyIfBy (std.Integer.lt 0) (value: -value)) == 3
+        && (3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == 4
+        && (-3 |> self.applyIfNotBy (std.Integer.lt 0) (std.Integer.add 1)) == -3
+
         |> std.test.ok;
       arguments = {
         destructuredLambda =
+
           (
-            (
-              {
-                a,
-                b ? 1,
-              }:
-              a + b
-            )
-            |> self.arguments
+            {
+              a,
+              b ? 1,
+            }:
+            a + b
           )
+          |> self.arguments
+
           |> std.test.eq {
             a = false;
             b = true;
           };
         positionalLambda = (value: value) |> self.arguments |> std.test.eq { };
         functor =
-          (
-            {
-              __functor =
-                _:
-                {
-                  a,
-                  b ? 1,
-                }:
-                a + b;
-            }
-            |> self.arguments
-          )
+
+          {
+            __functor =
+              _:
+              {
+                a,
+                b ? 1,
+              }:
+              a + b;
+          }
+          |> self.arguments
+
           |> std.test.eq {
             a = false;
             b = true;
           };
         explicitFunctionArgs =
-          (
-            {
-              __functor = _: arguments: arguments;
-              __functionArgs = {
-                x = false;
-              };
-            }
-            |> self.arguments
-          )
+
+          {
+            __functor = _: arguments: arguments;
+            __functionArgs = {
+              x = false;
+            };
+          }
+          |> self.arguments
+
           |> std.test.eq {
             x = false;
           };
@@ -208,30 +201,30 @@ std.document ''
         in
         {
           selectsAndUsesDefault =
-            (
-              fn
-              |> self.callWith {
-                a = 3;
-                extra = 1;
-              }
-            )
+
+            fn
+            |> self.callWith {
+              a = 3;
+              extra = 1;
+            }
+
             |> std.test.eq 13;
           overridesDefault =
-            (
-              fn
-              |> self.callWith {
-                a = 3;
-                b = 4;
-              }
-            )
+
+            fn
+            |> self.callWith {
+              a = 3;
+              b = 4;
+            }
+
             |> std.test.eq 7;
-          worksWithFunctor = (functor |> self.callWith { a = 2; }) |> std.test.eq 12;
-          worksWithSelfObject = (fn |> self.callWith selfScope) |> std.test.eq 15;
+          worksWithFunctor = functor |> self.callWith { a = 2; } |> std.test.eq 12;
+          worksWithSelfObject = fn |> self.callWith selfScope |> std.test.eq 15;
           missingRequiredThrows = std.test.throws (fn |> self.callWith { b = 1; });
         };
     };
   }
-  <| (
+  <|
     std.Value.Parameterized (Function: Function std.Never std.Any) (
       input: output: std.Value.Function input output
     )
@@ -259,13 +252,12 @@ std.document ''
           (
             fn:
             if fn ? __functor then
-              if fn ? __functionArgs then
-                fn.__functionArgs
-              else
+              fn.__functionArgs or (
                 let
                   inner = fn.__functor fn;
                 in
                 if inner |> std.Value.lte self then self.arguments inner else { }
+              )
             else
               std.__builtins.functionArgs fn
           );
@@ -392,7 +384,7 @@ std.document ''
               ]
               |> std.List.all (value: left value == right value);
           }
-          <| (
+          <|
             std.callable (
               if std.Value.isAny self.input then
                 self.run
@@ -448,7 +440,7 @@ std.document ''
               mapInput = pre: self.adapt pre std.Function.id;
               mapOutput = post: self.adapt std.Function.id post;
             }
-          )
+
         );
 
       of =
@@ -465,15 +457,12 @@ std.document ''
         std.document "Idempotently wraps any callable `raw` into a composable Self object (preserves existing `Typed` contracts)."
         <| (
           raw:
-          if (raw ? run) && (raw ? raw) && (raw ? input) && (raw ? output) then
-            raw
-          else
-            self.of std.Any std.Any raw
+          if raw ? run && raw ? raw && raw ? input && raw ? output then raw else self.of std.Any std.Any raw
         );
 
       cast =
         std.document "Explicit runtime contract cast (`Any -> schema`), for narrowing overlapping types in a `Typed` pipeline."
         <| (schema: self.of std.Any schema self.id);
     }
-  )
+
 )

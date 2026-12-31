@@ -33,23 +33,23 @@ std.document ''
         let
           hasPositiveAge = isPositive |> self.mapInput (user: user.age);
         in
-        (hasPositiveAge { age = 5; } && !hasPositiveAge { age = 0; }) |> std.test.ok;
+        hasPositiveAge { age = 5; } && !hasPositiveAge { age = 0; } |> std.test.ok;
       andOrNot =
         let
           posEven = isPositive |> self.and isEven;
           posOrEven = isPositive |> self.or isEven;
           nonPos = self.not isPositive;
         in
-        (
-          posEven 4
-          && !posEven 3
-          && !posEven (-2)
-          && posOrEven (-2)
-          && posOrEven 3
-          && !posOrEven (-3)
-          && nonPos 0
-          && !nonPos 1
-        )
+
+        posEven 4
+        && !posEven 3
+        && !posEven (-2)
+        && posOrEven (-2)
+        && posOrEven 3
+        && !posOrEven (-3)
+        && nonPos 0
+        && !nonPos 1
+
         |> std.test.ok;
       allAny =
         let
@@ -62,7 +62,7 @@ std.document ''
             isEven
           ];
         in
-        (both 2 && !both 3 && either (-2) && !either (-3)) |> std.test.ok;
+        both 2 && !both 3 && either (-2) && !either (-3) |> std.test.ok;
     };
   }
   <| {

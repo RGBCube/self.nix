@@ -93,7 +93,7 @@ std.test.suite {
       floatNotInt1 = 1.0 |> test.notFits 1;
       floatNotInt3 = 3.0 |> test.notFits 3;
       oneInInt = 1 |> test.fits std.Integer;
-      intAndOneInInt = (std.Integer |> Value.meet 1) |> test.fits std.Integer;
+      intAndOneInInt = std.Integer |> Value.meet 1 |> test.fits std.Integer;
       floatOneInFloat = 1.0 |> test.fits std.Float;
       oneNotInFloat = 1 |> test.notFits std.Float;
       floatOneNotInInt = 1.0 |> test.notFits std.Integer;
@@ -111,31 +111,41 @@ std.test.suite {
 
     # --- Disjunctions (`|`) ---
     disjunctions = {
-      comm1 = (2 |> Value.join 1) |> test.fits (1 |> Value.join 2);
-      comm2 = (1 |> Value.join 2) |> test.fits (1 |> Value.join 2);
-      inNumber = (2 |> Value.join 1) |> test.fits Number;
-      floatBreaksInt = (1 |> Value.join 2 |> Value.join 3.1) |> test.notFits std.Integer;
-      floatOrNumber = (1 |> Value.join 2 |> Value.join 3.1) |> test.fits (std.Float |> Value.join Number);
+      comm1 = 2 |> Value.join 1 |> test.fits (1 |> Value.join 2);
+      comm2 = 1 |> Value.join 2 |> test.fits (1 |> Value.join 2);
+      inNumber = 2 |> Value.join 1 |> test.fits Number;
+      floatBreaksInt =
+        1
+        |> Value.join 2
+        |> Value.join 3.1
+        |> test.notFits std.Integer;
+      floatOrNumber =
+        1
+        |> Value.join 2
+        |> Value.join 3.1
+        |> test.fits (std.Float |> Value.join Number);
       oneInOneOrTwo = 1 |> test.fits (1 |> Value.join 2);
       twoInOneOrTwo = 2 |> test.fits (1 |> Value.join 2);
       threeNotInOneOrTwo = 3 |> test.notFits (1 |> Value.join 2);
-      disjInGt5 = (Bound.gt 10 |> Value.join 8) |> test.fits (Bound.gt 5);
-      disjNotInGt8 = (Bound.gt 10 |> Value.join 8) |> test.notFits (Bound.gt 8);
+      disjInGt5 = Bound.gt 10 |> Value.join 8 |> test.fits (Bound.gt 5);
+      disjNotInGt8 = Bound.gt 10 |> Value.join 8 |> test.notFits (Bound.gt 8);
       meetDistributes =
-        ((std.Integer |> Value.join std.String) |> Value.meet (std.String |> Value.join std.Bool))
+        std.Integer
+        |> Value.join std.String
+        |> Value.meet (std.String |> Value.join std.Bool)
         |> test.equiv std.String;
       subsumedBranchSimplifies =
-        (
-          (1 |> Value.join std.Integer |> Value.describe) == "std.Integer"
-          && (std.Integer |> Value.join 1 |> Value.describe) == "std.Integer"
-          &&
-            (
-              1
-              |> Value.join 2
-              |> Value.join std.Integer
-              |> Value.describe
-            ) == "std.Integer"
-        )
+
+        (1 |> Value.join std.Integer |> Value.describe) == "std.Integer"
+        && (std.Integer |> Value.join 1 |> Value.describe) == "std.Integer"
+        &&
+          (
+            1
+            |> Value.join 2
+            |> Value.join std.Integer
+            |> Value.describe
+          ) == "std.Integer"
+
         |> test.ok;
     };
 
@@ -193,7 +203,7 @@ std.test.suite {
       boolNeTrueRejectsTrue = true |> test.notFits (Bound.ne true);
       boolNeFalseAcceptsTrue = true |> test.fits (Bound.ne false);
       boolNeFalseRejectsFalse = false |> test.notFits (Bound.ne false);
-      boolNeBothNever = (Bound.ne true |> Value.meet (Bound.ne false)) |> test.equiv std.Never;
+      boolNeBothNever = Bound.ne true |> Value.meet (Bound.ne false) |> test.equiv std.Never;
 
       # Structural != bounds (`bounds.txtar:equals.cue`):
       listNeAcceptsOther =
@@ -247,54 +257,54 @@ std.test.suite {
     # --- Bound simplification (`cue/testdata/eval/bounds.txtar` & `adt/simplify.go`) ---
     simplifyBounds = {
       # Same-direction tightening (`in.cue`):
-      lt10AndLte5 = (Bound.lt 10 |> Value.meet (Bound.lte 5)) |> test.equiv (Bound.lte 5);
-      gte20AndGt20 = (Bound.gte 20 |> Value.meet (Bound.gt 20)) |> test.equiv (Bound.gt 20);
-      gte21AndGt20 = (Bound.gte 21 |> Value.meet (Bound.gt 20)) |> test.equiv (Bound.gte 21);
-      ne5AndGte5 = (Bound.ne 5 |> Value.meet (Bound.gte 5)) |> test.equiv (Bound.gt 5);
-      ne5AndLte5 = (Bound.ne 5 |> Value.meet (Bound.lte 5)) |> test.equiv (Bound.lt 5);
-      ne5AndGt4Int = (Bound.ne 5 |> Value.meet (Bound.gt 4)) |> test.equiv (Bound.gt 5);
-      ne5AndGt5 = (Bound.ne 5 |> Value.meet (Bound.gt 5)) |> test.equiv (Bound.gt 5);
-      ne5AndLt5 = (Bound.ne 5 |> Value.meet (Bound.lt 5)) |> test.equiv (Bound.lt 5);
+      lt10AndLte5 = Bound.lt 10 |> Value.meet (Bound.lte 5) |> test.equiv (Bound.lte 5);
+      gte20AndGt20 = Bound.gte 20 |> Value.meet (Bound.gt 20) |> test.equiv (Bound.gt 20);
+      gte21AndGt20 = Bound.gte 21 |> Value.meet (Bound.gt 20) |> test.equiv (Bound.gte 21);
+      ne5AndGte5 = Bound.ne 5 |> Value.meet (Bound.gte 5) |> test.equiv (Bound.gt 5);
+      ne5AndLte5 = Bound.ne 5 |> Value.meet (Bound.lte 5) |> test.equiv (Bound.lt 5);
+      ne5AndGt4Int = Bound.ne 5 |> Value.meet (Bound.gt 4) |> test.equiv (Bound.gt 5);
+      ne5AndGt5 = Bound.ne 5 |> Value.meet (Bound.gt 5) |> test.equiv (Bound.gt 5);
+      ne5AndLt5 = Bound.ne 5 |> Value.meet (Bound.lt 5) |> test.equiv (Bound.lt 5);
 
       # Incompatible integer bounds (`binary.cue:integer`):
-      intLt1Gt2 = (Bound.lt 1 |> Value.meet (Bound.gt 2)) |> test.equiv std.Never;
-      intGt2Lt1 = (Bound.gt 2 |> Value.meet (Bound.lt 1)) |> test.equiv std.Never;
-      intGt2Lte1 = (Bound.gt 2 |> Value.meet (Bound.lte 1)) |> test.equiv std.Never;
-      intLte1Gt2 = (Bound.lte 1 |> Value.meet (Bound.gt 2)) |> test.equiv std.Never;
-      intGte2Lt2 = (Bound.gte 2 |> Value.meet (Bound.lt 2)) |> test.equiv std.Never;
-      intLt2Gte2 = (Bound.lt 2 |> Value.meet (Bound.gte 2)) |> test.equiv std.Never;
-      intGt2Lte2 = (Bound.gt 2 |> Value.meet (Bound.lte 2)) |> test.equiv std.Never;
-      intLte2Gt2 = (Bound.lte 2 |> Value.meet (Bound.gt 2)) |> test.equiv std.Never;
-      intGt1Lt2 = (Bound.gt 1 |> Value.meet (Bound.lt 2)) |> test.equiv std.Never;
-      intLt2Gt1 = (Bound.lt 2 |> Value.meet (Bound.gt 1)) |> test.equiv std.Never;
+      intLt1Gt2 = Bound.lt 1 |> Value.meet (Bound.gt 2) |> test.equiv std.Never;
+      intGt2Lt1 = Bound.gt 2 |> Value.meet (Bound.lt 1) |> test.equiv std.Never;
+      intGt2Lte1 = Bound.gt 2 |> Value.meet (Bound.lte 1) |> test.equiv std.Never;
+      intLte1Gt2 = Bound.lte 1 |> Value.meet (Bound.gt 2) |> test.equiv std.Never;
+      intGte2Lt2 = Bound.gte 2 |> Value.meet (Bound.lt 2) |> test.equiv std.Never;
+      intLt2Gte2 = Bound.lt 2 |> Value.meet (Bound.gte 2) |> test.equiv std.Never;
+      intGt2Lte2 = Bound.gt 2 |> Value.meet (Bound.lte 2) |> test.equiv std.Never;
+      intLte2Gt2 = Bound.lte 2 |> Value.meet (Bound.gt 2) |> test.equiv std.Never;
+      intGt1Lt2 = Bound.gt 1 |> Value.meet (Bound.lt 2) |> test.equiv std.Never;
+      intLt2Gt1 = Bound.lt 2 |> Value.meet (Bound.gt 1) |> test.equiv std.Never;
 
       # Exact integer singleton collapse:
-      intGte2Lte2 = (Bound.gte 2 |> Value.meet (Bound.lte 2)) |> test.eq 2;
-      intLte2Gte2 = (Bound.lte 2 |> Value.meet (Bound.gte 2)) |> test.eq 2;
-      intGte2Lt3 = (Bound.gte 2 |> Value.meet (Bound.lt 3)) |> test.eq 2;
-      intGt2Lte3 = (Bound.gt 2 |> Value.meet (Bound.lte 3)) |> test.eq 3;
-      intGt3Lt5 = (Bound.gt 3 |> Value.meet (Bound.lt 5)) |> test.eq 4;
+      intGte2Lte2 = Bound.gte 2 |> Value.meet (Bound.lte 2) |> test.eq 2;
+      intLte2Gte2 = Bound.lte 2 |> Value.meet (Bound.gte 2) |> test.eq 2;
+      intGte2Lt3 = Bound.gte 2 |> Value.meet (Bound.lt 3) |> test.eq 2;
+      intGt2Lte3 = Bound.gt 2 |> Value.meet (Bound.lte 3) |> test.eq 3;
+      intGt3Lt5 = Bound.gt 3 |> Value.meet (Bound.lt 5) |> test.eq 4;
 
       # Incompatible & valid float bounds (`binary.cue:float`):
-      floatLt1Gt2 = (Bound.lt 1.0 |> Value.meet (Bound.gt 2.0)) |> test.equiv std.Never;
-      floatGt2Lte1 = (Bound.gt 2.0 |> Value.meet (Bound.lte 1.0)) |> test.equiv std.Never;
-      floatGte2Lt2 = (Bound.gte 2.0 |> Value.meet (Bound.lt 2.0)) |> test.equiv std.Never;
-      floatGt2Lte2 = (Bound.gt 2.0 |> Value.meet (Bound.lte 2.0)) |> test.equiv std.Never;
+      floatLt1Gt2 = Bound.lt 1.0 |> Value.meet (Bound.gt 2.0) |> test.equiv std.Never;
+      floatGt2Lte1 = Bound.gt 2.0 |> Value.meet (Bound.lte 1.0) |> test.equiv std.Never;
+      floatGte2Lt2 = Bound.gte 2.0 |> Value.meet (Bound.lt 2.0) |> test.equiv std.Never;
+      floatGt2Lte2 = Bound.gt 2.0 |> Value.meet (Bound.lte 2.0) |> test.equiv std.Never;
       floatGt1Lt2AllowsMid = 1.5 |> test.fits (Bound.gt 1.0 |> Value.meet (Bound.lt 2.0));
-      floatGte2Lte2 = (Bound.gte 2.0 |> Value.meet (Bound.lte 2.0)) |> test.eq 2.0;
+      floatGte2Lte2 = Bound.gte 2.0 |> Value.meet (Bound.lte 2.0) |> test.eq 2.0;
 
       # Incompatible & valid string bounds (`binarystring.cue`):
-      strLtAGtB = (Bound.lt "a" |> Value.meet (Bound.gt "b")) |> test.equiv std.Never;
-      strGtBLtA = (Bound.gt "b" |> Value.meet (Bound.lt "a")) |> test.equiv std.Never;
-      strGtBLteA = (Bound.gt "b" |> Value.meet (Bound.lte "a")) |> test.equiv std.Never;
-      strGteBLtB = (Bound.gte "b" |> Value.meet (Bound.lt "b")) |> test.equiv std.Never;
-      strGtBLteB = (Bound.gt "b" |> Value.meet (Bound.lte "b")) |> test.equiv std.Never;
+      strLtAGtB = Bound.lt "a" |> Value.meet (Bound.gt "b") |> test.equiv std.Never;
+      strGtBLtA = Bound.gt "b" |> Value.meet (Bound.lt "a") |> test.equiv std.Never;
+      strGtBLteA = Bound.gt "b" |> Value.meet (Bound.lte "a") |> test.equiv std.Never;
+      strGteBLtB = Bound.gte "b" |> Value.meet (Bound.lt "b") |> test.equiv std.Never;
+      strGtBLteB = Bound.gt "b" |> Value.meet (Bound.lte "b") |> test.equiv std.Never;
       strGtALtBAllowsMid = "ab" |> test.fits (Bound.gt "a" |> Value.meet (Bound.lt "b"));
-      strGteBLteB = (Bound.gte "b" |> Value.meet (Bound.lte "b")) |> test.eq "b";
+      strGteBLteB = Bound.gte "b" |> Value.meet (Bound.lte "b") |> test.eq "b";
 
       # Cross-type bound contradictions:
-      intAndFloatBound = (Bound.gt 0 |> Value.meet (Bound.lt 10.0)) |> test.equiv std.Never;
-      intAndStrBound = (Bound.gt 0 |> Value.meet (Bound.lt "z")) |> test.equiv std.Never;
+      intAndFloatBound = Bound.gt 0 |> Value.meet (Bound.lt 10.0) |> test.equiv std.Never;
+      intAndStrBound = Bound.gt 0 |> Value.meet (Bound.lt "z") |> test.equiv std.Never;
 
       # Invalid bound operands throw (`bool.cue`, `kinds.cue`, `in.cue`):
       boolGtThrows = test.throws (Bound.gt true);
@@ -314,19 +324,18 @@ std.test.suite {
 
     # --- Conjunctions (`&`, CUE `value_test.go:713-748`) ---
     conjunctions = {
-      rangeInGt0 = (Bound.gte 2 |> Value.meet (Bound.lte 100)) |> test.fits (Bound.gt 0);
-      rangeNotInGt0 = (Bound.gte 0 |> Value.meet (Bound.lte 100)) |> test.notFits (Bound.gt 0);
+      rangeInGt0 = Bound.gte 2 |> Value.meet (Bound.lte 100) |> test.fits (Bound.gt 0);
+      rangeNotInGt0 = Bound.gte 0 |> Value.meet (Bound.lte 100) |> test.notFits (Bound.gt 0);
       tenInRange = 10 |> test.fits (Bound.gte 0 |> Value.meet (Bound.lte 100));
       rangeRefl =
-        (Bound.gte 0 |> Value.meet (Bound.lte 100))
-        |> test.fits (Bound.gte 0 |> Value.meet (Bound.lte 100));
+        Bound.gte 0 |> Value.meet (Bound.lte 100) |> test.fits (Bound.gte 0 |> Value.meet (Bound.lte 100));
       gt3NotInNe2Ne4 = Bound.gt 3 |> test.notFits (Bound.ne 2 |> Value.meet (Bound.ne 4));
       gt5InNe2Ne4 = Bound.gt 5 |> test.fits (Bound.ne 2 |> Value.meet (Bound.ne 4));
       narrowInWide =
-        (Bound.gte 0 |> Value.meet (Bound.lte 100))
-        |> test.fits (Bound.gte 0 |> Value.meet (Bound.lte 150));
+        Bound.gte 0 |> Value.meet (Bound.lte 100) |> test.fits (Bound.gte 0 |> Value.meet (Bound.lte 150));
       wideNotInNarrow =
-        (Bound.gte 0 |> Value.meet (Bound.lte 150))
+        Bound.gte 0
+        |> Value.meet (Bound.lte 150)
         |> test.notFits (Bound.gte 0 |> Value.meet (Bound.lte 100));
     };
 
@@ -544,38 +553,38 @@ std.test.suite {
         }
         |> test.notFits { a = 1; };
       meetOpenAttrs =
-        (
-          open { a = std.Integer; }
-          |> Value.meet (open {
-            b = std.String;
-          })
-        )
+
+        open { a = std.Integer; }
+        |> Value.meet (open {
+          b = std.String;
+        })
+
         |> test.equiv (open {
           a = std.Integer;
           b = std.String;
         });
       meetClosedAndOpenCloses =
-        (
-          {
-            a = std.Integer;
-          }
-          |> Value.meet (open {
-            a = Bound.gt 0;
-          })
-        )
+
+        {
+          a = std.Integer;
+        }
+        |> Value.meet (open {
+          a = Bound.gt 0;
+        })
+
         |> test.equiv { a = Bound.gt 0; };
       meetClosedMissingFieldNever =
-        ({ a = std.Integer; } |> Value.meet { b = std.Integer; }) |> test.equiv std.Never;
+        { a = std.Integer; } |> Value.meet { b = std.Integer; } |> test.equiv std.Never;
       meetOptionalDropsNever =
-        (
-          Value.Attrs {
-            optional = {
-              a = std.Integer;
-            };
-            rest = std.Any;
-          }
-          |> Value.meet { }
-        )
+
+        Value.Attrs {
+          optional = {
+            a = std.Integer;
+          };
+          rest = std.Any;
+        }
+        |> Value.meet { }
+
         |> test.equiv { };
     };
 
@@ -644,13 +653,13 @@ std.test.suite {
         |> test.fits (std.List.NonEmpty std.Integer);
       nonEmptyInList = std.List.NonEmpty std.Integer |> test.fits (std.List std.Integer);
       meetListAndTuple =
-        (
-          std.List std.Integer
-          |> Value.meet [
-            Number
-            (Bound.gt 0)
-          ]
-        )
+
+        std.List std.Integer
+        |> Value.meet [
+          Number
+          (Bound.gt 0)
+        ]
+
         |> test.equiv [
           std.Integer
           (Bound.gt 0)

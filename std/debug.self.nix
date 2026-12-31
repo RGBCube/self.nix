@@ -6,26 +6,26 @@ std.document ''
   self:
   std.test.suite {
     inspectAnnotatesProvenance =
-      (
-        (std.evaluate (
-          std.object (root: {
-            base = {
-              inherited = 1;
-              overridden = 10;
-              resent = 100;
-            };
-            child = {
-              base- = root.base;
-              own = 2;
-              overridden = 20;
-              resent = std.resend (prev: prev + 5);
-              fn = value: value + 1;
-              broken = throw "boom";
-            };
-          })
-        )).child
-        |> self.inspect
-      )
+
+      (std.evaluate (
+        std.object (root: {
+          base = {
+            inherited = 1;
+            overridden = 10;
+            resent = 100;
+          };
+          child = {
+            base- = root.base;
+            own = 2;
+            overridden = 20;
+            resent = std.resend (prev: prev + 5);
+            fn = value: value + 1;
+            broken = throw "boom";
+          };
+        })
+      )).child
+      |> self.inspect
+
       |> std.test.eq {
         broken = "<error>";
         fn = "<function>";
@@ -36,53 +36,53 @@ std.document ''
       };
 
     inspectShowsAmbiguousParents =
-      (
-        (std.evaluate (
-          std.object (root: {
-            first = {
-              value = 1;
-            };
-            second = {
-              value = 2;
-            };
-            ambiguous = {
-              first- = root.first;
-              second- = root.second;
-            };
-          })
-        )).ambiguous
-        |> self.inspect
-      )
+
+      (std.evaluate (
+        std.object (root: {
+          first = {
+            value = 1;
+          };
+          second = {
+            value = 2;
+          };
+          ambiguous = {
+            first- = root.first;
+            second- = root.second;
+          };
+        })
+      )).ambiguous
+      |> self.inspect
+
       |> std.test.eq {
         "value (inherited from .first, .second)" = "<error>";
       };
 
     inspectFallsBackToParentSlotNameForLocalRoot =
-      (
-        std.evaluate {
-          base- = std.evaluate {
-            inherited = 1;
-          };
-          own = 2;
-        }
-        |> self.inspect
-      )
+
+      std.evaluate {
+        base- = std.evaluate {
+          inherited = 1;
+        };
+        own = 2;
+      }
+      |> self.inspect
+
       |> std.test.eq {
         "inherited (inherited from base-)" = 1;
         own = 2;
       };
 
     inspectTruncatesWithHint =
-      (
-        {
-          level1 = {
-            level2 = {
-              leaf = 1;
-            };
+
+      {
+        level1 = {
+          level2 = {
+            leaf = 1;
           };
-        }
-        |> self.inspect.withDepth 1
-      )
+        };
+      }
+      |> self.inspect.withDepth 1
+
       |> std.test.eq {
         level1 = "<depth 1 reached; override with std.debug.inspect.withDepth <depth>>";
       };
@@ -91,42 +91,42 @@ std.document ''
       let
         inspected = std.Integer.Sum |> self.inspect.withDepth 2;
       in
-      (
-        inspected."empty (overrides .std.Reducible)" == 0
-        &&
-          inspected."Dual (inherited from .std.Reducible)"."Dual (inherited from .std.Reducible)"
-          == "<depth 2 reached; override with std.debug.inspect.withDepth <depth>>"
-      )
+
+      inspected."empty (overrides .std.Reducible)" == 0
+      &&
+        inspected."Dual (inherited from .std.Reducible)"."Dual (inherited from .std.Reducible)"
+        == "<depth 2 reached; override with std.debug.inspect.withDepth <depth>>"
+
       |> std.test.ok;
 
     inspectHandlesAbstractPrototypes =
-      (
-        (std.Filesystem.File |> self.inspect).readTrimmed == "<error>"
-        && (std.Optic |> self.inspect.withDepth 2)."invert (inherited from prototype-)" == "<error>"
-      )
+
+      (std.Filesystem.File |> self.inspect).readTrimmed == "<error>"
+      && (std.Optic |> self.inspect.withDepth 2)."invert (inherited from prototype-)" == "<error>"
+
       |> std.test.ok;
 
     inspectNegativeDepthThrows = std.test.throws ({ a = 1; } |> self.inspect.withDepth (-1));
 
     inspectFormatsStructuredFunctionAndDerivation =
-      (
-        {
-          structured =
-            {
-              alpha,
-              beta ? 1,
-            }:
-            alpha + beta;
-          callable = std.callable (value: value);
-          drv = {
-            type = "derivation";
-            name = "hello-1.0";
-          };
-          emptyAttrs = { };
-          emptyList = [ ];
-        }
-        |> self.inspect.withDepth 1
-      )
+
+      {
+        structured =
+          {
+            alpha,
+            beta ? 1,
+          }:
+          alpha + beta;
+        callable = std.callable (value: value);
+        drv = {
+          type = "derivation";
+          name = "hello-1.0";
+        };
+        emptyAttrs = { };
+        emptyList = [ ];
+      }
+      |> self.inspect.withDepth 1
+
       |> std.test.eq {
         callable = "<function>";
         drv = "<derivation hello-1.0>";
@@ -136,18 +136,18 @@ std.document ''
       };
 
     conditionalTracesAndWarningsAreNoOpsWhenInactive =
-      (
-        (42 |> self.traceIf false "silent") == 42
-        && (42 |> self.warnIf false "silent") == 42
-        && (42 |> self.warnIfNot true "silent") == 42
-        && (42 |> self.warnAll [ ]) == 42
-        && (self.trace |> std.Value.lte std.Function)
-        && (self.traceVal |> std.Value.lte std.Function)
-        && (self.traceWith |> std.Value.lte std.Function)
-        && (self.traceInspect |> std.Value.lte std.Function)
-        && (self.traceCall |> std.Value.lte std.Function)
-        && (self.warn |> std.Value.lte std.Function)
-      )
+
+      (42 |> self.traceIf false "silent") == 42
+      && (42 |> self.warnIf false "silent") == 42
+      && (42 |> self.warnIfNot true "silent") == 42
+      && (42 |> self.warnAll [ ]) == 42
+      && (self.trace |> std.Value.lte std.Function)
+      && (self.traceVal |> std.Value.lte std.Function)
+      && (self.traceWith |> std.Value.lte std.Function)
+      && (self.traceInspect |> std.Value.lte std.Function)
+      && (self.traceCall |> std.Value.lte std.Function)
+      && (self.warn |> std.Value.lte std.Function)
+
       |> std.test.ok;
   }
   <| {
@@ -166,7 +166,7 @@ std.document ''
                 let
                   isFunctorOnly =
                     attrs:
-                    (attrs ? __functor)
+                    attrs ? __functor
                     && (attrs |> std.Attrs.keys |> std.List.all (key: key == "__functor" || key == "__functionArgs"));
 
                   formatFunction =
@@ -186,11 +186,11 @@ std.document ''
 
                   annotateKey =
                     slot: key:
-                    if (slot ? inherited) && !std.List.isEmpty slot.inherited then
+                    if slot ? inherited && !std.List.isEmpty slot.inherited then
                       "${key} (inherited from ${slot.inherited |> std.String.join ", "})"
-                    else if (slot ? resent) && !std.List.isEmpty slot.resent then
+                    else if slot ? resent && !std.List.isEmpty slot.resent then
                       "${key} (resent from ${slot.resent |> std.String.join ", "})"
-                    else if (slot ? overrides) && !std.List.isEmpty slot.overrides then
+                    else if slot ? overrides && !std.List.isEmpty slot.overrides then
                       "${key} (overrides ${slot.overrides |> std.String.join ", "})"
                     else
                       key;
@@ -212,7 +212,7 @@ std.document ''
                             if std.__builtins.isFunction raw then
                               formatFunction raw
                             else if std.__builtins.isAttrs raw then
-                              if !(raw ? __tag) && std.isAtom raw && (raw |> std.Value.lte org.nixos.nix.Derivation) then
+                              if !raw ? __tag && std.isAtom raw && (raw |> std.Value.lte org.nixos.nix.Derivation) then
                                 "<derivation ${raw.name or "unnamed"}>"
                               else if isFunctorOnly raw then
                                 formatFunction raw

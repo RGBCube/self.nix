@@ -57,17 +57,18 @@ std.document ''
         ];
       };
       unfoldCountdown =
-        (
-          3
-          |> self.unfold (
-            count:
-            (count |> std.Integer.gt 0)
-            |> std.Bool.thenSome {
-              value = count;
-              next = count |> std.Integer.sub 1;
-            }
-          )
+
+        3
+        |> self.unfold (
+          count:
+          count
+          |> std.Integer.gt 0
+          |> std.Bool.thenSome {
+            value = count;
+            next = count |> std.Integer.sub 1;
+          }
         )
+
         |> std.test.eq [
           3
           2
@@ -77,28 +78,28 @@ std.document ''
         let
           ListInteger = self std.Integer;
         in
-        (
-          [
-            3
-            1
-            2
-          ]
-          |> ListInteger.sort
-        )
+
+        [
+          3
+          1
+          2
+        ]
+        |> ListInteger.sort
+
         |> std.test.eq [
           1
           2
           3
         ];
       traverseOption =
-        (
-          [
-            1
-            2
-            3
-          ]
-          |> self.traverse std.Option (value: std.Option.Some (value |> std.Integer.mul 2))
-        )
+
+        [
+          1
+          2
+          3
+        ]
+        |> self.traverse std.Option (value: std.Option.Some (value |> std.Integer.mul 2))
+
         |> std.test.eq (
           std.Option.Some [
             2
@@ -115,15 +116,15 @@ std.document ''
             else
               std.Validation.Invalid [ "non-pos:${std.Integer.toString value}" ];
         in
-        (
-          [
-            1
-            (-2)
-            3
-            0
-          ]
-          |> self.traverse std.Validation checkPositive
-        )
+
+        [
+          1
+          (-2)
+          3
+          0
+        ]
+        |> self.traverse std.Validation checkPositive
+
         |> std.test.eq (
           std.Validation.Invalid [
             "non-pos:-2"
@@ -131,86 +132,86 @@ std.document ''
           ]
         );
       slicing =
-        (
-          [
-            0
-            1
-            2
-            3
-            4
-          ]
-          |> self.slice 1 4
-        )
+
+        [
+          0
+          1
+          2
+          3
+          4
+        ]
+        |> self.slice 1 4
+
         |> std.test.eq [
           1
           2
           3
         ];
       takeDropWhile =
-        (
-          [
-            1
-            2
-            5
-            2
-          ]
-          |> self.takeWhile (std.Integer.lt 4)
-        )
+
+        [
+          1
+          2
+          5
+          2
+        ]
+        |> self.takeWhile (std.Integer.lt 4)
+
         |> std.test.eq [
           1
           2
         ];
       deduplicate =
-        (
-          [
-            1
-            1
-            2
-            2
-            2
-            1
-          ]
-          |> self.deduplicate
-        )
+
+        [
+          1
+          1
+          2
+          2
+          2
+          1
+        ]
+        |> self.deduplicate
+
         |> std.test.eq [
           1
           2
           1
         ];
       uniqueBy =
-        (
-          [
-            {
-              key = 1;
-              value = "a";
-            }
-            {
-              key = 2;
-              value = "b";
-            }
-            {
-              key = 1;
-              value = "c";
-            }
-          ]
-          |> self.uniqueBy (std.Integer.by (entry: entry.key)).eq
-          |> self.map (entry: entry.value)
-        )
+
+        [
+          {
+            key = 1;
+            value = "a";
+          }
+          {
+            key = 2;
+            value = "b";
+          }
+          {
+            key = 1;
+            value = "c";
+          }
+        ]
+        |> self.uniqueBy (std.Integer.by (entry: entry.key)).eq
+        |> self.map (entry: entry.value)
+
         |> std.test.eq [
           "a"
           "b"
         ];
       chunk =
-        (
-          [
-            1
-            2
-            3
-            4
-            5
-          ]
-          |> self.chunk 2
-        )
+
+        [
+          1
+          2
+          3
+          4
+          5
+        ]
+        |> self.chunk 2
+
         |> std.test.eq [
           [
             1
@@ -223,22 +224,24 @@ std.document ''
           [ 5 ]
         ];
       pushFrontBack =
-        ([ 2 ] |> self.pushFront 1 |> self.pushBack 3)
+        [ 2 ]
+        |> self.pushFront 1
+        |> self.pushBack 3
         |> std.test.eq [
           1
           2
           3
         ];
       window =
-        (
-          [
-            1
-            2
-            3
-            4
-          ]
-          |> self.window 2
-        )
+
+        [
+          1
+          2
+          3
+          4
+        ]
+        |> self.window 2
+
         |> std.test.eq [
           [
             1
@@ -254,17 +257,17 @@ std.document ''
           ]
         ];
       zipUnzip =
-        (
-          [
-            1
-            2
-          ]
-          |> self.zip [
-            "a"
-            "b"
-          ]
-          |> self.unzip
-        )
+
+        [
+          1
+          2
+        ]
+        |> self.zip [
+          "a"
+          "b"
+        ]
+        |> self.unzip
+
         |> std.test.eq {
           fst = [
             1
@@ -276,24 +279,24 @@ std.document ''
           ];
         };
       groupByKeys =
-        (
-          [
-            {
-              kind = "a";
-              value = 1;
-            }
-            {
-              kind = "b";
-              value = 2;
-            }
-            {
-              kind = "a";
-              value = 3;
-            }
-          ]
-          |> self.groupBy ({ kind, ... }: kind)
-          |> std.Attrs.map (self.map ({ value, ... }: value))
-        )
+
+        [
+          {
+            kind = "a";
+            value = 1;
+          }
+          {
+            kind = "b";
+            value = 2;
+          }
+          {
+            kind = "a";
+            value = 3;
+          }
+        ]
+        |> self.groupBy ({ kind, ... }: kind)
+        |> std.Attrs.map (self.map ({ value, ... }: value))
+
         |> std.test.eq {
           a = [
             1
@@ -316,11 +319,11 @@ std.document ''
             d = [ ];
           };
         in
-        (
-          [ "a" ]
-          |> self.closure (node: graph |> std.Attrs.get node |> std.Option.unwrapOr self.empty)
-          |> self.sort
-        )
+
+        [ "a" ]
+        |> self.closure (node: graph |> std.Attrs.get node |> std.Option.unwrapOr self.empty)
+        |> self.sort
+
         |> std.test.eq [
           "a"
           "b"
@@ -328,23 +331,23 @@ std.document ''
           "d"
         ];
       closureByCustomKey =
-        (
-          [
-            {
-              id = 1;
-              deps = [ 2 ];
-            }
-          ]
-          |> self.closureBy ({ id, ... }: id) (
-            { deps, ... }:
-            deps
-            |> self.map (dep: {
-              id = dep;
-              deps = if dep |> std.Integer.lt 3 then [ (dep + 1) ] else [ 1 ];
-            })
-          )
-          |> self.map ({ id, ... }: id)
+
+        [
+          {
+            id = 1;
+            deps = [ 2 ];
+          }
+        ]
+        |> self.closureBy ({ id, ... }: id) (
+          { deps, ... }:
+          deps
+          |> self.map (dep: {
+            id = dep;
+            deps = if dep |> std.Integer.lt 3 then [ (dep + 1) ] else [ 1 ];
+          })
         )
+        |> self.map ({ id, ... }: id)
+
         |> std.test.eq [
           1
           2
@@ -352,7 +355,7 @@ std.document ''
         ];
     };
   }
-  <| (
+  <|
     std.Value.Parameterized (List: List std.Any) (type: std.Value.List { tail = type; })
     // {
       reducible- = std.Reducible;
@@ -409,7 +412,7 @@ std.document ''
         );
 
       unique = self.fold self.empty (
-        acc: item: (acc |> self.contains item) |> std.Bool.branch acc (acc |> self.append [ item ])
+        acc: item: acc |> self.contains item |> std.Bool.branch acc (acc |> self.append [ item ])
       );
 
       minBy =
@@ -465,7 +468,9 @@ std.document ''
 
       get =
         index: list:
-        ((index |> std.Integer.gte 0) |> std.Bool.and (index |> std.Integer.lt (self.length list)))
+        index
+        |> std.Integer.gte 0
+        |> std.Bool.and (index |> std.Integer.lt (self.length list))
         |> std.Bool.thenSome (std.__builtins.elemAt list index);
 
       itoList =
@@ -561,7 +566,7 @@ std.document ''
       range =
         start: end:
         self.generate (index: start |> std.Integer.add index) (
-          (end |> std.Integer.sub start) |> std.Integer.max 0
+          end |> std.Integer.sub start |> std.Integer.max 0
         );
 
       pushFront = value: list: [ value ] |> self.append list;
@@ -579,7 +584,7 @@ std.document ''
         list
         |> self.update index fn
         |> std.throwIf (
-          (index |> std.Integer.lt 0) |> std.Bool.or (index |> std.Integer.gte (self.length list))
+          index |> std.Integer.lt 0 |> std.Bool.or (index |> std.Integer.gte (self.length list))
         ) "std.List.update': index ${std.Integer.toString index} out of bounds";
 
       groupBy = std.document "Groups elements into an attrset of lists keyed by `key : item -> String`." std.__builtins.groupBy;
@@ -675,13 +680,21 @@ std.document ''
 
       chunk =
         size: list:
-        (size |> std.Integer.lte 0)
+        size
+        |> std.Integer.lte 0
         |> std.Bool.branch self.empty (
-          self.generate (
-            index:
-            list
-            |> self.slice (index |> std.Integer.mul size) ((index |> std.Integer.add 1) |> std.Integer.mul size)
-          ) ((self.length list |> std.Integer.add size |> std.Integer.sub 1) |> std.Integer.div' size)
+          self.generate
+            (
+              index:
+              list
+              |> self.slice (index |> std.Integer.mul size) (index |> std.Integer.add 1 |> std.Integer.mul size)
+            )
+            (
+              self.length list
+              |> std.Integer.add size
+              |> std.Integer.sub 1
+              |> std.Integer.div' size
+            )
         );
 
       chunk' =
@@ -692,7 +705,9 @@ std.document ''
 
       window =
         size: list:
-        ((size |> std.Integer.lte 0) |> std.Bool.or (self.length list |> std.Integer.lt size))
+        size
+        |> std.Integer.lte 0
+        |> std.Bool.or (self.length list |> std.Integer.lt size)
         |> std.Bool.branch self.empty (
           self.generate (index: list |> self.slice index (index |> std.Integer.add size)) (
             self.length list |> std.Integer.sub size |> std.Integer.add 1
@@ -705,5 +720,5 @@ std.document ''
         |> self.window size
         |> std.throwIf (size |> std.Integer.lte 0) "std.List.window': size must be > 0";
     }
-  )
+
 )

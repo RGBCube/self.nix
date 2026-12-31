@@ -17,13 +17,14 @@
             identity =
               self.values
               |> std.test.forAll "std.Producer.identity" (
-                value: (value |> self.target.map std.Function.id) |> std.cmp.eq value
+                value: value |> self.target.map std.Function.id |> std.cmp.eq value
               );
             composition =
               self.values
               |> std.test.forAll "std.Producer.composition" (
                 value:
-                (value |> self.target.map (std.Function.compose self.fn1 self.fn2))
+                value
+                |> self.target.map (std.Function.compose self.fn1 self.fn2)
                 |> std.cmp.eq (value |> self.target.map self.fn2 |> self.target.map self.fn1)
               );
           };
@@ -48,7 +49,7 @@
         std.object (self: {
           spec- = std.test.Spec;
           inputs = std.Value.abstract std.List;
-          observe = consumer: input: consumer input;
+          observe = std.Function.id;
           __sameOn =
             inputs: left: right:
             inputs |> std.List.all (input: self.observe left input == self.observe right input);
@@ -88,7 +89,7 @@
         std.object (self: {
           spec- = std.test.Spec;
           inputs = std.Value.abstract std.List;
-          observe = adapter: input: adapter input;
+          observe = std.Function.id;
           __sameOn =
             inputs: left: right:
             inputs |> std.List.all (input: self.observe left input == self.observe right input);

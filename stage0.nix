@@ -2,7 +2,7 @@ directory:
 (
   lobby:
   let
-    lobby' = lobby (builtins.mapAttrs (key: _: lobby'.${key}) (builtins.functionArgs lobby));
+    lobby' = lobby (builtins.functionArgs lobby |> builtins.mapAttrs (key: _: lobby'.${key}));
   in
   lobby'.std.kernel.evaluate (
     lobby'.std.kernel.discover directory |> lobby'.std.kernel.expression.merge { stage0- = lobby'; }
@@ -52,8 +52,7 @@ directory:
         };
         mapOr =
           default: fn: option:
-          ((option ? __tag) && option.__tag == "std.Option.Some")
-          |> std.Bool.branch (fn option.__value) default;
+          option ? __tag && option.__tag == "std.Option.Some" |> std.Bool.branch (fn option.__value) default;
         expect' = message: std.Option.mapOr (throw message) std.Function.id;
         unwrap' = std.Option.expect' "std.Option.unwrap': called on None";
         unwrapOr = default: std.Option.mapOr default std.Function.id;
@@ -132,7 +131,7 @@ directory:
         map = fn: builtins.mapAttrs (_: fn);
         imap = builtins.mapAttrs;
         containsKey = key: attrs: attrs ? ${key};
-        get = key: attrs: (attrs ? ${key}) |> std.Bool.thenSome attrs.${key};
+        get = key: attrs: attrs ? ${key} |> std.Bool.thenSome attrs.${key};
         fromKeys =
           fn: keys:
           keys
@@ -177,10 +176,10 @@ directory:
             textLength = std.String.length text;
             suffixLength = std.String.length suffix;
           in
-          (
-            textLength >= suffixLength
-            && builtins.substring (textLength - suffixLength) suffixLength text == suffix
-          )
+
+          textLength >= suffixLength
+          && builtins.substring (textLength - suffixLength) suffixLength text == suffix
+
           |> std.Bool.thenSome (builtins.substring 0 (textLength - suffixLength) text);
         split =
           let
@@ -207,7 +206,7 @@ directory:
               |> std.String.join "";
           in
           separator: text:
-          (separator == "")
+          separator == ""
           |> std.Bool.branch (chars text) (
             builtins.split (escapeRegex separator) text |> std.List.filter builtins.isString
           );
@@ -232,7 +231,7 @@ directory:
             {
               ${label} =
                 candidate:
-                (candidate == challenge)
+                candidate == challenge
                 |> std.Bool.branch {
                   inherit response payload;
                 } (throw error);
@@ -245,7 +244,7 @@ directory:
             |> std.Bool.branch (
               org.nixos.nix.eval.try (box challenge)
               |> std.Option.filter (
-                result: builtins.isAttrs result && (result ? response) && result.response == response
+                result: builtins.isAttrs result && result ? response && result.response == response
               )
               |> std.Option.map ({ payload, ... }: payload)
             ) std.Option.None;
@@ -268,13 +267,13 @@ directory:
             empty = std.kernel.expression.make "empty" { };
             object =
               fn:
-              if (fn ? __self) && fn.__self == "object" then
+              if fn ? __self && fn.__self == "object" then
                 fn
               else
                 std.kernel.expression.make "object" { inherit fn; };
             module =
               fn:
-              if (fn ? __self) && fn.__self == "module" then
+              if fn ? __self && fn.__self == "module" then
                 fn
               else
                 std.kernel.expression.make "module" { inherit fn; };
@@ -292,7 +291,7 @@ directory:
           implicitAtoms = {
             evaluated = std.kernel.isObject;
             tag = std.Attrs.containsKey "__tag";
-            derivation = attrs: builtins.isAttrs attrs && (attrs ? type) && attrs.type == "derivation";
+            derivation = attrs: builtins.isAttrs attrs && attrs ? type && attrs.type == "derivation";
           };
 
           isObject = value: unsealMirror value |> std.Option.mapOr false (std.Function.const true);
@@ -309,7 +308,7 @@ directory:
               layers:
               layers
               |> std.List.filterMap (
-                { body, ... }: (body.kind == "attrs") |> std.Bool.thenSome (body.value |> std.Attrs.keys)
+                { body, ... }: body.kind == "attrs" |> std.Bool.thenSome (body.value |> std.Attrs.keys)
               )
               |> std.List.flatten
               |> std.List.unique;
@@ -419,7 +418,7 @@ directory:
               if std.List.isEmpty extraMetadata || std.List.isEmpty entries then
                 entries
               else
-                [ ((std.List.head' entries) // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
+                [ (std.List.head' entries // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
                 ++ std.List.tail' entries;
 
             flatten =
@@ -458,7 +457,7 @@ directory:
                     (entry (
                       std.kernel.definition.body.atom (
                         std.Function.fix (
-                          unwrap: inner: if (inner ? __self) && inner.__self == "atom" then unwrap inner.value else inner
+                          unwrap: inner: if inner ? __self && inner.__self == "atom" then unwrap inner.value else inner
                         ) value.value
                       )
                     ))
@@ -469,10 +468,10 @@ directory:
                         inherit parentDepth source;
                       };
                     in
-                    (
-                      (value.fst |> std.kernel.definition.flatten next)
-                      ++ (value.snd |> std.kernel.definition.flatten next)
-                    )
+
+                    (value.fst |> std.kernel.definition.flatten next)
+                    ++ (value.snd |> std.kernel.definition.flatten next)
+
                     |> std.kernel.definition.attachMetadata metadata;
                   metadata =
                     value.value
@@ -625,7 +624,7 @@ directory:
                             source =
                               targetMirror
                               |> std.Option.flatMap (
-                                { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
+                                { path, ... }: !std.List.isEmpty path |> std.Bool.thenSome (std.kernel.slot.renderPath path)
                               )
                               |> std.Option.unwrapOr name;
                             entries = subtree.expanded;
@@ -831,7 +830,7 @@ directory:
                   provenance
                   // (isChild |> std.Bool.thenAttrs { child = true; })
                   // (
-                    (!std.List.isEmpty metadataDefinitions)
+                    !std.List.isEmpty metadataDefinitions
                     |> std.Bool.thenAttrs {
                       metadata = evaluateMetadata (
                         path
@@ -852,14 +851,14 @@ directory:
                   (
                     unsealMirror resolved.target
                     |> std.Option.flatMap (
-                      { path, ... }: (!std.List.isEmpty path) |> std.Bool.thenSome (std.kernel.slot.renderPath path)
+                      { path, ... }: !std.List.isEmpty path |> std.Bool.thenSome (std.kernel.slot.renderPath path)
                     )
                     |> std.Option.mapOr { } (target: {
                       inherit target;
                     })
                   )
                   // (
-                    (!std.List.isEmpty metadataDefinitions)
+                    !std.List.isEmpty metadataDefinitions
                     |> std.Bool.thenAttrs {
                       metadata = evaluateMetadata (
                         path
@@ -934,12 +933,12 @@ directory:
               |> std.List.flatMap (
                 name:
                 (
-                  !(std.List.contains name [
+                  !std.List.contains name [
                     "true"
                     "false"
                     "null"
                     "throw"
-                  ])
+                  ]
                   |> std.Bool.branch [
                     {
                       inherit name;
@@ -957,7 +956,7 @@ directory:
               |> std.Attrs.fromEntries
             )
             // {
-              __sub = left: right: (left == 0) |> std.Bool.branch (builtins.sub 0 right) (deny "-");
+              __sub = left: right: left == 0 |> std.Bool.branch (builtins.sub 0 right) (deny "-");
             }
           );
 
@@ -1018,8 +1017,8 @@ directory:
                 {
                   entries,
                   load,
-                  onDirectory ? (_: std.Function.id),
-                  onFile ? (_: std.Function.id),
+                  onDirectory ? _: std.Function.id,
+                  onFile ? _: std.Function.id,
                 }:
                 std.Function.fix (
                   walk: prefix: directory:
@@ -1057,7 +1056,7 @@ directory:
                   )
                   |> (
                     definitions:
-                    (!std.List.isEmpty definitions)
+                    !std.List.isEmpty definitions
                     |> std.Bool.thenSome (
                       definitions
                       |> std.List.fold std.kernel.expression.empty (acc: item: acc |> std.kernel.expression.merge item)

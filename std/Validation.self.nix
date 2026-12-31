@@ -22,7 +22,7 @@ std.document ''
     lifted2 = self.Valid (std.Integer.mul 3);
 
     cases = {
-      diamondFunctorVoid = (self.Valid 42 |> self.void) |> std.test.eq (self.Valid std.Unit);
+      diamondFunctorVoid = self.Valid 42 |> self.void |> std.test.eq (self.Valid std.Unit);
       accumulatesAllErrors =
         let
           checkPort =
@@ -34,11 +34,11 @@ std.document ''
           checkHost =
             host: if !std.String.isEmpty host then self.Valid host else self.Invalid [ "empty host" ];
         in
-        (
-          self.pure (host: port: { inherit host port; })
-          |> self.apply (checkHost "")
-          |> self.apply (checkPort 99999)
-        )
+
+        self.pure (host: port: { inherit host port; })
+        |> self.apply (checkHost "")
+        |> self.apply (checkPort 99999)
+
         |> std.test.eq (
           self.Invalid [
             "empty host"
@@ -46,11 +46,11 @@ std.document ''
           ]
         );
       succeedsWhenAllValid =
-        (
-          self.pure (host: port: { inherit host port; })
-          |> self.apply (self.Valid "localhost")
-          |> self.apply (self.Valid 8080)
-        )
+
+        self.pure (host: port: { inherit host port; })
+        |> self.apply (self.Valid "localhost")
+        |> self.apply (self.Valid 8080)
+
         |> std.test.eq (
           self.Valid {
             host = "localhost";
@@ -61,27 +61,28 @@ std.document ''
         let
           stringValidation = self std.String;
         in
-        (stringValidation.Invalid "a;" |> stringValidation.apply (stringValidation.Invalid "b"))
+        stringValidation.Invalid "a;"
+        |> stringValidation.apply (stringValidation.Invalid "b")
         |> std.test.eq (stringValidation.Invalid "a;b");
       conversionsAndUnwrap =
-        (
-          (self.Valid 4 |> self.toOption) == std.Option.Some 4
-          && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
-          && (self.Invalid [ "e" ] |> self.toOptionInvalid) == std.Option.Some [ "e" ]
-          && (self.Valid 4 |> self.toOptionInvalid) == std.Option.None
-          && (self.Invalid [ "e" ] |> self.toListInvalid) == [ [ "e" ] ]
-          && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
-          && (self.Valid 4 |> self.unwrapInvalidOr [ "d" ]) == [ "d" ]
-          && (self.Valid 4 |> self.unwrap') == 4
-          && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
-          && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
-          && (self.Valid 4 |> self.mapOr 0 (std.Integer.mul 2)) == 8
-          && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
-          && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
-          && (self.Valid 4 |> self.allInvalid (std.Function.const false))
-          && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
-          && (self.Valid 4 |> self.swap) == self.Invalid 4
-        )
+
+        (self.Valid 4 |> self.toOption) == std.Option.Some 4
+        && (self.Invalid [ "e" ] |> self.toOption) == std.Option.None
+        && (self.Invalid [ "e" ] |> self.toOptionInvalid) == std.Option.Some [ "e" ]
+        && (self.Valid 4 |> self.toOptionInvalid) == std.Option.None
+        && (self.Invalid [ "e" ] |> self.toListInvalid) == [ [ "e" ] ]
+        && (self.Invalid [ "e" ] |> self.unwrapOr 9) == 9
+        && (self.Valid 4 |> self.unwrapInvalidOr [ "d" ]) == [ "d" ]
+        && (self.Valid 4 |> self.unwrap') == 4
+        && (self.Invalid [ "e" ] |> self.unwrapInvalid') == [ "e" ]
+        && (self.Invalid [ "e" ] |> self.expectInvalid' "boom") == [ "e" ]
+        && (self.Valid 4 |> self.mapOr 0 (std.Integer.mul 2)) == 8
+        && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
+        && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
+        && (self.Valid 4 |> self.allInvalid (std.Function.const false))
+        && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
+        && (self.Valid 4 |> self.swap) == self.Invalid 4
+
         |> std.test.ok;
     };
   }

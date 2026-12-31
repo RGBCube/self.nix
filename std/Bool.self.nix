@@ -31,36 +31,37 @@ std.document ''
           true
         ];
       };
-      toStringTrue = (true |> self.toString) |> std.test.eq "true";
-      toStringFalse = (false |> self.toString) |> std.test.eq "false";
-      branchTrue = (true |> self.branch "yes" "no") |> std.test.eq "yes";
-      branchFalse = (false |> self.branch "yes" "no") |> std.test.eq "no";
+      toStringTrue = true |> self.toString |> std.test.eq "true";
+      toStringFalse = false |> self.toString |> std.test.eq "false";
+      branchTrue = true |> self.branch "yes" "no" |> std.test.eq "yes";
+      branchFalse = false |> self.branch "yes" "no" |> std.test.eq "no";
       matchTrue =
-        (
-          true
-          |> self.match {
-            true = "yes";
-            false = throw "lazy";
-          }
-        )
+
+        true
+        |> self.match {
+          true = "yes";
+          false = throw "lazy";
+        }
+
         |> std.test.eq "yes";
       matchFalse =
-        (
-          false
-          |> self.match {
-            true = throw "lazy";
-            false = "no";
-          }
-        )
+
+        false
+        |> self.match {
+          true = throw "lazy";
+          false = "no";
+        }
+
         |> std.test.eq "no";
-      andOr = ((true |> self.and false) == false && (false |> self.or true) == true) |> std.test.ok;
-      thenStringTrue = (true |> self.thenString "hi") |> std.test.eq "hi";
-      thenStringFalse = (false |> self.thenString "hi") |> std.test.eq "";
-      thenSome = (true |> self.thenSome 7) |> std.test.eq (std.Option.Some 7);
-      thenList = (false |> self.thenList 7) |> std.test.eq std.List.empty;
-      thenAttrs = (true |> self.thenAttrs { a = 1; }) |> std.test.eq { a = 1; };
+      andOr = (true |> self.and false) == false && (false |> self.or true) == true |> std.test.ok;
+      thenStringTrue = true |> self.thenString "hi" |> std.test.eq "hi";
+      thenStringFalse = false |> self.thenString "hi" |> std.test.eq "";
+      thenSome = true |> self.thenSome 7 |> std.test.eq (std.Option.Some 7);
+      thenList = false |> self.thenList 7 |> std.test.eq std.List.empty;
+      thenAttrs = true |> self.thenAttrs { a = 1; } |> std.test.eq { a = 1; };
       stepRange =
-        (self.minBound |> self.range self.maxBound)
+        self.minBound
+        |> self.range self.maxBound
         |> std.test.eq [
           false
           true

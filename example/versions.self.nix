@@ -27,7 +27,8 @@ std.object (
   self:
   std.test.suite {
     sorted =
-      (self.sorted |> std.List.map org.semver.Version.format)
+      self.sorted
+      |> std.List.map org.semver.Version.format
       |> std.test.eq [
         "0.9.0"
         "1.2.1"
@@ -35,9 +36,10 @@ std.object (
         "1.10.0"
       ];
     latest =
-      (self.latest |> std.Option.map org.semver.Version.format) |> std.test.eq (std.Option.Some "1.10.0");
+      self.latest |> std.Option.map org.semver.Version.format |> std.test.eq (std.Option.Some "1.10.0");
     patches =
-      (self.patches |> std.List.map org.semver.Version.format)
+      self.patches
+      |> std.List.map org.semver.Version.format
       |> std.test.eq [
         "1.2.1"
         "1.2.2"

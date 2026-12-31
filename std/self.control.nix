@@ -18,37 +18,40 @@
             identity =
               self.values
               |> std.test.forAll "std.Applicable.identity" (
-                wrapped: (self.target.pure std.Function.id |> self.target.apply wrapped) |> std.cmp.eq wrapped
+                wrapped: self.target.pure std.Function.id |> self.target.apply wrapped |> std.cmp.eq wrapped
               );
             homomorphism =
-              (
-                (self.target.pure self.fn1 |> self.target.apply (self.target.pure self.sample))
-                |> std.cmp.eq (self.target.pure (self.fn1 self.sample))
-              )
+
+              self.target.pure self.fn1
+              |> self.target.apply (self.target.pure self.sample)
+              |> std.cmp.eq (self.target.pure (self.fn1 self.sample))
+
               |> std.test.ok;
             interchange =
-              (
-                (self.lifted1 |> self.target.apply (self.target.pure self.sample))
-                |> std.cmp.eq (self.target.pure (fn: fn self.sample) |> self.target.apply self.lifted1)
-              )
+
+              self.lifted1
+              |> self.target.apply (self.target.pure self.sample)
+              |> std.cmp.eq (self.target.pure (fn: fn self.sample) |> self.target.apply self.lifted1)
+
               |> std.test.ok;
             composition =
               self.values
               |> std.test.forAll "std.Applicable.composition" (
                 wrapped:
-                (
-                  self.target.pure std.Function.compose
-                  |> self.target.apply self.lifted1
-                  |> self.target.apply self.lifted2
-                  |> self.target.apply wrapped
-                )
+
+                self.target.pure std.Function.compose
+                |> self.target.apply self.lifted1
+                |> self.target.apply self.lifted2
+                |> self.target.apply wrapped
+
                 |> std.cmp.eq (self.lifted1 |> self.target.apply (self.lifted2 |> self.target.apply wrapped))
               );
             producerConsistency =
               self.values
               |> std.test.forAll "std.Applicable.producerConsistency" (
                 wrapped:
-                (wrapped |> self.target.map self.fn1)
+                wrapped
+                |> self.target.map self.fn1
                 |> std.cmp.eq (self.target.pure self.fn1 |> self.target.apply wrapped)
               );
           };
@@ -87,24 +90,27 @@
               self.values
               |> std.test.forAllTriples "std.Fallback.associativity" (
                 first: second: third:
-                ((first |> self.target.or second) |> self.target.or third)
+                first
+                |> self.target.or second
+                |> self.target.or third
                 |> std.cmp.eq (first |> self.target.or (second |> self.target.or third))
               );
             distributivity =
               self.values
               |> std.test.forAllPairs "std.Fallback.distributivity" (
                 left: right:
-                ((left |> self.target.or right) |> self.target.map self.fn1)
+                left
+                |> self.target.or right
+                |> self.target.map self.fn1
                 |> std.cmp.eq (
-                  (left |> self.target.map self.fn1) |> self.target.or (right |> self.target.map self.fn1)
+                  left |> self.target.map self.fn1 |> self.target.or (right |> self.target.map self.fn1)
                 )
               );
             leftCatch =
               self.values
               |> std.test.forAll "std.Fallback.leftCatch" (
                 fallback:
-                (self.target.pure self.sample |> self.target.or fallback)
-                |> std.cmp.eq (self.target.pure self.sample)
+                self.target.pure self.sample |> self.target.or fallback |> std.cmp.eq (self.target.pure self.sample)
               );
           };
         })
@@ -139,25 +145,28 @@
             leftIdentity =
               self.values
               |> std.test.forAll "std.FallbackEmpty.leftIdentity" (
-                value: (self.target.empty |> self.target.or value) |> std.cmp.eq value
+                value: self.target.empty |> self.target.or value |> std.cmp.eq value
               );
             rightIdentity =
               self.values
               |> std.test.forAll "std.FallbackEmpty.rightIdentity" (
-                value: (value |> self.target.or self.target.empty) |> std.cmp.eq value
+                value: value |> self.target.or self.target.empty |> std.cmp.eq value
               );
             leftZero =
               self.values
               |> std.test.forAll "std.FallbackEmpty.leftZero" (
-                wrapped: (self.target.empty |> self.target.apply wrapped) |> std.cmp.eq self.target.empty
+                wrapped: self.target.empty |> self.target.apply wrapped |> std.cmp.eq self.target.empty
               );
             leftDistributivity =
               self.values
               |> std.test.forAll "std.FallbackEmpty.leftDistributivity" (
                 wrapped:
-                ((self.lifted1 |> self.target.or self.lifted2) |> self.target.apply wrapped)
+                self.lifted1
+                |> self.target.or self.lifted2
+                |> self.target.apply wrapped
                 |> std.cmp.eq (
-                  (self.lifted1 |> self.target.apply wrapped)
+                  self.lifted1
+                  |> self.target.apply wrapped
                   |> self.target.or (self.lifted2 |> self.target.apply wrapped)
                 )
               );
@@ -189,30 +198,33 @@
           cases.std.Chainable = {
             conforms = self.target |> std.test.implements std.Chainable;
             leftIdentity =
-              (
-                (self.target.pure self.sample |> self.target.flatMap self.bind1)
-                |> std.cmp.eq (self.bind1 self.sample)
-              )
+
+              self.target.pure self.sample
+              |> self.target.flatMap self.bind1
+              |> std.cmp.eq (self.bind1 self.sample)
+
               |> std.test.ok;
             rightIdentity =
               self.values
               |> std.test.forAll "std.Chainable.rightIdentity" (
-                value: (value |> self.target.flatMap self.target.pure) |> std.cmp.eq value
+                value: value |> self.target.flatMap self.target.pure |> std.cmp.eq value
               );
             associativity =
               self.values
               |> std.test.forAll "std.Chainable.associativity" (
                 value:
-                ((value |> self.target.flatMap self.bind1) |> self.target.flatMap self.bind2)
+                value
+                |> self.target.flatMap self.bind1
+                |> self.target.flatMap self.bind2
                 |> std.cmp.eq (
                   value |> self.target.flatMap (inner: self.bind1 inner |> self.target.flatMap self.bind2)
                 )
               );
             chainDual =
-              (
-                (self.target.composeChain self.bind2 self.bind1 self.sample)
-                |> std.cmp.eq (self.target.pipeChain self.bind1 self.bind2 self.sample)
-              )
+
+              self.target.composeChain self.bind2 self.bind1 self.sample
+              |> std.cmp.eq (self.target.pipeChain self.bind1 self.bind2 self.sample)
+
               |> std.test.ok;
           };
         })
@@ -261,14 +273,12 @@
         traversable- = std.Traversable;
 
         pure = std.Function.id;
-        map = transform: value: transform value;
-        flatMap = transform: value: transform value;
+        map = std.Function.id;
+        flatMap = std.Function.id;
         fold =
           init: reducer: value:
           reducer init value;
-        traverse =
-          _: transform: value:
-          transform value;
+        traverse = std.Function.const std.Function.id;
       }
     );
 
@@ -299,24 +309,24 @@
 
         cases = {
           sumReducible =
-            (
-              [
-                1
-                2
-                3
-              ]
-              |> std.List.traverse (self std.Integer.Sum) std.Function.id
-            )
+
+            [
+              1
+              2
+              3
+            ]
+            |> std.List.traverse (self std.Integer.Sum) std.Function.id
+
             |> std.test.eq 6;
           firstReducible =
-            (
-              [
-                std.Option.None
-                (std.Option.Some 7)
-                (std.Option.Some 9)
-              ]
-              |> std.List.traverse (self std.Option.First) std.Function.id
-            )
+
+            [
+              std.Option.None
+              (std.Option.Some 7)
+              (std.Option.Some 9)
+            ]
+            |> std.List.traverse (self std.Option.First) std.Function.id
+
             |> std.test.eq (std.Option.Some 7);
         };
       }

@@ -21,19 +21,20 @@ std.document ''
     lifted2 = self.Ok (std.Integer.mul 2);
     bind1 =
       value:
-      (value |> std.Integer.gt 0)
+      value
+      |> std.Integer.gt 0
       |> std.Bool.branch (self.Ok (value |> std.Integer.add 1)) (self.Err "neg");
     bind2 = value: self.Ok (value |> std.Integer.mul 2);
 
     cases = {
       sequenceOk =
-        (
-          [
-            (self.Ok 1)
-            (self.Ok 2)
-          ]
-          |> std.List.sequence self
-        )
+
+        [
+          (self.Ok 1)
+          (self.Ok 2)
+        ]
+        |> std.List.sequence self
+
         |> std.test.eq (
           self.Ok [
             1
@@ -41,46 +42,46 @@ std.document ''
           ]
         );
       sequenceErr =
-        (
-          [
-            (self.Ok 1)
-            (self.Err "bad")
-          ]
-          |> std.List.sequence self
-        )
+
+        [
+          (self.Ok 1)
+          (self.Err "bad")
+        ]
+        |> std.List.sequence self
+
         |> std.test.eq (self.Err "bad");
       unwrapOkOrErr =
-        ((self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr)) |> std.test.eq 8;
-      swap = (self.Ok 1 |> self.swap) |> std.test.eq (self.Err 1);
-      fromOptionSome = (std.Option.Some 7 |> self.fromOption "missing") |> std.test.eq (self.Ok 7);
-      fromOptionNone = (std.Option.None |> self.fromOption "missing") |> std.test.eq (self.Err "missing");
-      toListErr = (self.Err "e" |> self.toListErr) |> std.test.eq [ "e" ];
-      flattenErr = (self.Err (self.Ok 9) |> self.flattenErr) |> std.test.eq (self.Ok 9);
+        (self.Ok 5 |> self.unwrapOkOrErr) + (self.Err 3 |> self.unwrapOkOrErr) |> std.test.eq 8;
+      swap = self.Ok 1 |> self.swap |> std.test.eq (self.Err 1);
+      fromOptionSome = std.Option.Some 7 |> self.fromOption "missing" |> std.test.eq (self.Ok 7);
+      fromOptionNone = std.Option.None |> self.fromOption "missing" |> std.test.eq (self.Err "missing");
+      toListErr = self.Err "e" |> self.toListErr |> std.test.eq [ "e" ];
+      flattenErr = self.Err (self.Ok 9) |> self.flattenErr |> std.test.eq (self.Ok 9);
       mapAndTraverseCases =
+
         (
+          self.Ok 3
+          |> self.mapCases {
+            Ok = std.Integer.mul 2;
+            Err = std.String.toUpper;
+          }
+        ) == self.Ok 6
+        &&
           (
-            self.Ok 3
+            self.Err "e"
             |> self.mapCases {
               Ok = std.Integer.mul 2;
               Err = std.String.toUpper;
             }
-          ) == self.Ok 6
-          &&
-            (
-              self.Err "e"
-              |> self.mapCases {
-                Ok = std.Integer.mul 2;
-                Err = std.String.toUpper;
-              }
-            ) == self.Err "E"
-          &&
-            (self.Err "e" |> self.traverseCases std.Option { Err = text: std.Option.Some "${text}!"; })
-            == std.Option.Some (self.Err "e!")
-        )
+          ) == self.Err "E"
+        &&
+          (self.Err "e" |> self.traverseCases std.Option { Err = text: std.Option.Some "${text}!"; })
+          == std.Option.Some (self.Err "e!")
+
         |> std.test.ok;
     };
   }
-  <| (
+  <|
     std.Value.Parameterized (Result: Result std.Any std.Any) (
       ok: err:
       std.Function.fix (
@@ -244,5 +245,5 @@ std.document ''
         Err = std.List.pure;
       };
     }
-  )
+
 )

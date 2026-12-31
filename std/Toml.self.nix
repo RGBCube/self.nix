@@ -15,12 +15,14 @@ std.document ''
       valueFitsJson = self.Value |> std.test.fits std.Json;
       rejectsNull = { a = null; } |> std.test.notFits self;
       decode =
-        ("[pkg]\nname = \"self\"\n" |> self.decode')
+        "[pkg]\nname = \"self\"\n"
+        |> self.decode'
         |> std.test.eq {
           pkg.name = "self";
         };
       decoderPostMap =
-        ("[pkg]\nname = \"self\"\n" |> ((self.postMap (doc: doc.pkg)).postMap (pkg: pkg.name)).decode')
+        "[pkg]\nname = \"self\"\n"
+        |> ((self.postMap (doc: doc.pkg)).postMap (pkg: pkg.name)).decode'
         |> std.test.eq "self";
     };
   }

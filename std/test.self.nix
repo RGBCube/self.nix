@@ -40,7 +40,7 @@ std.document ''
     collectObject =
       relativePath: object:
       let
-        getTests = metadata: (metadata ? std.test.suite) |> std.Bool.thenSome metadata.std.test.suite;
+        getTests = metadata: metadata ? std.test.suite |> std.Bool.thenSome metadata.std.test.suite;
         mirror = std.mirrorOf' object;
         slotEntries = mirror.slots |> std.Attrs.entries;
         ownTests =
@@ -76,67 +76,67 @@ std.document ''
     std.test.suite = {
       outcomeVariant = {
         passFits = self.Outcome.Pass |> self.fits self.Outcome;
-        failFits = (self.Outcome.Fail "oops") |> self.fits self.Outcome;
+        failFits = self.Outcome.Fail "oops" |> self.fits self.Outcome;
         matchPass =
-          (
-            self.Outcome.Pass
-            |> self.Outcome.match {
-              Pass = std.Function.const "ok";
-              Fail = std.Function.id;
-            }
-          )
+
+          self.Outcome.Pass
+          |> self.Outcome.match {
+            Pass = std.Function.const "ok";
+            Fail = std.Function.id;
+          }
+
           |> self.eq "ok";
         matchFail =
-          (
-            self.Outcome.Fail "oops"
-            |> self.Outcome.match {
-              Pass = std.Function.const "ok";
-              Fail = std.Function.id;
-            }
-          )
+
+          self.Outcome.Fail "oops"
+          |> self.Outcome.match {
+            Pass = std.Function.const "ok";
+            Fail = std.Function.id;
+          }
+
           |> self.eq "oops";
       };
       assertions = {
-        okPass = (true |> self.ok) |> self.eq self.Outcome.Pass;
-        okFail = (false |> self.ok) |> self.fits self.Outcome.Fail;
-        notOkPass = (false |> self.notOk) |> self.eq self.Outcome.Pass;
-        notOkFail = (true |> self.notOk) |> self.fits self.Outcome.Fail;
-        okWithMsg = (false |> self.okWith "boom") |> self.eq (self.Outcome.Fail "boom");
-        eqNe = ((1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass) |> self.ok;
+        okPass = true |> self.ok |> self.eq self.Outcome.Pass;
+        okFail = false |> self.ok |> self.fits self.Outcome.Fail;
+        notOkPass = false |> self.notOk |> self.eq self.Outcome.Pass;
+        notOkFail = true |> self.notOk |> self.fits self.Outcome.Fail;
+        okWithMsg = false |> self.okWith "boom" |> self.eq (self.Outcome.Fail "boom");
+        eqNe = (1 |> self.eq 1) == self.Outcome.Pass && (1 |> self.ne 2) == self.Outcome.Pass |> self.ok;
         throwsNotThrows =
-          (
-            (self.throws (throw "boom")) == self.Outcome.Pass
-            && (self.notThrows 42) == self.Outcome.Pass
-            && (self.notThrows (throw "boom") |> std.Value.lte self.Outcome.Fail)
-          )
+
+          self.throws (throw "boom") == self.Outcome.Pass
+          && self.notThrows 42 == self.Outcome.Pass
+          && (self.notThrows (throw "boom") |> std.Value.lte self.Outcome.Fail)
+
           |> self.ok;
         fitsNotFits =
-          (
-            (1 |> self.fits std.Integer) == self.Outcome.Pass
-            && ("a" |> self.notFits std.Integer) == self.Outcome.Pass
-          )
+
+          (1 |> self.fits std.Integer) == self.Outcome.Pass
+          && ("a" |> self.notFits std.Integer) == self.Outcome.Pass
+
           |> self.ok;
         equivNotEquiv =
-          (
-            (std.Integer |> self.equiv std.Integer) == self.Outcome.Pass
-            && (std.Integer |> self.notEquiv std.String) == self.Outcome.Pass
-          )
+
+          (std.Integer |> self.equiv std.Integer) == self.Outcome.Pass
+          && (std.Integer |> self.notEquiv std.String) == self.Outcome.Pass
+
           |> self.ok;
         implementsNotImplements =
-          (
-            (std.Integer.Sum |> self.implements std.Reducible) == self.Outcome.Pass
-            && ({ } |> self.notImplements std.Reducible) == self.Outcome.Pass
-          )
+
+          (std.Integer.Sum |> self.implements std.Reducible) == self.Outcome.Pass
+          && ({ } |> self.notImplements std.Reducible) == self.Outcome.Pass
+
           |> self.ok;
         forAllShortCircuits =
-          (
-            [
-              1
-              2
-              3
-            ]
-            |> self.forAll "lt2" (std.Integer.lt 2)
-          )
+
+          [
+            1
+            2
+            3
+          ]
+          |> self.forAll "lt2" (std.Integer.lt 2)
+
           |> self.eq (self.Outcome.Fail "lt2: failed for 2");
       };
       runnerReportsFailure =
@@ -152,17 +152,17 @@ std.document ''
           report = self.run sample;
           localReport = self.run sample.probe;
         in
-        (
-          !report.ok
-          && report.passed == 1
-          && report.failed == 1
-          &&
-            (std.List.head' report.failures) == {
-              name = ".probe:bad";
-              message = "nope";
-            }
-          && (std.List.head' localReport.failures).name == ".:bad"
-        )
+
+        !report.ok
+        && report.passed == 1
+        && report.failed == 1
+        &&
+          std.List.head' report.failures == {
+            name = ".probe:bad";
+            message = "nope";
+          }
+        && (std.List.head' localReport.failures).name == ".:bad"
+
         |> self.ok;
       runThrowsOnFailure = self.throws (
         self.run' (std.evaluate { probe = self.suite { bad = false |> self.ok; } <| { }; }).probe

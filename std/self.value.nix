@@ -2,7 +2,7 @@
 let
   hasAnd =
     name: pred: attrs:
-    (attrs ? ${name}) && pred attrs.${name};
+    attrs ? ${name} && pred attrs.${name};
 
   isLeafAtom = value: !std.isObject value && std.isAtom value;
 
@@ -88,7 +88,7 @@ let
     value:
     if isLattice value then
       false
-    else if (value ? __tag) && (value ? __value) then
+    else if value ? __tag && value ? __value then
       isConcrete value.__value
     else if isLeafAtom value then
       true
@@ -103,7 +103,7 @@ let
     value:
     if isLattice value then
       value.__lattice
-    else if (value ? __tag) && (value ? __value) then
+    else if value ? __tag && value ? __value then
       {
         kind = "data";
         name = value.__tag;
@@ -231,7 +231,7 @@ let
             else
               [ ];
         in
-        "{ ${(reqParts ++ optParts ++ restPart) |> std.String.join "; "} }"
+        "{ ${reqParts ++ optParts ++ restPart |> std.String.join "; "} }"
     else if node.kind == "and" then
       node.items |> std.List.map (item: item |> nodeOf |> describeNode) |> std.String.join " & "
     else if node.kind == "or" then
@@ -250,21 +250,21 @@ let
     if valueKindOf left.value != valueKindOf right.value then
       false
     else if right.op == "gt" then
-      (left.op == "gte" && (right.value |> std.cmp.lt left.value))
-      || (left.op == "gt" && (right.value |> std.cmp.lte left.value))
+      left.op == "gte" && (right.value |> std.cmp.lt left.value)
+      || left.op == "gt" && (right.value |> std.cmp.lte left.value)
     else if right.op == "gte" then
       (left.op == "gt" || left.op == "gte") && (right.value |> std.cmp.lte left.value)
     else if right.op == "lt" then
-      (left.op == "lte" && (right.value |> std.cmp.gt left.value))
-      || (left.op == "lt" && (right.value |> std.cmp.gte left.value))
+      left.op == "lte" && (right.value |> std.cmp.gt left.value)
+      || left.op == "lt" && (right.value |> std.cmp.gte left.value)
     else if right.op == "lte" then
       (left.op == "lt" || left.op == "lte") && (right.value |> std.cmp.gte left.value)
     else if right.op == "ne" then
-      (left.op == "ne" && left.value == right.value)
-      || (left.op == "gte" && (right.value |> std.cmp.lt left.value))
-      || (left.op == "gt" && (right.value |> std.cmp.lte left.value))
-      || (left.op == "lt" && (right.value |> std.cmp.gte left.value))
-      || (left.op == "lte" && (right.value |> std.cmp.gt left.value))
+      left.op == "ne" && left.value == right.value
+      || left.op == "gte" && (right.value |> std.cmp.lt left.value)
+      || left.op == "gt" && (right.value |> std.cmp.lte left.value)
+      || left.op == "lt" && (right.value |> std.cmp.gte left.value)
+      || left.op == "lte" && (right.value |> std.cmp.gt left.value)
     else if right.op == "match" || right.op == "notMatch" then
       left.op == right.op && left.value == right.value
     else
@@ -294,7 +294,7 @@ let
       false
     else if right.kind == "or" then
       (right.items |> std.List.any (item: sub seen rawLeft item))
-      || (left.kind == "named" && sub seen left.inner rawRight)
+      || left.kind == "named" && sub seen left.inner rawRight
     else if left.kind == "and" then
       left.items |> std.List.any (item: sub seen item rawRight)
     else if left.kind == "named" then
@@ -305,9 +305,8 @@ let
       sub seen right.input left.input && sub seen left.output right.output
     else if isAnyFn right then
       isCallable rawLeft
-      || (
-        left.kind == "attrs" && (left.fields |> hasAnd "__functor" (functor: sub seen functor rawRight))
-      )
+      || left.kind == "attrs" && (left.fields |> hasAnd "__functor" (functor: sub seen functor rawRight))
+
     else if right.kind == "scalar" then
       left.kind == "scalar" && sameScalar left.value right.value
     else if left.kind == "scalar" then
@@ -359,7 +358,7 @@ let
       in
       if
         (rightLength |> std.Integer.gt leftLength)
-        || (isNeverNode right.tail && (leftLength |> std.Integer.gt rightLength))
+        || isNeverNode right.tail && (leftLength |> std.Integer.gt rightLength)
       then
         false
       else
@@ -507,9 +506,7 @@ let
         input = join left.input right.input;
         output = meet left.output right.output;
       })
-    else if
-      (isAnyFn left && canBeCallable right.kind) || (isAnyFn right && canBeCallable left.kind)
-    then
+    else if isAnyFn left && canBeCallable right.kind || isAnyFn right && canBeCallable left.kind then
       std.Option.None
     else if left.kind == "list" && right.kind == "list" then
       let
@@ -557,7 +554,7 @@ let
             let
               unified = meet (lookupIn left key) (lookupIn right key);
             in
-            (!isNeverNode unified)
+            !isNeverNode unified
             |> std.Bool.thenSome {
               name = key;
               value = unified;
@@ -613,7 +610,7 @@ let
           node = nodeOf item;
         in
         if node.kind == "or" then node.items |> std.List.flatMap flattenOr else [ item ];
-      items = (flattenOr rawLeft ++ flattenOr rawRight) |> std.List.filter (item: !isNeverNode item);
+      items = flattenOr rawLeft ++ flattenOr rawRight |> std.List.filter (item: !isNeverNode item);
     in
     if std.List.isEmpty items then
       neverNode
@@ -629,7 +626,7 @@ let
             if acc |> std.List.any (existing: sub std.List.empty item existing) then
               acc
             else
-              (acc |> std.List.filter (existing: !(sub std.List.empty existing item))) ++ [ item ]
+              (acc |> std.List.filter (existing: !sub std.List.empty existing item)) ++ [ item ]
           );
       in
       if std.List.length deduped == 1 then
@@ -691,8 +688,7 @@ let
       |> std.List.fold neverNode (acc: item: acc |> join item)
     else
       let
-        reduced =
-          (flattenAnd rawLeft ++ flattenAnd rawRight) |> std.List.fold std.List.empty insertConjunct;
+        reduced = flattenAnd rawLeft ++ flattenAnd rawRight |> std.List.fold std.List.empty insertConjunct;
       in
       if std.List.isEmpty reduced then
         anyNode
@@ -761,24 +757,24 @@ in
 
         cases = {
           meetJoinReducibles =
+
             (
-              (
-                self.Meet.concat [
-                  std.Any
-                  std.Integer
-                  (self.Bound.gt 0)
-                ]
-                |> self.eq (self.Bound.gt 0)
-              )
-              && (
-                self.Join.concat [
-                  std.Never
-                  1
-                  2
-                ]
-                |> self.eq (1 |> self.join 2)
-              )
+              self.Meet.concat [
+                std.Any
+                std.Integer
+                (self.Bound.gt 0)
+              ]
+              |> self.eq (self.Bound.gt 0)
             )
+            && (
+              self.Join.concat [
+                std.Never
+                1
+                2
+              ]
+              |> self.eq (1 |> self.join 2)
+            )
+
             |> std.test.ok;
           validatePath =
             let
@@ -803,11 +799,11 @@ in
               };
               schema = std.Function |> self.meet ({ a = std.Integer; } |> self.open);
             in
-            (
-              (functorAttrs |> self.lte schema)
-              && (({ __functor = std.Function; } |> self.open) |> self.lte std.Function)
-              && (std.Function |> self.disjoint std.Integer)
-            )
+
+            (functorAttrs |> self.lte schema)
+            && ({ __functor = std.Function; } |> self.open |> self.lte std.Function)
+            && (std.Function |> self.disjoint std.Integer)
+
             |> std.test.ok;
 
           typedFunctionContract =
@@ -817,82 +813,82 @@ in
             in
             {
               subtyping =
-                (
-                  (addOne 41) == 42
-                  && (addOne |> self.lte (std.Function std.Integer std.Integer))
-                  && (addOne |> self.lte (std.Function std.Integer std.Any))
-                  && (addOne |> self.lte std.Function)
-                  && (std.Function std.Any std.Integer |> self.lte (std.Function std.Integer std.Any))
-                  && !(std.Function std.Integer std.Any |> self.lte (std.Function std.Any std.Integer))
-                )
+
+                addOne 41 == 42
+                && (addOne |> self.lte (std.Function std.Integer std.Integer))
+                && (addOne |> self.lte (std.Function std.Integer std.Any))
+                && (addOne |> self.lte std.Function)
+                && (std.Function std.Any std.Integer |> self.lte (std.Function std.Integer std.Any))
+                && !(std.Function std.Integer std.Any |> self.lte (std.Function std.Any std.Integer))
+
                 |> std.test.ok;
               badInputThrows = std.test.throws (addOne "nope");
               badOutputThrows = std.test.throws (badOutput 1);
             };
 
           predicatesAndHelpers = {
-            isNeverTrue = (self.isNever std.Never) |> std.test.ok;
-            isNeverFalse = !(self.isNever std.Integer) |> std.test.ok;
-            isAnyTrue = (self.isAny std.Any) |> std.test.ok;
-            isAnyFalse = !(self.isAny std.Integer) |> std.test.ok;
+            isNeverTrue = self.isNever std.Never |> std.test.ok;
+            isNeverFalse = !self.isNever std.Integer |> std.test.ok;
+            isAnyTrue = self.isAny std.Any |> std.test.ok;
+            isAnyFalse = !self.isAny std.Integer |> std.test.ok;
             isConcreteTrue =
-              (self.isConcrete {
+              self.isConcrete {
                 a = [
                   1
                   "hi"
                 ];
-              })
+              }
               |> std.test.ok;
-            isConcreteFalse = !(self.isConcrete { a = std.Integer; }) |> std.test.ok;
-            isLatticeTrue = (self.isLattice std.Integer) |> std.test.ok;
-            isLatticeFalse = !(self.isLattice 42) |> std.test.ok;
-            checkOk = (42 |> self.check std.Integer) |> std.test.eq (std.Option.Some 42);
-            checkBad = ("hi" |> self.check std.Integer) |> std.test.eq std.Option.None;
+            isConcreteFalse = !self.isConcrete { a = std.Integer; } |> std.test.ok;
+            isLatticeTrue = self.isLattice std.Integer |> std.test.ok;
+            isLatticeFalse = !self.isLattice 42 |> std.test.ok;
+            checkOk = 42 |> self.check std.Integer |> std.test.eq (std.Option.Some 42);
+            checkBad = "hi" |> self.check std.Integer |> std.test.eq std.Option.None;
             checkThrows = std.test.throws ("hi" |> self.check' std.Integer);
-            unwrapOk = (std.Option.Some 7 |> self.unwrap std.Option.Some) |> std.test.eq (std.Option.Some 7);
-            unwrapBad = (std.Option.None |> self.unwrap std.Option.Some) |> std.test.eq std.Option.None;
+            unwrapOk = std.Option.Some 7 |> self.unwrap std.Option.Some |> std.test.eq (std.Option.Some 7);
+            unwrapBad = std.Option.None |> self.unwrap std.Option.Some |> std.test.eq std.Option.None;
             unwrapThrows = std.test.throws (std.Option.None |> self.unwrap' std.Option.Some);
             openCloseAttrs =
+
               (
-                (
-                  {
-                    a = 1;
-                    b = 2;
-                  }
-                  |> self.lte ({ a = std.Integer; } |> self.open)
-                )
-                && !(
-                  {
-                    a = 1;
-                    b = 2;
-                  }
-                  |> self.lte ({ a = std.Integer; } |> self.open |> self.close)
-                )
+                {
+                  a = 1;
+                  b = 2;
+                }
+                |> self.lte ({ a = std.Integer; } |> self.open)
               )
+              && !(
+                {
+                  a = 1;
+                  b = 2;
+                }
+                |> self.lte ({ a = std.Integer; } |> self.open |> self.close)
+              )
+
               |> std.test.ok;
             openCloseList =
+
               (
-                (
-                  [
-                    1
-                    "x"
-                  ]
-                  |> self.lte ([ std.Integer ] |> self.open)
-                )
-                && !(
-                  [
-                    1
-                    2
-                  ]
-                  |> self.lte (
-                    self.List {
-                      elements = [ std.Integer ];
-                      tail = std.Integer;
-                    }
-                    |> self.close
-                  )
+                [
+                  1
+                  "x"
+                ]
+                |> self.lte ([ std.Integer ] |> self.open)
+              )
+              && !(
+                [
+                  1
+                  2
+                ]
+                |> self.lte (
+                  self.List {
+                    elements = [ std.Integer ];
+                    tail = std.Integer;
+                  }
+                  |> self.close
                 )
               )
+
               |> std.test.ok;
             variantMapAndTraverseCases =
               let
@@ -908,17 +904,17 @@ in
               in
               {
                 mapsAndTraverses =
-                  (
-                    (Color.Gray 10 |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Gray 20
-                    && (Color.Rgb "abc" |> Color.mapCases { Rgb = std.String.toUpper; }) == Color.Rgb "ABC"
-                    && (Color.Transparent |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Transparent
-                    &&
-                      (Color.Gray 10 |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
-                      == std.Option.Some (Color.Gray 11)
-                    &&
-                      (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
-                      == std.Option.Some Color.Transparent
-                  )
+
+                  (Color.Gray 10 |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Gray 20
+                  && (Color.Rgb "abc" |> Color.mapCases { Rgb = std.String.toUpper; }) == Color.Rgb "ABC"
+                  && (Color.Transparent |> Color.mapCases { Gray = std.Integer.mul 2; }) == Color.Transparent
+                  &&
+                    (Color.Gray 10 |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
+                    == std.Option.Some (Color.Gray 11)
+                  &&
+                    (Color.Transparent |> Color.traverseCases std.Option { Gray = value: std.Option.Some (value + 1); })
+                    == std.Option.Some Color.Transparent
+
                   |> std.test.ok;
                 unknownCaseThrows = std.test.throws (
                   Color.Transparent |> Color.mapCases { Unknown = std.Function.id; }
@@ -994,7 +990,8 @@ in
         Named =
           name: inner:
           (
-            (inner |> std.Attrs.containsKey "match")
+            inner
+            |> std.Attrs.containsKey "match"
             |> std.Bool.thenAttrs {
               inherit (inner)
                 match
@@ -1030,7 +1027,7 @@ in
               if std.__builtins.isFunction value then argument: mapReturn fn (value argument) else fn value;
           in
           default: fn:
-          (default fn)
+          default fn
           // {
             __functor = self: mapReturn (result: self // result) fn;
           };
@@ -1174,7 +1171,7 @@ in
                 slots
                 |> std.Attrs.filterMap (
                   slot:
-                  ((slot ? metadata) && (slot.metadata ? std.Value.requires))
+                  slot ? metadata && slot.metadata ? std.Value.requires
                   |> std.Bool.thenSome slot.metadata.std.Value.requires
                 );
             in
@@ -1202,7 +1199,7 @@ in
 
         isNever = isNeverNode;
         isAny = isAnyNode;
-        disjoint = other: value: (value |> meet other) |> isNeverNode;
+        disjoint = other: value: value |> meet other |> isNeverNode;
         inherit isConcrete isLattice;
 
         validate =
@@ -1360,12 +1357,12 @@ in
 
         unwrap' =
           schema: value:
-          (
-            unwrapNode (nodeOf schema) value
-            |> std.throwIf (
-              !(sub std.List.empty value schema)
-            ) "std.Value.unwrap': expected ${self.describe schema}"
-          )
+
+          unwrapNode (nodeOf schema) value
+          |> std.throwIf (
+            !sub std.List.empty value schema
+          ) "std.Value.unwrap': expected ${self.describe schema}"
+
           |> org.nixos.nix.eval.addErrorContext "while unwrapping value as ${
             self.describe schema |> org.nixos.nix.String.discardContext
           }";
