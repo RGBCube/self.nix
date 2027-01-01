@@ -181,7 +181,10 @@
         skipIf =
           std.document
             "Skips a test with `reason` when `cond` is true, keeping `outcome` lazy (`outcome |> std.test.skipIf cond reason`)."
-            (cond: reason: outcome: cond |> std.Bool.branch (self.Outcome.Skip reason) outcome);
+            (
+              cond: reason: outcome:
+              cond |> std.Bool.branch (self.Outcome.Skip reason) outcome
+            );
 
         eq = std.document "Asserts `actual == expected` (`actual |> std.test.eq expected`)." (
           expected: actual:
@@ -191,7 +194,8 @@
 
         ne = std.document "Asserts `actual != unexpected` (`actual |> std.test.ne unexpected`)." (
           unexpected: actual:
-          actual != unexpected |> self.okWith "expected value different from ${std.Contract.describe unexpected}"
+          actual != unexpected
+          |> self.okWith "expected value different from ${std.Contract.describe unexpected}"
         );
 
         throws = std.document "Asserts that forcing `expression` throws an evaluation error." (
@@ -242,12 +246,14 @@
               |> self.okWith "expected ${std.Contract.describe object} not to implement ${std.Contract.describe spec}"
             );
 
-        equiv = std.document "Asserts `value ≡ other` in `std.Contract` (`value |> std.test.equiv other`)." (
-          other: value:
-          value
-          |> std.Contract.eq other
-          |> self.okWith "expected ${std.Contract.describe value} ≡ ${std.Contract.describe other}"
-        );
+        equiv =
+          std.document "Asserts `value ≡ other` in `std.Contract` (`value |> std.test.equiv other`)."
+            (
+              other: value:
+              value
+              |> std.Contract.eq other
+              |> self.okWith "expected ${std.Contract.describe value} ≡ ${std.Contract.describe other}"
+            );
 
         notEquiv =
           std.document "Asserts `value ≢ other` in `std.Contract` (`value |> std.test.notEquiv other`)."
@@ -286,16 +292,20 @@
                 _0:
                 list
                 |> std.List.product list
-                |> std.List.map (
-                  pair:
-                  {
-                    inherit _0;
-                    _1 = pair._0;
-                    _2 = pair._1;
-                  }
-                )
+                |> std.List.map (pair: {
+                  inherit _0;
+                  _1 = pair._0;
+                  _2 = pair._1;
+                })
               )
-              |> self.forAll label ({ _0, _1, _2 }: pred _0 _1 _2)
+              |> self.forAll label (
+                {
+                  _0,
+                  _1,
+                  _2,
+                }:
+                pred _0 _1 _2
+              )
             );
 
         discover =
@@ -365,7 +375,9 @@
                             |> std.Bool.thenSome [
                               {
                                 inherit name;
-                                value = self.Outcome.Fail "missing required test fixture(s): ${abstractFixtures |> std.String.join ", "}";
+                                value = self.Outcome.Fail "missing required test fixture(s): ${
+                                  abstractFixtures |> std.String.join ", "
+                                }";
                               }
                             ]
                           )
@@ -413,29 +425,30 @@
                 counts =
                   outcomes
                   |> std.Attrs.entries
-                  |> std.List.fold
-                    {
-                      passed = 0;
-                      skipped = 0;
-                      failures = std.List.empty;
-                    }
-                    (
-                      acc:
-                      { name, value }:
-                      value
-                      |> self.Outcome.match {
-                        Pass = _: acc // { passed = acc.passed |> std.Integer.add 1; };
-                        Skip = _: acc // { skipped = acc.skipped |> std.Integer.add 1; };
-                        Fail =
-                          message:
-                          acc
-                          // {
-                            failures = acc.failures ++ [
-                              { inherit name message; }
-                            ];
-                          };
+                  |>
+                    std.List.fold
+                      {
+                        passed = 0;
+                        skipped = 0;
+                        failures = std.List.empty;
                       }
-                    );
+                      (
+                        acc:
+                        { name, value }:
+                        value
+                        |> self.Outcome.match {
+                          Pass = _: acc // { passed = acc.passed |> std.Integer.add 1; };
+                          Skip = _: acc // { skipped = acc.skipped |> std.Integer.add 1; };
+                          Fail =
+                            message:
+                            acc
+                            // {
+                              failures = acc.failures ++ [
+                                { inherit name message; }
+                              ];
+                            };
+                        }
+                      );
               in
               outcomes
               // {

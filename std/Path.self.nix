@@ -128,18 +128,17 @@ std.document ''
                 "b"
               ]
             ) == std.Option.None
-          &&
-            (
-              [
-                "a"
-                "b"
-                "c"
-              ]
-              |> self.endsWith [
-                "b"
-                "c"
-              ]
-            )
+          && (
+            [
+              "a"
+              "b"
+              "c"
+            ]
+            |> self.endsWith [
+              "b"
+              "c"
+            ]
+          )
           && ([ "a" ] |> self.endsWith self.root)
           && !(
             [ "a" ]
@@ -258,41 +257,27 @@ std.document ''
       path: path |> self.leaf |> std.Option.expect' "std.Path.leaf': root path has no leaf"
     );
 
-    startsWith =
-      std.document "Returns whether `path` begins with `prefix` (`path |> std.Path.startsWith prefix`)."
-        std.List.startsWith;
+    startsWith = std.document "Returns whether `path` begins with `prefix` (`path |> std.Path.startsWith prefix`)." std.List.startsWith;
 
-    stripStart =
-      std.document
-        "Strips leading `prefix` from `path` as `Option Path` (`path |> std.Path.stripStart prefix`)."
-        std.List.stripStart;
+    stripStart = std.document "Strips leading `prefix` from `path` as `Option Path` (`path |> std.Path.stripStart prefix`)." std.List.stripStart;
 
-    stripStart' =
-      std.document "Strips leading `prefix` from `path`, throwing if absent."
-        (
-          prefix: path:
-          path
-          |> self.stripStart prefix
-          |> std.Option.expect' "std.Path.stripStart': path '${self.display path}' does not start with '${self.display prefix}'"
-        );
+    stripStart' = std.document "Strips leading `prefix` from `path`, throwing if absent." (
+      prefix: path:
+      path
+      |> self.stripStart prefix
+      |> std.Option.expect' "std.Path.stripStart': path '${self.display path}' does not start with '${self.display prefix}'"
+    );
 
-    endsWith =
-      std.document "Returns whether `path` ends with `suffix` (`path |> std.Path.endsWith suffix`)."
-        std.List.endsWith;
+    endsWith = std.document "Returns whether `path` ends with `suffix` (`path |> std.Path.endsWith suffix`)." std.List.endsWith;
 
-    stripEnd =
-      std.document
-        "Strips trailing `suffix` from `path` as `Option Path` (`path |> std.Path.stripEnd suffix`)."
-        std.List.stripEnd;
+    stripEnd = std.document "Strips trailing `suffix` from `path` as `Option Path` (`path |> std.Path.stripEnd suffix`)." std.List.stripEnd;
 
-    stripEnd' =
-      std.document "Strips trailing `suffix` from `path`, throwing if absent."
-        (
-          suffix: path:
-          path
-          |> self.stripEnd suffix
-          |> std.Option.expect' "std.Path.stripEnd': path '${self.display path}' does not end with '${self.display suffix}'"
-        );
+    stripEnd' = std.document "Strips trailing `suffix` from `path`, throwing if absent." (
+      suffix: path:
+      path
+      |> self.stripEnd suffix
+      |> std.Option.expect' "std.Path.stripEnd': path '${self.display path}' does not end with '${self.display suffix}'"
+    );
 
     compare =
       other: value:
@@ -301,9 +286,7 @@ std.document ''
       |> std.List.find (std.cmp.ne std.Ordering.Equal)
       |> std.Option.unwrapOr (std.List.length value |> std.Integer.compare (std.List.length other));
 
-    of =
-      std.document "Returns the root-relative path (`Option Path`) of an object (`None` for non-objects)."
-        std.kernel.pathOf;
+    of = std.document "Returns the root-relative path (`Option Path`) of an object (`None` for non-objects)." std.kernel.pathOf;
     of' =
       std.document "Returns the root-relative path (`Path`) of an object, throwing on non-objects."
         (value: value |> self.of |> std.Option.expect' "std.Path.of': expected an object");

@@ -75,13 +75,32 @@ std.document ''
       trimBy = "0004200" |> self.trimBy (std.cmp.eq "0") |> std.test.eq "42";
       times = "ab" |> self.times 3 |> std.test.eq "ababab";
       splitOnceIndexOfPadIndentDedent =
-        ("a=b=c" |> self.splitOnce "=") == std.Option.Some { _0 = "a"; _1 = "b=c"; }
-        && ("a=b=c" |> self.splitLastOnce "=") == std.Option.Some { _0 = "a=b"; _1 = "c"; }
+        ("a=b=c" |> self.splitOnce "=") == std.Option.Some {
+          _0 = "a";
+          _1 = "b=c";
+        }
+        &&
+          ("a=b=c" |> self.splitLastOnce "=") == std.Option.Some {
+            _0 = "a=b";
+            _1 = "c";
+          }
         && ("abc" |> self.splitOnce "=") == std.Option.None
         && ("abc" |> self.splitLastOnce "=") == std.Option.None
-        && ("a,b,c,d" |> self.splitN 2 ",") == [ "a" "b,c,d" ]
-        && ("a,b,c,d" |> self.splitLastN 2 ",") == [ "a,b,c" "d" ]
-        && ("a,b" |> self.splitN 5 ",") == [ "a" "b" ]
+        &&
+          ("a,b,c,d" |> self.splitN 2 ",") == [
+            "a"
+            "b,c,d"
+          ]
+        &&
+          ("a,b,c,d" |> self.splitLastN 2 ",") == [
+            "a,b,c"
+            "d"
+          ]
+        &&
+          ("a,b" |> self.splitN 5 ",") == [
+            "a"
+            "b"
+          ]
         && ("foobar" |> self.indexOf "oba") == std.Option.Some 2
         && ("foobar" |> self.indexOf "xyz") == std.Option.None
         && ("foobar" |> self.indexOf "") == std.Option.Some 0
@@ -94,9 +113,25 @@ std.document ''
         && ("   \t\n" |> self.isBlank)
         && !("  a " |> self.isBlank)
         && ("prefix_one" |> self.commonPrefix "prefix_two") == "prefix_"
-        && ([ "foobar" "foobaz" "fooqux" ] |> self.commonPrefixAll) == "foo"
+        &&
+          (
+            [
+              "foobar"
+              "foobaz"
+              "fooqux"
+            ]
+            |> self.commonPrefixAll
+          ) == "foo"
         && ("hello.nix" |> self.commonSuffix "world.nix") == ".nix"
-        && ([ "a.self.nix" "b.self.nix" "c.nix" ] |> self.commonSuffixAll) == ".nix"
+        &&
+          (
+            [
+              "a.self.nix"
+              "b.self.nix"
+              "c.nix"
+            ]
+            |> self.commonSuffixAll
+          ) == ".nix"
         && ("a.b+c" |> self.escapeRegex) == "a\\.b\\+c"
         && ("42" |> self.padStart 5 "0") == "00042"
         && ("42" |> self.padEnd 5 ".") == "42..."
@@ -246,7 +281,9 @@ std.document ''
         "hasInfix"
         "isInfixOf"
       ]
-      <| (needle: text: self.isEmpty needle |> std.Bool.or (text |> self.replace needle "" |> self.ne text));
+      <| (
+        needle: text: self.isEmpty needle |> std.Bool.or (text |> self.replace needle "" |> self.ne text)
+      );
 
     escapeRegex =
       std.document "Escapes POSIX extended regex metacharacters in `text`."
@@ -267,8 +304,7 @@ std.document ''
       );
 
     splitOnce =
-      std.document
-        "Splits `text` on the first occurrence of `separator` into `Option (Tuple String String)`."
+      std.document "Splits `text` on the first occurrence of `separator` into `Option (Tuple String String)`."
       <| (
         separator: text:
         self.isEmpty separator
@@ -279,13 +315,14 @@ std.document ''
           parts
           |> std.List.length
           |> std.Integer.gt 1
-          |> std.Bool.thenSome (std.Tuple.pair (parts |> std.List.head') (parts |> std.List.tail' |> self.join separator))
+          |> std.Bool.thenSome (
+            std.Tuple.pair (parts |> std.List.head') (parts |> std.List.tail' |> self.join separator)
+          )
         )
       );
 
     splitLastOnce =
-      std.document
-        "Splits `text` on the last occurrence of `separator` into `Option (Tuple String String)`."
+      std.document "Splits `text` on the last occurrence of `separator` into `Option (Tuple String String)`."
       <| std.alias [ "rsplitOnce" ]
       <| (
         separator: text:
@@ -297,7 +334,9 @@ std.document ''
           parts
           |> std.List.length
           |> std.Integer.gt 1
-          |> std.Bool.thenSome (std.Tuple.pair (parts |> std.List.init' |> self.join separator) (parts |> std.List.last'))
+          |> std.Bool.thenSome (
+            std.Tuple.pair (parts |> std.List.init' |> self.join separator) (parts |> std.List.last')
+          )
         )
       );
 
@@ -305,29 +344,32 @@ std.document ''
       std.document "Splits `text` on `separator` into at most `limit` parts."
       <| (
         limit: separator: text:
-        std.Bool.cond [
-          {
-            when = limit |> std.Integer.lte 0;
-            value = std.List.empty;
-          }
-          {
-            when = limit == 1;
-            value = [ text ];
-          }
-        ] (
-          let
-            parts = text |> self.split separator;
-          in
-          parts
-          |> std.List.length
-          |> std.Integer.lte limit
-          |> std.Bool.branch parts (
+        std.Bool.cond
+          [
+            {
+              when = limit |> std.Integer.lte 0;
+              value = std.List.empty;
+            }
+            {
+              when = limit == 1;
+              value = [ text ];
+            }
+          ]
+          (
             let
-              splitPoint = limit |> std.Integer.sub 1;
+              parts = text |> self.split separator;
             in
-            (parts |> std.List.take splitPoint) ++ [ (parts |> std.List.drop splitPoint |> self.join separator) ]
+            parts
+            |> std.List.length
+            |> std.Integer.lte limit
+            |> std.Bool.branch parts (
+              let
+                splitPoint = limit |> std.Integer.sub 1;
+              in
+              (parts |> std.List.take splitPoint)
+              ++ [ (parts |> std.List.drop splitPoint |> self.join separator) ]
+            )
           )
-        )
       );
 
     splitLastN =
@@ -335,29 +377,31 @@ std.document ''
       <| std.alias [ "rsplitN" ]
       <| (
         limit: separator: text:
-        std.Bool.cond [
-          {
-            when = limit |> std.Integer.lte 0;
-            value = std.List.empty;
-          }
-          {
-            when = limit == 1;
-            value = [ text ];
-          }
-        ] (
-          let
-            parts = text |> self.split separator;
-            count = parts |> std.List.length;
-          in
-          count
-          |> std.Integer.lte limit
-          |> std.Bool.branch parts (
+        std.Bool.cond
+          [
+            {
+              when = limit |> std.Integer.lte 0;
+              value = std.List.empty;
+            }
+            {
+              when = limit == 1;
+              value = [ text ];
+            }
+          ]
+          (
             let
-              headCount = count |> std.Integer.sub limit |> std.Integer.add 1;
+              parts = text |> self.split separator;
+              count = parts |> std.List.length;
             in
-            [ (parts |> std.List.take headCount |> self.join separator) ] ++ (parts |> std.List.drop headCount)
+            count
+            |> std.Integer.lte limit
+            |> std.Bool.branch parts (
+              let
+                headCount = count |> std.Integer.sub limit |> std.Integer.add 1;
+              in
+              [ (parts |> std.List.take headCount |> self.join separator) ] ++ (parts |> std.List.drop headCount)
+            )
           )
-        )
       );
 
     indexOf =
@@ -387,14 +431,22 @@ std.document ''
       <| (
         needle: text:
         self.isEmpty needle
-        |> std.Bool.branch 0 (text |> self.split needle |> std.List.length |> std.Integer.sub 1)
+        |> std.Bool.branch 0 (
+          text
+          |> self.split needle
+          |> std.List.length
+          |> std.Integer.sub 1
+        )
       );
 
     commonPrefix =
       std.document "Returns the longest common leading substring of `text` and `other`."
       <| (
         other: text:
-        text |> self.chars |> std.List.commonPrefix (other |> self.chars) |> self.join ""
+        text
+        |> self.chars
+        |> std.List.commonPrefix (other |> self.chars)
+        |> self.join ""
       );
 
     commonPrefixAll =
@@ -410,7 +462,10 @@ std.document ''
       std.document "Returns the longest common trailing substring of `text` and `other`."
       <| (
         other: text:
-        text |> self.chars |> std.List.commonSuffix (other |> self.chars) |> self.join ""
+        text
+        |> self.chars
+        |> std.List.commonSuffix (other |> self.chars)
+        |> self.join ""
       );
 
     commonSuffixAll =
@@ -434,7 +489,11 @@ std.document ''
         |> std.Bool.branch text (
           let
             padLength = self.length pad;
-            reps = missing |> std.Integer.add padLength |> std.Integer.sub 1 |> std.Integer.div' padLength;
+            reps =
+              missing
+              |> std.Integer.add padLength
+              |> std.Integer.sub 1
+              |> std.Integer.div' padLength;
           in
           (pad |> self.times reps |> self.slice 0 missing) + text
         )
@@ -451,7 +510,11 @@ std.document ''
         |> std.Bool.branch text (
           let
             padLength = self.length pad;
-            reps = missing |> std.Integer.add padLength |> std.Integer.sub 1 |> std.Integer.div' padLength;
+            reps =
+              missing
+              |> std.Integer.add padLength
+              |> std.Integer.sub 1
+              |> std.Integer.div' padLength;
           in
           text + (pad |> self.times reps |> self.slice 0 missing)
         )
@@ -484,9 +547,7 @@ std.document ''
             |> std.List.min
             |> std.Option.unwrapOr 0;
         in
-        rawLines
-        |> std.List.map (line: line |> self.slice minIndent (self.length line))
-        |> self.join "\n"
+        rawLines |> std.List.map (line: line |> self.slice minIndent (self.length line)) |> self.join "\n"
       );
 
     lines =

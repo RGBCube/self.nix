@@ -167,12 +167,14 @@ std.document ''
         None = std.Function.const std.List.empty;
       };
 
-      takeIf = std.document "Returns `Some value` if `cond` is true, else `None` (`value |> std.Option.takeIf cond`)." (
-        cond: value: cond |> std.Bool.thenSome value
-      );
+      takeIf =
+        std.document
+          "Returns `Some value` if `cond` is true, else `None` (`value |> std.Option.takeIf cond`)."
+          (cond: value: cond |> std.Bool.thenSome value);
 
       takeIfNot =
-        std.document "Returns `Some value` if `cond` is false, else `None` (`value |> std.Option.takeIfNot cond`)."
+        std.document
+          "Returns `Some value` if `cond` is false, else `None` (`value |> std.Option.takeIfNot cond`)."
           (cond: value: !cond |> std.Bool.thenSome value);
 
       takeIfBy =
@@ -181,7 +183,8 @@ std.document ''
         <| (pred: value: pred value |> std.Bool.thenSome value);
 
       takeIfNotBy =
-        std.document "Returns `Some value` if `pred value` is false, else `None` (`value |> std.Option.takeIfNotBy pred`)."
+        std.document
+          "Returns `Some value` if `pred value` is false, else `None` (`value |> std.Option.takeIfNotBy pred`)."
           (pred: value: pred value |> std.Bool.not |> std.Bool.thenSome value);
 
       or =

@@ -108,7 +108,10 @@ std.document ''
                 (self.cast (std.Contract.Bound.gte 0))
                 (self.Contract (std.Contract.Bound.gte 0) std.Integer (std.Integer.mul 2))
               ] 4 == 10
-            && ((self.Contract std.String std.Never throw).pipe addOne |> std.Contract.lte (self std.String std.Integer))
+            && (
+              (self.Contract std.String std.Never throw).pipe addOne
+              |> std.Contract.lte (self std.String std.Integer)
+            )
             &&
               (self.Contract std.Integer std.Any std.Integer.display).pipe (self.Contract std.String std.String
                 std.String.toUpper
@@ -260,15 +263,17 @@ std.document ''
         outer (inner value);
 
       arguments =
-        std.document
-          "Returns the declared destructured argument set `{ <name> = { required = <Bool>; }; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
+        std.document "Returns the declared destructured argument set `{ <name> = { required = <Bool>; }; }` of a lambda or `__functor` callable (`{ }` for positional functions)."
         <| std.alias [ "functionArgs" ]
         <| (
           fn:
           fn
           |> std.callable.argumentsOf
           |> std.Option.unwrapOr (
-            std.__builtins.functionArgs fn |> std.Attrs.map (hasDefault: { required = !hasDefault; })
+            std.__builtins.functionArgs fn
+            |> std.Attrs.map (hasDefault: {
+              required = !hasDefault;
+            })
           )
         );
 
@@ -290,8 +295,7 @@ std.document ''
           );
 
       callWith =
-        std.document
-          "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
+        std.document "Calls a destructuring function `fn` with only the arguments it declares selected from `scope` (`fn |> std.Function.callWith scope`)."
         <| std.alias [ "callPackage" ]
         <| (
           scope: fn:
@@ -429,9 +433,7 @@ std.document ''
                 instance:
                 std.callable (
                   instance.input == std.Any
-                  |> std.Bool.branch instance.run (
-                    value: instance.run (value |> std.Contract.check' instance.input)
-                  )
+                  |> std.Bool.branch instance.run (value: instance.run (value |> std.Contract.check' instance.input))
                 )
                 // {
                   composable- = std.Composable;
@@ -444,9 +446,7 @@ std.document ''
                   # Assumes `value` already satisfies `instance.input`; checks `instance.output` unless `output == Any`.
                   run =
                     instance.output == std.Any
-                    |> std.Bool.branch instance.raw (
-                      value: instance.raw value |> std.Contract.check' instance.output
-                    );
+                    |> std.Bool.branch instance.raw (value: instance.raw value |> std.Contract.check' instance.output);
 
                   id = std.atom contractSelf.id;
 

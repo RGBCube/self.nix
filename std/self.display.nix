@@ -80,38 +80,36 @@
     }
     <| (
       value:
-      std.Bool.cond
-        [
-          {
-            when = std.Contract.is value;
-            value = throw "std.display: value ${value |> std.describe} is not displayable";
-          }
-          {
-            when = value |> std.Contract.lte ({ display = std.String; } |> std.Contract.open);
-            value = value.display;
-          }
-          {
-            when = value |> std.Contract.lte std.String;
-            value = value |> std.String.display;
-          }
-          {
-            when = value |> std.Contract.lte std.Integer;
-            value = value |> std.Integer.display;
-          }
-          {
-            when = value |> std.Contract.lte std.Float;
-            value = value |> std.Float.display;
-          }
-          {
-            when = value |> std.Contract.lte std.Bool;
-            value = value |> std.Bool.display;
-          }
-          {
-            when = value |> std.Contract.lte org.nixos.nix.Path;
-            value = value |> org.nixos.nix.Path.display;
-          }
-        ]
-        (throw "std.display: value ${value |> std.describe} is not displayable")
+      std.Bool.cond [
+        {
+          when = std.Contract.is value;
+          value = throw "std.display: value ${value |> std.describe} is not displayable";
+        }
+        {
+          when = value |> std.Contract.lte ({ display = std.String; } |> std.Contract.open);
+          value = value.display;
+        }
+        {
+          when = value |> std.Contract.lte std.String;
+          value = value |> std.String.display;
+        }
+        {
+          when = value |> std.Contract.lte std.Integer;
+          value = value |> std.Integer.display;
+        }
+        {
+          when = value |> std.Contract.lte std.Float;
+          value = value |> std.Float.display;
+        }
+        {
+          when = value |> std.Contract.lte std.Bool;
+          value = value |> std.Bool.display;
+        }
+        {
+          when = value |> std.Contract.lte org.nixos.nix.Path;
+          value = value |> org.nixos.nix.Path.display;
+        }
+      ] (throw "std.display: value ${value |> std.describe} is not displayable")
     );
 
   describe =
@@ -219,11 +217,29 @@
           |> std.test.ok;
 
         handlesThrowingPlainValues =
-          ({ boom = throw "oops"; ok = 1; } |> describeSelf)
-          == "{\n  boom = <error>;\n  ok = 1;\n}"
-          && ([ 1 (throw "oops") ] |> describeSelf) == "[\n  1\n  <error>\n]"
-          && (std.object { a = 1; describe = throw "boom"; } |> describeSelf)
-          == "{\n  a = 1;\n  describe = <error>;\n}"
+          (
+            {
+              boom = throw "oops";
+              ok = 1;
+            }
+            |> describeSelf
+          ) == "{\n  boom = <error>;\n  ok = 1;\n}"
+          &&
+            (
+              [
+                1
+                (throw "oops")
+              ]
+              |> describeSelf
+            ) == "[\n  1\n  <error>\n]"
+          &&
+            (
+              std.object {
+                a = 1;
+                describe = throw "boom";
+              }
+              |> describeSelf
+            ) == "{\n  a = 1;\n  describe = <error>;\n}"
           |> std.test.ok;
 
         handlesOpaqueAnnotations =
@@ -301,8 +317,7 @@
         std.callable (describeSelf.withDepth 4)
         // {
           opaque =
-            std.document
-              "Metadata annotation marking an object or slot as opaque to `std.describe` (`std.describe.opaque \"<label>\" <| value`)."
+            std.document "Metadata annotation marking an object or slot as opaque to `std.describe` (`std.describe.opaque \"<label>\" <| value`)."
             <| {
               annotation- = std.Annotation;
             };
@@ -336,7 +351,10 @@
 
                   formatOpaque =
                     indent: label:
-                    label |> std.Contract.lte std.String |> std.Bool.branch label "<opaque>" |> indentMultiline indent;
+                    label
+                    |> std.Contract.lte std.String
+                    |> std.Bool.branch label "<opaque>"
+                    |> indentMultiline indent;
 
                   formatBlock =
                     open: close: indent: lines:
@@ -393,9 +411,7 @@
                                     |> std.Attrs.entries
                                     |> std.List.map (
                                       { name, value }:
-                                      "${childIndent}${name} = ${
-                                        describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent value
-                                      };"
+                                      "${childIndent}${name} = ${describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent value};"
                                     )
                                     |> formatBlock "{" "}" indent
                                   )
@@ -467,9 +483,9 @@
                                 "${childIndent}${annotateKey slots.${key} key} = ${
                                   slots.${key}
                                   |> describeSelf.opaque.ofSlot
-                                  |> std.Option.mapOr (
-                                    describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent raw.${key}
-                                  ) (formatOpaque childIndent)
+                                  |> std.Option.mapOr (describeAt maxDepth (remaining |> std.Integer.sub 1) childIndent raw.${key}) (
+                                    formatOpaque childIndent
+                                  )
                                 };"
                               )
                               |> formatBlock "{" "}" indent

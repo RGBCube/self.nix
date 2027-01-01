@@ -106,12 +106,10 @@ in
 
         partitionMap =
           std.alias [ "partitionEithers" ]
-          <| (
-            fn: container: {
-              ok = container |> self.filterMap (item: fn item |> std.Result.toOption);
-              err = container |> self.filterMap (item: fn item |> std.Result.toOptionErr);
-            }
-          );
+          <| (fn: container: {
+            ok = container |> self.filterMap (item: fn item |> std.Result.toOption);
+            err = container |> self.filterMap (item: fn item |> std.Result.toOptionErr);
+          });
       }
     );
 
@@ -151,10 +149,7 @@ in
             filterKeysConsistency =
               self.values
               |> std.test.forAll "std.KeyedFilterable.filterKeys" (
-                container:
-                container
-                |> self.target.filterKeys (std.Function.const true)
-                |> std.cmp.eq container
+                container: container |> self.target.filterKeys (std.Function.const true) |> std.cmp.eq container
               );
           };
         })
@@ -169,8 +164,7 @@ in
           pred: container:
           container |> self.filterMapWithKey (key: item: pred key item |> std.Bool.thenSome item);
 
-        filterKeys =
-          pred: container: container |> self.filterWithKey (key: _: pred key);
+        filterKeys = pred: container: container |> self.filterWithKey (key: _: pred key);
 
         partitionWithKey = pred: container: {
           matched = container |> self.filterWithKey pred;
@@ -256,17 +250,18 @@ in
           <| (
             container:
             container
-            |> self.fold
-              {
-                count = 0;
-                value = std.Option.None;
-              }
-              (
-                acc: item: {
-                  count = acc.count |> std.Integer.add 1;
-                  value = acc.count == 0 |> std.Bool.branch (std.Option.Some item) std.Option.None;
+            |>
+              self.fold
+                {
+                  count = 0;
+                  value = std.Option.None;
                 }
-              )
+                (
+                  acc: item: {
+                    count = acc.count |> std.Integer.add 1;
+                    value = acc.count == 0 |> std.Bool.branch (std.Option.Some item) std.Option.None;
+                  }
+                )
             |> ({ count, value }: count == 1 |> std.Bool.branch value std.Option.None)
           );
         single' =
@@ -285,7 +280,9 @@ in
             "findFirst"
             "firstJust"
           ]
-          <| (fn: container: container |> self.fold std.Option.None (acc: item: acc |> std.Option.or (fn item)));
+          <| (
+            fn: container: container |> self.fold std.Option.None (acc: item: acc |> std.Option.or (fn item))
+          );
         findMap' =
           fn: container:
           container |> self.findMap fn |> std.Option.expect' "std.Foldable.findMap': no matching element";
@@ -297,12 +294,15 @@ in
           std.alias [ "rfind" ]
           <| (
             pred: container:
-            container |> self.fold std.Option.None (acc: item: pred item |> std.Bool.branch (std.Option.Some item) acc)
+            container
+            |> self.fold std.Option.None (acc: item: pred item |> std.Bool.branch (std.Option.Some item) acc)
           );
         findLast' =
           pred: container:
           container |> self.findLast pred |> std.Option.expect' "std.Foldable.findLast': no matching element";
-        count = pred: container: container |> self.fold 0 (acc: item: acc |> std.Function.applyIf (pred item) (std.Integer.add 1));
+        count =
+          pred: container:
+          container |> self.fold 0 (acc: item: acc |> std.Function.applyIf (pred item) (std.Integer.add 1));
         reduce =
           fn: container:
           container
@@ -312,7 +312,8 @@ in
         reduce' =
           fn: container:
           container |> self.reduce fn |> std.Option.expect' "std.Foldable.reduce': empty container";
-        minBy = lt: container: container |> self.reduce (best: item: lt item best |> std.Bool.branch item best);
+        minBy =
+          lt: container: container |> self.reduce (best: item: lt item best |> std.Bool.branch item best);
         minBy' =
           lt: container:
           container |> self.minBy lt |> std.Option.expect' "std.Foldable.minBy': empty container";
@@ -321,14 +322,12 @@ in
             "minByKey"
             "minimumOn"
           ]
-          <| (
-            key: container:
-            container |> self.minBy (left: right: key left |> std.cmp.lt (key right))
-          );
+          <| (key: container: container |> self.minBy (left: right: key left |> std.cmp.lt (key right)));
         minOn' =
           key: container:
           container |> self.minOn key |> std.Option.expect' "std.Foldable.minOn': empty container";
-        maxBy = lt: container: container |> self.reduce (best: item: lt best item |> std.Bool.branch item best);
+        maxBy =
+          lt: container: container |> self.reduce (best: item: lt best item |> std.Bool.branch item best);
         maxBy' =
           lt: container:
           container |> self.maxBy lt |> std.Option.expect' "std.Foldable.maxBy': empty container";
@@ -337,10 +336,7 @@ in
             "maxByKey"
             "maximumOn"
           ]
-          <| (
-            key: container:
-            container |> self.maxBy (left: right: key left |> std.cmp.lt (key right))
-          );
+          <| (key: container: container |> self.maxBy (left: right: key left |> std.cmp.lt (key right)));
         maxOn' =
           key: container:
           container |> self.maxOn key |> std.Option.expect' "std.Foldable.maxOn': empty container";
@@ -398,28 +394,49 @@ in
         foldable- = std.Foldable;
 
         foldWithKey = std.Contract.abstract std.Function;
-        fold = init: fn: container: container |> self.foldWithKey init (acc: _: fn acc);
+        fold =
+          init: fn: container:
+          container |> self.foldWithKey init (acc: _: fn acc);
 
         foldMapWithKey =
           reducible: transform: container:
           container
-          |> self.foldWithKey reducible.empty (acc: key: value: acc |> reducible.combine (transform key value));
+          |> self.foldWithKey reducible.empty (
+            acc: key: value:
+            acc |> reducible.combine (transform key value)
+          );
 
         toListWithKey =
           container:
-          container |> self.foldWithKey std.List.empty (acc: key: value: acc |> std.List.append [ { inherit key value; } ]);
+          container
+          |> self.foldWithKey std.List.empty (
+            acc: key: value:
+            acc |> std.List.append [ { inherit key value; } ]
+          );
 
         anyWithKey =
           pred: container:
-          container |> self.foldWithKey false (acc: key: value: acc |> std.Bool.or (pred key value));
+          container
+          |> self.foldWithKey false (
+            acc: key: value:
+            acc |> std.Bool.or (pred key value)
+          );
 
         allWithKey =
           pred: container:
-          container |> self.foldWithKey true (acc: key: value: acc |> std.Bool.and (pred key value));
+          container
+          |> self.foldWithKey true (
+            acc: key: value:
+            acc |> std.Bool.and (pred key value)
+          );
 
         findMapWithKey =
           fn: container:
-          container |> self.foldWithKey std.Option.None (acc: key: value: acc |> std.Option.or (fn key value));
+          container
+          |> self.foldWithKey std.Option.None (
+            acc: key: value:
+            acc |> std.Option.or (fn key value)
+          );
 
         findMapWithKey' =
           fn: container:
@@ -429,7 +446,8 @@ in
 
         findWithKey =
           pred: container:
-          container |> self.findMapWithKey (key: value: pred key value |> std.Bool.thenSome { inherit key value; });
+          container
+          |> self.findMapWithKey (key: value: pred key value |> std.Bool.thenSome { inherit key value; });
 
         findWithKey' =
           pred: container:
@@ -442,10 +460,7 @@ in
             "findIndex"
             "position"
           ]
-          <| (
-            pred: container:
-            container |> self.findWithKey (_: pred) |> std.Option.map ({ key, ... }: key)
-          );
+          <| (pred: container: container |> self.findWithKey (_: pred) |> std.Option.map ({ key, ... }: key));
 
         findKey' =
           pred: container:
@@ -487,7 +502,10 @@ in
         countWithKey =
           pred: container:
           container
-          |> self.foldWithKey 0 (acc: key: value: acc |> std.Function.applyIf (pred key value) (std.Integer.add 1));
+          |> self.foldWithKey 0 (
+            acc: key: value:
+            acc |> std.Function.applyIf (pred key value) (std.Integer.add 1)
+          );
       }
     );
 
@@ -542,8 +560,7 @@ in
           <| std.Contract.abstract std.Function;
         sequence = applicable: self.traverse applicable std.Function.id;
         mapAcc =
-          std.document
-            "Stateful left-to-right map (`container |> mapAcc init (acc: value: { _0 = nextAcc; _1 = mapped; })`), returning `{ _0 = finalAcc; _1 = mappedContainer; }`."
+          std.document "Stateful left-to-right map (`container |> mapAcc init (acc: value: { _0 = nextAcc; _1 = mapped; })`), returning `{ _0 = finalAcc; _1 = mappedContainer; }`."
           <| std.alias [
             "mapAccum"
             "mapAccumL"
@@ -572,13 +589,17 @@ in
               self.values
               |> std.test.forAll "std.KeyedTraversable.identity" (
                 container:
-                container |> self.target.traverseWithKey std.Id (_: std.Id.pure) |> std.cmp.eq (std.Id.pure container)
+                container
+                |> self.target.traverseWithKey std.Id (_: std.Id.pure)
+                |> std.cmp.eq (std.Id.pure container)
               );
             mapWithKeyConsistency =
               self.values
               |> std.test.forAll "std.KeyedTraversable.mapWithKey" (
                 container:
-                container |> self.target.mapWithKey (_: self.fn1) |> std.cmp.eq (container |> self.target.map self.fn1)
+                container
+                |> self.target.mapWithKey (_: self.fn1)
+                |> std.cmp.eq (container |> self.target.map self.fn1)
               );
           };
         })
@@ -594,18 +615,25 @@ in
         map = fn: self.mapWithKey (_: fn);
 
         mapAccWithKey =
-          std.document
-            "Keyed stateful left-to-right map (`container |> mapAccWithKey init (acc: key: value: { _0 = nextAcc; _1 = mapped; })`)."
+          std.document "Keyed stateful left-to-right map (`container |> mapAccWithKey init (acc: key: value: { _0 = nextAcc; _1 = mapped; })`)."
           <| (
             init: fn: container:
-            (container |> self.traverseWithKey stateApplicable (key: value: state: fn state key value)) init
+            (
+              container
+              |> self.traverseWithKey stateApplicable (
+                key: value: state:
+                fn state key value
+              )
+            )
+              init
           );
 
         foldMapWithKey =
           reducible: transform: container:
           container |> self.traverseWithKey (std.Const.withReducible reducible) transform;
 
-        toListWithKey = container: container |> self.foldMapWithKey std.List (key: value: [ { inherit key value; } ]);
+        toListWithKey =
+          container: container |> self.foldMapWithKey std.List (key: value: [ { inherit key value; } ]);
 
         foldWithKey =
           init: reducer: container:

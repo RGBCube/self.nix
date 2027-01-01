@@ -112,38 +112,40 @@ let
 
   nodeOf =
     value:
-    std.Bool.cond [
+    std.Bool.cond
+      [
+        {
+          when = contract.is value;
+          value = contract.nodeOf value;
+        }
+        {
+          when = tag.isData value;
+          value = tag.decompose value // {
+            kind = "data";
+          };
+        }
+        {
+          when = std.__builtins.isAttrs value && !isLeafAtom value;
+          value = {
+            kind = "attrs";
+            fields = value |> std.Attrs.keys |> std.Attrs.fromKeys (name: value.${name});
+            optional = { };
+            rest = neverNode;
+          };
+        }
+        {
+          when = std.__builtins.isList value;
+          value = {
+            kind = "list";
+            elements = value;
+            tail = neverNode;
+          };
+        }
+      ]
       {
-        when = contract.is value;
-        value = contract.nodeOf value;
-      }
-      {
-        when = tag.isData value;
-        value = tag.decompose value // {
-          kind = "data";
-        };
-      }
-      {
-        when = std.__builtins.isAttrs value && !isLeafAtom value;
-        value = {
-          kind = "attrs";
-          fields = value |> std.Attrs.keys |> std.Attrs.fromKeys (name: value.${name});
-          optional = { };
-          rest = neverNode;
-        };
-      }
-      {
-        when = std.__builtins.isList value;
-        value = {
-          kind = "list";
-          elements = value;
-          tail = neverNode;
-        };
-      }
-    ] {
-      kind = "scalar";
-      inherit value;
-    };
+        kind = "scalar";
+        inherit value;
+      };
 
   isNeverNode = value: (nodeOf value).kind == "never";
   isAnyNode = value: (nodeOf value).kind == "any";
@@ -238,16 +240,18 @@ let
               |> std.Attrs.entries
               |> std.List.map ({ name, value }: "${name}?: ${describeValue value}");
             restPart =
-              std.Bool.cond [
-                {
-                  when = isAnyNode node.rest;
-                  value = [ "..." ];
-                }
-                {
-                  when = !isNeverNode node.rest;
-                  value = [ "...${describeValue node.rest}" ];
-                }
-              ] [ ];
+              std.Bool.cond
+                [
+                  {
+                    when = isAnyNode node.rest;
+                    value = [ "..." ];
+                  }
+                  {
+                    when = !isNeverNode node.rest;
+                    value = [ "...${describeValue node.rest}" ];
+                  }
+                ]
+                [ ];
           in
           "{ ${reqParts ++ optParts ++ restPart |> std.String.join "; "} }"
         );
@@ -524,19 +528,23 @@ let
             std.Bool.cond [
               {
                 when = other.op == "gte" && neBound.value == other.value;
-                value = std.Option.Some (contract.make {
-                  kind = "bound";
-                  op = "gt";
-                  inherit (other) value;
-                });
+                value = std.Option.Some (
+                  contract.make {
+                    kind = "bound";
+                    op = "gt";
+                    inherit (other) value;
+                  }
+                );
               }
               {
                 when = other.op == "lte" && neBound.value == other.value;
-                value = std.Option.Some (contract.make {
-                  kind = "bound";
-                  op = "lt";
-                  inherit (other) value;
-                });
+                value = std.Option.Some (
+                  contract.make {
+                    kind = "bound";
+                    op = "lt";
+                    inherit (other) value;
+                  }
+                );
               }
               {
                 when = other.op == "ne" && std.__builtins.isBool neBound.value && neBound.value != other.value;
@@ -615,11 +623,13 @@ let
       }
       {
         when = left.kind == "function" && right.kind == "function";
-        value = std.Option.Some (contract.make {
-          kind = "function";
-          input = join left.input right.input;
-          output = meet left.output right.output;
-        });
+        value = std.Option.Some (
+          contract.make {
+            kind = "function";
+            input = join left.input right.input;
+            output = meet left.output right.output;
+          }
+        );
       }
       {
         when = isAnyFn left && canBeCallable right.kind || isAnyFn right && canBeCallable left.kind;
@@ -644,11 +654,13 @@ let
           unifiedElements
           |> std.List.any isNeverNode
           |> std.Bool.branch (std.Option.Some neverNode) (
-            std.Option.Some (contract.make {
-              kind = "list";
-              elements = unifiedElements;
-              tail = meet left.tail right.tail;
-            })
+            std.Option.Some (
+              contract.make {
+                kind = "list";
+                elements = unifiedElements;
+                tail = meet left.tail right.tail;
+              }
+            )
           );
       }
       {
@@ -693,12 +705,14 @@ let
           |> std.Attrs.values
           |> std.List.any isNeverNode
           |> std.Bool.branch (std.Option.Some neverNode) (
-            std.Option.Some (contract.make {
-              kind = "attrs";
-              fields = unifiedFields;
-              optional = unifiedOptional;
-              rest = meet left.rest right.rest;
-            })
+            std.Option.Some (
+              contract.make {
+                kind = "attrs";
+                fields = unifiedFields;
+                optional = unifiedOptional;
+                rest = meet left.rest right.rest;
+              }
+            )
           );
       }
       {
@@ -711,11 +725,13 @@ let
             in
             isNeverNode inner
             |> std.Bool.branch (std.Option.Some neverNode) (
-              std.Option.Some (contract.make {
-                kind = "data";
-                inherit (left) name;
-                inherit inner;
-              })
+              std.Option.Some (
+                contract.make {
+                  kind = "data";
+                  inherit (left) name;
+                  inherit inner;
+                }
+              )
             )
           );
       }
@@ -723,17 +739,16 @@ let
         when = left.kind == "refine" || right.kind == "refine";
         value =
           let
-            superCheck =
-              std.Bool.cond [
-                {
-                  when = left.kind == "refine" && right.kind == "refine";
-                  value = meet left.super right.super;
-                }
-                {
-                  when = left.kind == "refine";
-                  value = meet left.super rawRight;
-                }
-              ] (meet rawLeft right.super);
+            superCheck = std.Bool.cond [
+              {
+                when = left.kind == "refine" && right.kind == "refine";
+                value = meet left.super right.super;
+              }
+              {
+                when = left.kind == "refine";
+                value = meet left.super rawRight;
+              }
+            ] (meet rawLeft right.super);
           in
           isNeverNode superCheck |> std.Bool.thenSome neverNode;
       }
@@ -751,35 +766,39 @@ let
         node.kind == "or" |> std.Bool.branch (node.items |> std.List.flatMap flattenOr) [ item ];
       items = flattenOr rawLeft ++ flattenOr rawRight |> std.List.filter (item: !isNeverNode item);
     in
-    std.Bool.cond [
-      {
-        when = std.List.isEmpty items;
-        value = neverNode;
-      }
-      {
-        when = items |> std.List.any isAnyNode;
-        value = anyNode;
-      }
-    ] (
-      let
-        # Drop any branch subsumed by another branch (`1 | Integer => Integer`).
-        deduped =
-          items
-          |> std.List.fold std.List.empty (
-            acc: item:
-            acc
-            |> std.List.any (existing: sub std.List.empty item existing)
-            |> std.Bool.branch acc (
-              (acc |> std.List.filter (existing: !sub std.List.empty existing item)) ++ [ item ]
-            )
-          );
-      in
-      std.List.length deduped == 1
-      |> std.Bool.branch (std.List.head' deduped) (contract.make {
-        kind = "or";
-        items = deduped;
-      })
-    );
+    std.Bool.cond
+      [
+        {
+          when = std.List.isEmpty items;
+          value = neverNode;
+        }
+        {
+          when = items |> std.List.any isAnyNode;
+          value = anyNode;
+        }
+      ]
+      (
+        let
+          # Drop any branch subsumed by another branch (`1 | Integer => Integer`).
+          deduped =
+            items
+            |> std.List.fold std.List.empty (
+              acc: item:
+              acc
+              |> std.List.any (existing: sub std.List.empty item existing)
+              |> std.Bool.branch acc (
+                (acc |> std.List.filter (existing: !sub std.List.empty existing item)) ++ [ item ]
+              )
+            );
+        in
+        std.List.length deduped == 1
+        |> std.Bool.branch (std.List.head' deduped) (
+          contract.make {
+            kind = "or";
+            items = deduped;
+          }
+        )
+      );
 
   # Meet / unification (`⊓`): `left & right`
   meet =
@@ -812,63 +831,69 @@ let
         in
         acc |> std.List.any isNeverNode |> std.Bool.branch [ neverNode ] (step acc item std.List.empty);
     in
-    std.Bool.cond [
-      {
-        when = left.kind == "never" || right.kind == "never";
-        value = neverNode;
-      }
-      {
-        when = left.kind == "any";
-        value = rawRight;
-      }
-      {
-        when = right.kind == "any";
-        value = rawLeft;
-      }
-      {
-        when = sub std.List.empty rawLeft rawRight;
-        value = rawLeft;
-      }
-      {
-        when = sub std.List.empty rawRight rawLeft;
-        value = rawRight;
-      }
-      {
-        when = left.kind == "or";
-        value =
-          left.items
-          |> std.List.map (item: meet rawRight item)
-          |> std.List.fold neverNode (acc: item: acc |> join item);
-      }
-      {
-        when = right.kind == "or";
-        value =
-          right.items
-          |> std.List.map (item: meet item rawLeft)
-          |> std.List.fold neverNode (acc: item: acc |> join item);
-      }
-    ] (
-      let
-        reduced = flattenAnd rawLeft ++ flattenAnd rawRight |> std.List.fold std.List.empty insertConjunct;
-      in
-      std.Bool.cond [
+    std.Bool.cond
+      [
         {
-          when = std.List.isEmpty reduced;
-          value = anyNode;
-        }
-        {
-          when = reduced |> std.List.any isNeverNode;
+          when = left.kind == "never" || right.kind == "never";
           value = neverNode;
         }
         {
-          when = std.List.length reduced == 1;
-          value = std.List.head' reduced;
+          when = left.kind == "any";
+          value = rawRight;
         }
-      ] (contract.make {
-        kind = "and";
-        items = reduced;
-      })
-    );
+        {
+          when = right.kind == "any";
+          value = rawLeft;
+        }
+        {
+          when = sub std.List.empty rawLeft rawRight;
+          value = rawLeft;
+        }
+        {
+          when = sub std.List.empty rawRight rawLeft;
+          value = rawRight;
+        }
+        {
+          when = left.kind == "or";
+          value =
+            left.items
+            |> std.List.map (item: meet rawRight item)
+            |> std.List.fold neverNode (acc: item: acc |> join item);
+        }
+        {
+          when = right.kind == "or";
+          value =
+            right.items
+            |> std.List.map (item: meet item rawLeft)
+            |> std.List.fold neverNode (acc: item: acc |> join item);
+        }
+      ]
+      (
+        let
+          reduced = flattenAnd rawLeft ++ flattenAnd rawRight |> std.List.fold std.List.empty insertConjunct;
+        in
+        std.Bool.cond
+          [
+            {
+              when = std.List.isEmpty reduced;
+              value = anyNode;
+            }
+            {
+              when = reduced |> std.List.any isNeverNode;
+              value = neverNode;
+            }
+            {
+              when = std.List.length reduced == 1;
+              value = std.List.head' reduced;
+            }
+          ]
+          (
+            contract.make {
+              kind = "and";
+              items = reduced;
+            }
+          )
+      );
 
   unwrapNode =
     node: value:
@@ -889,8 +914,7 @@ let
 in
 {
   contract =
-    std.document
-      "Metadata annotation declaring a contract on a Self object or slot (`std.contract contract <| value`); inherits `std.Annotation`."
+    std.document "Metadata annotation declaring a contract on a Self object or slot (`std.contract contract <| value`); inherits `std.Annotation`."
     <| {
       annotation- = std.Annotation;
     };
@@ -1105,11 +1129,11 @@ in
                 inherit op value;
               }
               |>
-                std.throwIf (
-                  !(std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value)
-                ) "std.Contract.Bound.${op}: expected orderable Integer, Float, or String, got ${
-                  value |> nodeOf |> describeNode
-                }";
+                std.throwIf
+                  (!(std.__builtins.isInt value || std.__builtins.isFloat value || std.__builtins.isString value))
+                  "std.Contract.Bound.${op}: expected orderable Integer, Float, or String, got ${
+                    value |> nodeOf |> describeNode
+                  }";
             mkRegex =
               op: value:
               contract.make {
@@ -1134,7 +1158,9 @@ in
               }
               |>
                 std.throwIf (!isConcrete value || valueKindOf value == "std.Function")
-                  "std.Contract.Bound.ne: expected concrete non-function value, got ${value |> nodeOf |> describeNode}";
+                  "std.Contract.Bound.ne: expected concrete non-function value, got ${
+                    value |> nodeOf |> describeNode
+                  }";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
           };
@@ -1214,8 +1240,12 @@ in
             node = nodeOf value;
           in
           std.Attrs.get node.kind {
-            attrs = contract.make (node // { rest = isNeverNode node.rest |> std.Bool.branch anyNode node.rest; });
-            list = contract.make (node // { tail = isNeverNode node.tail |> std.Bool.branch anyNode node.tail; });
+            attrs = contract.make (
+              node // { rest = isNeverNode node.rest |> std.Bool.branch anyNode node.rest; }
+            );
+            list = contract.make (
+              node // { tail = isNeverNode node.tail |> std.Bool.branch anyNode node.tail; }
+            );
           }
           |> std.Option.unwrapOr value;
 
@@ -1283,7 +1313,13 @@ in
               );
             tagTable =
               std.List.length tagEntries == std.List.length names
-              && (tagEntries |> std.List.map ({ name, ... }: name) |> std.List.deduplicate |> std.List.length) == std.List.length names
+              &&
+                (
+                  tagEntries
+                  |> std.List.map ({ name, ... }: name)
+                  |> std.List.deduplicate
+                  |> std.List.length
+                ) == std.List.length names
               |> std.Bool.branch (tagEntries |> std.Attrs.fromEntries) { };
             hasFastTag = !std.Attrs.isEmpty tagTable;
             dispatch =
@@ -1311,35 +1347,33 @@ in
               in
               value:
               (
-                hasFastTag
-                && value ? __tag
-                && std.__builtins.isString value.__tag
-                && tagTable ? ${value.__tag}
+                hasFastTag && value ? __tag && std.__builtins.isString value.__tag && tagTable ? ${value.__tag}
                 |> std.Bool.branch (
                   let
                     entry = tagTable.${value.__tag};
                   in
                   entry.isData
-                  |> std.Bool.branch (
-                    value ? __value && (entry.isAny || sub std.List.empty value.__value entry.inner)
-                    |> std.Bool.branch (
-                      handlers ? ${entry.caseName}
-                      |> std.Bool.branch (handlers.${entry.caseName} value.__value) (fallback value)
-                    ) (slow value)
-                  ) (
-                    !(value ? __value)
-                    |> std.Bool.branch (
-                      handlers ? ${entry.caseName}
-                      |> std.Bool.branch (handlers.${entry.caseName} value) (fallback value)
-                    ) (slow value)
-                  )
+                  |>
+                    std.Bool.branch
+                      (
+                        value ? __value && (entry.isAny || sub std.List.empty value.__value entry.inner)
+                        |> std.Bool.branch (
+                          handlers ? ${entry.caseName}
+                          |> std.Bool.branch (handlers.${entry.caseName} value.__value) (fallback value)
+                        ) (slow value)
+                      )
+                      (
+                        !(value ? __value)
+                        |> std.Bool.branch (
+                          handlers ? ${entry.caseName} |> std.Bool.branch (handlers.${entry.caseName} value) (fallback value)
+                        ) (slow value)
+                      )
                 ) (slow value)
               )
               |>
                 std.throwIf (!std.List.isEmpty unknown)
                   "std.Contract.Variant.match: unknown variant handlers [${unknown |> std.String.join ", "}]";
-            wrapCase =
-              name: caseNodes.${name}.kind == "data" |> std.Bool.branch cases.${name} std.Function.id;
+            wrapCase = name: caseNodes.${name}.kind == "data" |> std.Bool.branch cases.${name} std.Function.id;
           in
           contract.make node
           // {
@@ -1351,9 +1385,9 @@ in
               in
               value:
               run value
-              |> std.throwIf (
-                !std.List.isEmpty missing
-              ) "std.Contract.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]";
+              |>
+                std.throwIf (!std.List.isEmpty missing)
+                  "std.Contract.Variant.match: non-exhaustive handlers, missing [${missing |> std.String.join ", "}]";
 
             matchOr = dispatch;
 
@@ -1389,8 +1423,7 @@ in
         Abstract = abstractUnit;
 
         abstract =
-          std.document
-            "Declares a required abstract slot carrying `std.contract targetContract` in metadata."
+          std.document "Declares a required abstract slot carrying `std.contract targetContract` in metadata."
             (targetContract: std.contract targetContract <| abstractUnit);
 
         ofObject =
@@ -1475,32 +1508,34 @@ in
                       actualLength = std.List.length actualNode.elements;
                       expectedLength = std.List.length expectedNode.elements;
                     in
-                    std.Bool.cond [
-                      {
-                        when = expectedLength |> std.Integer.gt actualLength;
-                        value = fail "expected at least ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
-                      }
-                      {
-                        when = isNeverNode expectedNode.tail && (actualLength |> std.Integer.gt expectedLength);
-                        value = fail "expected exactly ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
-                      }
-                    ] (
-                      std.List.generate (
-                        index:
-                        let
-                          expectedElem =
-                            index
-                            |> std.Integer.lt expectedLength
-                            |> std.Bool.branch (expectedNode.elements |> std.List.get' index) expectedNode.tail;
-                        in
-                        validateAt (path ++ [ "[${std.Integer.display index}]" ]) expectedElem (
-                          actualNode.elements |> std.List.get' index
+                    std.Bool.cond
+                      [
+                        {
+                          when = expectedLength |> std.Integer.gt actualLength;
+                          value = fail "expected at least ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
+                        }
+                        {
+                          when = isNeverNode expectedNode.tail && (actualLength |> std.Integer.gt expectedLength);
+                          value = fail "expected exactly ${std.Integer.display expectedLength} elements, got ${std.Integer.display actualLength}";
+                        }
+                      ]
+                      (
+                        std.List.generate (
+                          index:
+                          let
+                            expectedElem =
+                              index
+                              |> std.Integer.lt expectedLength
+                              |> std.Bool.branch (expectedNode.elements |> std.List.get' index) expectedNode.tail;
+                          in
+                          validateAt (path ++ [ "[${std.Integer.display index}]" ]) expectedElem (
+                            actualNode.elements |> std.List.get' index
+                          )
+                        ) actualLength
+                        |> std.List.fold (std.Result.Ok value) (
+                          acc: result: acc |> std.Result.flatMap (_: result |> std.Result.map (std.Function.const value))
                         )
-                      ) actualLength
-                      |> std.List.fold (std.Result.Ok value) (
-                        acc: result: acc |> std.Result.flatMap (_: result |> std.Result.map (std.Function.const value))
-                      )
-                    );
+                      );
                 }
                 {
                   when = expectedNode.kind == "attrs" && actualNode.kind == "attrs";
@@ -1605,7 +1640,8 @@ in
 
         unwrap =
           targetContract: value:
-          sub std.List.empty value targetContract |> std.Bool.thenSome (unwrapNode (nodeOf targetContract) value);
+          sub std.List.empty value targetContract
+          |> std.Bool.thenSome (unwrapNode (nodeOf targetContract) value);
 
         unwrap' =
           targetContract: value:

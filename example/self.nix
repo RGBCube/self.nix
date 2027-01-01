@@ -91,7 +91,8 @@ std.define (
             g = std.Integer;
             b = std.Integer;
           };
-        Transparent = std.document "Fully transparent color." <| std.Contract.Unit "example.Color.Transparent";
+        Transparent =
+          std.document "Fully transparent color." <| std.Contract.Unit "example.Color.Transparent";
       });
 
     Scalar = {

@@ -28,11 +28,42 @@ std.document ''
       ({ } |> std.Contract.lte self)
       && !({ _0 = 1; } |> std.Contract.lte self)
       && ({ _0 = 1; } |> std.Contract.lte (self std.Integer))
-      && !({ _0 = 1; _1 = "a"; } |> std.Contract.lte (self std.Integer))
-      && ({ _0 = 1; _1 = "a"; } |> std.Contract.lte (self std.Integer std.String))
-      && !({ _0 = 1; _1 = 2; } |> std.Contract.lte (self std.Integer std.String))
-      && ({ _0 = 1; _1 = "a"; _2 = true; } |> std.Contract.lte (self std.Integer std.String std.Bool))
-      && !({ _0 = 1; _1 = "a"; } |> std.Contract.lte (self std.Integer std.String std.Bool))
+      && !(
+        {
+          _0 = 1;
+          _1 = "a";
+        }
+        |> std.Contract.lte (self std.Integer)
+      )
+      && (
+        {
+          _0 = 1;
+          _1 = "a";
+        }
+        |> std.Contract.lte (self std.Integer std.String)
+      )
+      && !(
+        {
+          _0 = 1;
+          _1 = 2;
+        }
+        |> std.Contract.lte (self std.Integer std.String)
+      )
+      && (
+        {
+          _0 = 1;
+          _1 = "a";
+          _2 = true;
+        }
+        |> std.Contract.lte (self std.Integer std.String std.Bool)
+      )
+      && !(
+        {
+          _0 = 1;
+          _1 = "a";
+        }
+        |> std.Contract.lte (self std.Integer std.String std.Bool)
+      )
       |> std.test.ok;
     fromAndToList =
       let
@@ -69,21 +100,29 @@ std.document ''
       && (p |> self.get' 0) == 3
       && (p |> self.mapFirst (std.Integer.add 1)) == self.pair 4 "hi"
       && (p |> self.mapSecond std.String.toUpper) == self.pair 3 "HI"
-      && (p |> self.mapAll [ (std.Integer.mul 2) std.String.length ]) == self.pair 6 2
+      &&
+        (
+          p
+          |> self.mapAll [
+            (std.Integer.mul 2)
+            std.String.length
+          ]
+        ) == self.pair 6 2
       && (p |> self.reverse) == self.pair "hi" 3
-      && (
-        [
-          1
-          "a"
-          true
-        ]
-        |> self.fromList
-        |> self.reverse
-      ) == {
-        _0 = true;
-        _1 = "a";
-        _2 = 1;
-      }
+      &&
+        (
+          [
+            1
+            "a"
+            true
+          ]
+          |> self.fromList
+          |> self.reverse
+        ) == {
+          _0 = true;
+          _1 = "a";
+          _2 = 1;
+        }
       && (self.curry ({ _0, _1 }: _0 + _1) 2 5) == 7
       && (self.uncurry (a: b: a + b) (self.pair 2 5)) == 7
       |> std.test.ok;
@@ -111,9 +150,7 @@ std.document ''
 
       toList =
         tuple:
-        tuple
-        |> std.Attrs.length
-        |> std.List.generate (index: tuple."_${std.Integer.display index}");
+        tuple |> std.Attrs.length |> std.List.generate (index: tuple."_${std.Integer.display index}");
 
       length = std.Attrs.length;
 
@@ -140,15 +177,26 @@ std.document ''
         ]
         <| (
           fns: tuple:
-          tuple |> self.toList |> std.List.zipWith (value: fn: fn value) fns |> self.fromList
+          tuple
+          |> self.toList
+          |> std.List.zipWith (value: fn: fn value) fns
+          |> self.fromList
         );
 
       reverse =
         std.document "Reverses a tuple's elements (for 2-tuples, swaps `_0` and `_1`)."
         <| std.alias [ "swap" ]
-        <| (tuple: tuple |> self.toList |> std.List.reverse |> self.fromList);
+        <| (
+          tuple:
+          tuple
+          |> self.toList
+          |> std.List.reverse
+          |> self.fromList
+        );
 
-      curry = fn: _0: _1: fn { inherit _0 _1; };
+      curry =
+        fn: _0: _1:
+        fn { inherit _0 _1; };
       uncurry = fn: { _0, _1 }: fn _0 _1;
     }
 )

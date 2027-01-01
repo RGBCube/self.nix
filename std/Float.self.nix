@@ -64,14 +64,12 @@ std.document ''
     trunc = std.document "Truncates a `std.Float` toward zero to a `std.Integer`." (
       value: value |> self.lt 0.0 |> std.Bool.branch (self.ceil value) (self.floor value)
     );
-    round =
-      std.document "Rounds a `std.Float` to the nearest `std.Integer` (ties away from zero)."
-        (
-          value:
-          value
-          |> self.lt 0.0
-          |> std.Bool.branch (self.ceil (value |> self.sub 0.5)) (self.floor (value |> self.add 0.5))
-        );
+    round = std.document "Rounds a `std.Float` to the nearest `std.Integer` (ties away from zero)." (
+      value:
+      value
+      |> self.lt 0.0
+      |> std.Bool.branch (self.ceil (value |> self.sub 0.5)) (self.floor (value |> self.add 0.5))
+    );
     display = std.__builtins.toString;
     describe = self.display;
     parse =

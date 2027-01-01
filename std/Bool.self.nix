@@ -38,32 +38,28 @@ std.document ''
       branchTrue = true |> self.branch "yes" "no" |> std.test.eq "yes";
       branchFalse = false |> self.branch "yes" "no" |> std.test.eq "no";
       condShortCircuits =
-        self.cond
-          [
-            {
-              when = false;
-              value = throw "unmatched branch value must stay lazy";
-            }
-            {
-              when = true;
-              value = "second";
-            }
-            {
-              when = throw "later branch condition must stay lazy";
-              value = throw "later branch value must stay lazy";
-            }
-          ]
-          (throw "default must stay lazy")
+        self.cond [
+          {
+            when = false;
+            value = throw "unmatched branch value must stay lazy";
+          }
+          {
+            when = true;
+            value = "second";
+          }
+          {
+            when = throw "later branch condition must stay lazy";
+            value = throw "later branch value must stay lazy";
+          }
+        ] (throw "default must stay lazy")
         |> std.test.eq "second";
       condFallsBackToDefault =
-        self.cond
-          [
-            {
-              when = false;
-              value = "nope";
-            }
-          ]
-          "fallback"
+        self.cond [
+          {
+            when = false;
+            value = "nope";
+          }
+        ] "fallback"
         |> std.test.eq "fallback";
       matchTrue =
         true
@@ -174,9 +170,7 @@ std.document ''
     xor = std.document "Bool exclusive disjunction (`left |> std.Bool.xor right`)." (
       right: left: left != right
     );
-    lte =
-      std.alias [ "implies" ]
-      <| (right: left: left |> self.not |> self.or right);
+    lte = std.alias [ "implies" ] <| (right: left: left |> self.not |> self.or right);
 
     compare =
       other: value:

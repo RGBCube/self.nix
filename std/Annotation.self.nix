@@ -29,10 +29,12 @@ std.metadata {
         (
           sample
           |> sample.tag.toList
-          |> std.List.map ({ path, annotation, ... }: {
-            path = std.Path.display path;
-            inherit annotation;
-          })
+          |> std.List.map (
+            { path, annotation, ... }: {
+              path = std.Path.display path;
+              inherit annotation;
+            }
+          )
         )
         |> std.test.eq [
           {
@@ -72,7 +74,9 @@ std.metadata {
     keyPath = std.Path.of' self;
     read = metadata: metadata |> std.Attrs.getPath keyPath;
   in
-  { __functor = _: self.attach; }
+  {
+    __functor = _: self.attach;
+  }
   // {
     foldable- = std.Foldable;
 
@@ -83,17 +87,14 @@ std.metadata {
       <| (value: std.metadata (std.Attrs.fromPath keyPath value));
 
     of =
-      std.document
-        "Reads this annotation from `object`'s metadata as `Option Any` (`None` for non-objects or absent)."
+      std.document "Reads this annotation from `object`'s metadata as `Option Any` (`None` for non-objects or absent)."
       <| (object: object |> std.metadata.of |> std.Option.flatMap read);
 
     of' =
       std.document "Reads this annotation from `object`'s metadata, throwing if absent."
       <| (
         object:
-        object
-        |> self.of
-        |> std.Option.expect' "${std.Path.display keyPath}.of': missing annotation"
+        object |> self.of |> std.Option.expect' "${std.Path.display keyPath}.of': missing annotation"
       );
 
     ofSlot =
@@ -101,8 +102,7 @@ std.metadata {
       <| (slot: slot |> std.Attrs.get "metadata" |> std.Option.flatMap read);
 
     fold =
-      std.document
-        "Folds every `{ path; annotation; target; }` attachment under `node` in pre-order (keeping `target` lazy)."
+      std.document "Folds every `{ path; annotation; target; }` attachment under `node` in pre-order (keeping `target` lazy)."
       <| (
         init: fn:
         std.Function.fix (
@@ -140,15 +140,13 @@ std.metadata {
           |> std.List.fold afterSlots (
             acc':
             { name, value }:
-            value.child or false
-            |> std.Bool.branch (walk (relativePath ++ [ name ]) acc' node.${name}) acc'
+            value.child or false |> std.Bool.branch (walk (relativePath ++ [ name ]) acc' node.${name}) acc'
           )
         ) std.Path.root init
       );
 
     tree =
-      std.document
-        "Extracts a JSON-safe pruned tree (`{ path; annotation; slots; children; }`) of this annotation under `node`."
+      std.document "Extracts a JSON-safe pruned tree (`{ path; annotation; slots; children; }`) of this annotation under `node`."
       <| std.Function.fix (
         walk: relativePath: node:
         let
@@ -173,8 +171,7 @@ std.metadata {
       ) std.Path.root;
 
     aggregate =
-      std.document
-        "Aggregates tagged items under `node` into a hierarchical callable trie (`node |> myAnnotation.aggregate combine`)."
+      std.document "Aggregates tagged items under `node` into a hierarchical callable trie (`node |> myAnnotation.aggregate combine`)."
       <| (
         let
           empty = {
@@ -182,16 +179,15 @@ std.metadata {
             sub = std.Attrs.empty;
           };
 
-          merge =
-            right: left: {
-              direct = left.direct ++ right.direct;
-              sub =
-                [
-                  left.sub
-                  right.sub
-                ]
-                |> std.Attrs.concatWith (_: std.List.fold empty (acc: child: acc |> merge child));
-            };
+          merge = right: left: {
+            direct = left.direct ++ right.direct;
+            sub =
+              [
+                left.sub
+                right.sub
+              ]
+              |> std.Attrs.concatWith (_: std.List.fold empty (acc: child: acc |> merge child));
+          };
 
           fromTag =
             item: tagNode:

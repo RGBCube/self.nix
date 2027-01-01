@@ -9,99 +9,100 @@ std.document ''
 <| std.alias [ "Filesystem" ]
 <| std.define (
   self:
-  let
-    memTree = self.dir {
-      "self.nix" = self.file {
-        read = "{ root = 1; }\n";
-        load = {
-          root = 1;
-        };
-      };
-      "self.extra.nix" = self.file {
-        read = "{ extra = 2; }";
-        load = {
-          extra = 2;
-        };
-      };
-      "sub.self.nix" = self.file {
-        read = "{ ... }: { x = 42; }";
-        load = { ... }: { x = 42; };
-      };
-      "sub.self.more.nix" = self.file {
-        read = "{ y = 9; }";
-        load = {
-          y = 9;
-        };
-      };
-      nested = self.dir {
-        "a.b.self.nix" = self.file {
-          read = "{ v = 7; }";
+  std.test (
+    let
+      memTree = self.dir {
+        "self.nix" = self.file {
+          read = "{ root = 1; }\n";
           load = {
-            v = 7;
+            root = 1;
           };
         };
-      };
-      emptyDir = self.dir { };
-      ".hidden.self.nix" = self.file {
-        read = "{ secret = true; }";
-        load = {
-          secret = true;
+        "self.extra.nix" = self.file {
+          read = "{ extra = 2; }";
+          load = {
+            extra = 2;
+          };
+        };
+        "sub.self.nix" = self.file {
+          read = "{ ... }: { x = 42; }";
+          load = { ... }: { x = 42; };
+        };
+        "sub.self.more.nix" = self.file {
+          read = "{ y = 9; }";
+          load = {
+            y = 9;
+          };
+        };
+        nested = self.dir {
+          "a.b.self.nix" = self.file {
+            read = "{ v = 7; }";
+            load = {
+              v = 7;
+            };
+          };
+        };
+        emptyDir = self.dir { };
+        ".hidden.self.nix" = self.file {
+          read = "{ secret = true; }";
+          load = {
+            secret = true;
+          };
+        };
+        "plain.nix" = self.file {
+          read = "{ ignored = true; }";
+          load = {
+            ignored = true;
+          };
+        };
+        "notes.txt" = self.file {
+          read = "hello\nworld\n";
+        };
+        "lazy.txt" = self.file {
+          read = throw "must stay lazy on contract check";
         };
       };
-      "plain.nix" = self.file {
-        read = "{ ignored = true; }";
-        load = {
-          ignored = true;
-        };
-      };
-      "notes.txt" = self.file {
-        read = "hello\nworld\n";
-      };
-      "lazy.txt" = self.file {
-        read = throw "must stay lazy on contract check";
-      };
-    };
-  in
-  std.test {
-    fileAndDirContracts =
-      (memTree |> std.Contract.lte self.Dir)
-      && !(memTree |> std.Contract.lte self.File)
-      && (memTree."notes.txt" |> std.Contract.lte self.File)
-      && !(memTree."notes.txt" |> std.Contract.lte self.Dir)
-      && (memTree."lazy.txt" |> std.Contract.lte self.File)
-      && (memTree.nested |> std.Contract.lte self.Dir)
-      && !(42 |> std.Contract.lte self.File)
-      && !(42 |> std.Contract.lte self.Dir)
-      |> std.test.ok;
-    fileReadHelpers =
-      memTree."notes.txt".readTrimmed == "hello\nworld"
-      &&
-        memTree."notes.txt".readLines == [
-          "hello"
-          "world"
-        ]
-      |> std.test.ok;
-    keysExcludeInternal = memTree.nested |> std.Attrs.keys |> std.test.eq [ "a.b.self.nix" ];
-    discoverInMemory =
-      let
-        mounted = std.object { mem = self.discover memTree; };
-      in
-      mounted.mem.root == 1
-      && mounted.mem.extra == 2
-      && mounted.mem.sub.x == 42
-      && mounted.mem.sub.y == 9
-      && mounted.mem.nested.a.b.v == 7
-      && !(mounted.mem |> std.Attrs.containsKey ".hidden")
-      && !(mounted.mem |> std.Attrs.containsKey "plain")
-      && !(mounted.mem |> std.Attrs.containsKey "emptyDir")
-      && !(mounted.mem |> std.Attrs.containsKey "notes.txt")
-      |> std.test.ok;
-    discoverEmptyDir = self.discover memTree.emptyDir |> std.test.eq std.merge.empty;
-  }
+    in
+    {
+      fileAndDirContracts =
+        (memTree |> std.Contract.lte self.Dir)
+        && !(memTree |> std.Contract.lte self.File)
+        && (memTree."notes.txt" |> std.Contract.lte self.File)
+        && !(memTree."notes.txt" |> std.Contract.lte self.Dir)
+        && (memTree."lazy.txt" |> std.Contract.lte self.File)
+        && (memTree.nested |> std.Contract.lte self.Dir)
+        && !(42 |> std.Contract.lte self.File)
+        && !(42 |> std.Contract.lte self.Dir)
+        |> std.test.ok;
+      fileReadHelpers =
+        memTree."notes.txt".readTrimmed == "hello\nworld"
+        &&
+          memTree."notes.txt".readLines == [
+            "hello"
+            "world"
+          ]
+        |> std.test.ok;
+      keysExcludeInternal = memTree.nested |> std.Attrs.keys |> std.test.eq [ "a.b.self.nix" ];
+      discoverInMemory =
+        let
+          mounted = std.object { mem = self.discover memTree; };
+        in
+        mounted.mem.root == 1
+        && mounted.mem.extra == 2
+        && mounted.mem.sub.x == 42
+        && mounted.mem.sub.y == 9
+        && mounted.mem.nested.a.b.v == 7
+        && !(mounted.mem |> std.Attrs.containsKey ".hidden")
+        && !(mounted.mem |> std.Attrs.containsKey "plain")
+        && !(mounted.mem |> std.Attrs.containsKey "emptyDir")
+        && !(mounted.mem |> std.Attrs.containsKey "notes.txt")
+        |> std.test.ok;
+      discoverEmptyDir = self.discover memTree.emptyDir |> std.test.eq std.merge.empty;
+    }
+  )
   <| {
     kind =
-      std.document
-        "Metadata annotation tagging a `std.fs` node's kind (`\"file\"` or `\"dir\"`)."
+      std.document "Metadata annotation tagging a `std.fs` node's kind (`\"file\"` or `\"dir\"`)."
       <| {
         annotation- = std.Annotation;
       };
@@ -143,16 +144,14 @@ std.document ''
         ) std.Any;
       };
 
-    file =
-      std.document "Constructs a lazy `std.fs.File` object from `{ read; ... }` (idempotent)."
-        (
-          std.Function.applyIfNotBy (node: std.object.is node && (node |> std.Contract.lte self.File)) (
-            spec:
-            std.object (
-              self.kind "file" <| ({ file- = self.File.prototype-; } // (spec |> std.Attrs.map std.atom))
-            )
-          )
-        );
+    file = std.document "Constructs a lazy `std.fs.File` object from `{ read; ... }` (idempotent)." (
+      std.Function.applyIfNotBy (node: std.object.is node && (node |> std.Contract.lte self.File)) (
+        spec:
+        std.object (
+          self.kind "file" <| ({ file- = self.File.prototype-; } // (spec |> std.Attrs.map std.atom))
+        )
+      )
+    );
 
     dir =
       std.document

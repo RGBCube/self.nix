@@ -12,23 +12,6 @@ std.document ''
     maskOf =
       bits:
       bits == 63 |> std.Bool.branch 9223372036854775807 ((pow2 |> std.List.get' bits) |> self.sub 1);
-    radixDigits = "0123456789abcdefghijklmnopqrstuvwxyz" |> std.String.chars;
-    radixDigitTable =
-      radixDigits
-      |> std.List.toListWithKey
-      |> std.List.map (
-        { key, value }:
-        {
-          name = value;
-          value = key;
-        }
-      )
-      |> std.Attrs.fromEntries;
-    Radix = self |> std.Contract.meet (std.Contract.Bound.gte 2) |> std.Contract.meet (std.Contract.Bound.lte 36);
-    UnsignedWidth =
-      self |> std.Contract.meet (std.Contract.Bound.gte 1) |> std.Contract.meet (std.Contract.Bound.lte 63);
-    SignedWidth =
-      self |> std.Contract.meet (std.Contract.Bound.gte 1) |> std.Contract.meet (std.Contract.Bound.lte 64);
   in
   std.test {
     numeric- = std.test.of' std.Numeric;
@@ -307,7 +290,10 @@ std.document ''
       right: left: left |> self.sub (left |> self.div' right |> self.mul right)
     );
     divEuclid = std.document "Safe Euclidean integer division (`Option.None` on divide by zero)." (
-      right: left: right |> std.Option.takeIfBy (self.ne 0) |> std.Option.map (divisor: left |> self.divEuclid' divisor)
+      right: left:
+      right
+      |> std.Option.takeIfBy (self.ne 0)
+      |> std.Option.map (divisor: left |> self.divEuclid' divisor)
     );
     divEuclid' =
       std.document "Euclidean integer division guaranteeing `0 <= remEuclid < |divisor|`."
@@ -321,9 +307,14 @@ std.document ''
         |> self.lt 0
         |> std.Bool.branch (right |> self.gt 0 |> std.Bool.branch (q |> self.sub 1) (q |> self.add 1)) q
       );
-    remEuclid = std.document "Safe Euclidean remainder (`0 <= r < |divisor|`, `Option.None` on divide by zero)." (
-      right: left: right |> std.Option.takeIfBy (self.ne 0) |> std.Option.map (divisor: left |> self.remEuclid' divisor)
-    );
+    remEuclid =
+      std.document "Safe Euclidean remainder (`0 <= r < |divisor|`, `Option.None` on divide by zero)."
+        (
+          right: left:
+          right
+          |> std.Option.takeIfBy (self.ne 0)
+          |> std.Option.map (divisor: left |> self.remEuclid' divisor)
+        );
     remEuclid' =
       std.document "Euclidean integer remainder (`0 <= r < |divisor|`)."
       <| std.Function.Contract self.NonZero std.Function (
@@ -344,13 +335,11 @@ std.document ''
               e,
             }:
             e == 0
-            |> std.Bool.branch acc (
-              step {
-                acc = self.isOdd e |> std.Bool.branch (acc |> self.mul b) acc;
-                b = b |> self.mul b;
-                e = e |> self.div' 2;
-              }
-            )
+            |> std.Bool.branch acc (step {
+              acc = self.isOdd e |> std.Bool.branch (acc |> self.mul b) acc;
+              b = b |> self.mul b;
+              e = e |> self.div' 2;
+            })
           )
           {
             acc = 1;
@@ -382,7 +371,9 @@ std.document ''
       <| (
         right: left:
         left == 0 || right == 0
-        |> std.Bool.branch 0 (self.abs left |> self.div' (left |> self.gcd right) |> self.mul (self.abs right))
+        |> std.Bool.branch 0 (
+          self.abs left |> self.div' (left |> self.gcd right) |> self.mul (self.abs right)
+        )
       );
     bitAnd = std.document "Bitwise AND (`left |> std.Integer.bitAnd right`)." (
       right: left: std.__builtins.bitAnd left right
@@ -435,33 +426,51 @@ std.document ''
     toRadix =
       std.document "Formats an integer in base `radix` (`2..36`, lowercase digits)."
       <| std.alias [ "toHexString" ]
-      <| std.Function.Contract Radix std.Function (
-        radix: value:
-        std.Bool.cond [
-          {
-            when = value == 0;
-            value = "0";
-          }
-          {
-            when = value |> self.lt 0;
-            value =
-              let
-                d = value |> self.remEuclid' radix;
-                last = d == 0 |> std.Bool.branch 0 (radix |> self.sub d);
-                rest = value |> self.add last |> self.div' radix |> self.neg;
-                lastDigit = radixDigits |> std.List.get' last;
-              in
-              rest == 0 |> std.Bool.branch "-${lastDigit}" "-${self.toRadix radix rest}${lastDigit}";
-          }
-        ] (
-          std.Function.fix (
-            step: n: acc:
-            n == 0
-            |> std.Bool.branch acc (
-              step (n |> self.div' radix) "${radixDigits |> std.List.get' (n |> self.mod' radix)}${acc}"
-            )
-          ) value ""
-        )
+      <| (
+        let
+          digits = "0123456789abcdefghijklmnopqrstuvwxyz" |> std.String.chars;
+        in
+        std.Function.Contract
+          (
+            self
+            |> std.Contract.meet (std.Contract.Bound.gte 2)
+            |> std.Contract.meet (std.Contract.Bound.lte 36)
+          )
+          std.Function
+          (
+            radix: value:
+            std.Bool.cond
+              [
+                {
+                  when = value == 0;
+                  value = "0";
+                }
+                {
+                  when = value |> self.lt 0;
+                  value =
+                    let
+                      d = value |> self.remEuclid' radix;
+                      last = d == 0 |> std.Bool.branch 0 (radix |> self.sub d);
+                      rest =
+                        value
+                        |> self.add last
+                        |> self.div' radix
+                        |> self.neg;
+                      lastDigit = digits |> std.List.get' last;
+                    in
+                    rest == 0 |> std.Bool.branch "-${lastDigit}" "-${self.toRadix radix rest}${lastDigit}";
+                }
+              ]
+              (
+                std.Function.fix (
+                  step: n: acc:
+                  n == 0
+                  |> std.Bool.branch acc (
+                    step (n |> self.div' radix) "${digits |> std.List.get' (n |> self.mod' radix)}${acc}"
+                  )
+                ) value ""
+              )
+          )
       );
     parse = std.document "Parses a base-10 integer string into `Option<Integer>`." (
       text:
@@ -478,33 +487,60 @@ std.document ''
     parseRadix =
       std.document "Parses an integer string in base `radix` (`2..36`, case-insensitive, optional leading `-`) into `Option Integer`."
       <| std.alias [ "fromHexString" ]
-      <| std.Function.Contract Radix std.Function (
-        radix: text:
-        text
-        |> std.Contract.check std.String
-        |> std.Option.flatMap (
-          raw:
-          let
-            negative = raw |> std.String.startsWith "-";
-            body = raw |> std.String.stripStart "-" |> std.Option.unwrapOr raw |> std.String.toLower;
-          in
-          !std.String.isEmpty body
-          |> std.Bool.thenSome body
-          |> std.Option.flatMap (
-            digits:
-            digits
+      <| (
+        let
+          digitTable =
+            "0123456789abcdefghijklmnopqrstuvwxyz"
             |> std.String.chars
-            |> std.List.traverse std.Option (
-              char: radixDigitTable |> std.Attrs.get char |> std.Option.filter (d: d |> self.lt radix)
+            |> std.List.toListWithKey
+            |> std.List.map (
+              { key, value }:
+              {
+                name = value;
+                value = key;
+              }
             )
-            |> std.Option.map (
-              values:
-              values
-              |> std.List.fold 0 (acc: digit: acc |> self.mul radix |> self.add digit)
-              |> std.Function.applyIf negative self.neg
+            |> std.Attrs.fromEntries;
+        in
+        std.Function.Contract
+          (
+            self
+            |> std.Contract.meet (std.Contract.Bound.gte 2)
+            |> std.Contract.meet (std.Contract.Bound.lte 36)
+          )
+          std.Function
+          (
+            radix: text:
+            text
+            |> std.Contract.check std.String
+            |> std.Option.flatMap (
+              raw:
+              let
+                negative = raw |> std.String.startsWith "-";
+                body =
+                  raw
+                  |> std.String.stripStart "-"
+                  |> std.Option.unwrapOr raw
+                  |> std.String.toLower;
+              in
+              !std.String.isEmpty body
+              |> std.Bool.thenSome body
+              |> std.Option.flatMap (
+                digits:
+                digits
+                |> std.String.chars
+                |> std.List.traverse std.Option (
+                  char: digitTable |> std.Attrs.get char |> std.Option.filter (d: d |> self.lt radix)
+                )
+                |> std.Option.map (
+                  values:
+                  values
+                  |> std.List.fold 0 (acc: digit: acc |> self.mul radix |> self.add digit)
+                  |> std.Function.applyIf negative self.neg
+                )
+              )
             )
           )
-        )
       );
     parseRadix' =
       radix: text:
@@ -513,102 +549,115 @@ std.document ''
       |> std.Option.expect' "std.Integer.parseRadix': invalid base-${self.display radix} integer '${std.Contract.describe text}'";
 
     Unsigned =
-      std.document
-        "Fixed-width unsigned integer contract & wrapping arithmetic for any bit width `1..63` (`std.Integer.Unsigned bits`, e.g. `Unsigned 8`, `Unsigned 16`, `Unsigned 32`)."
+      std.document "Fixed-width unsigned integer contract & wrapping arithmetic for any bit width `1..63` (`std.Integer.Unsigned bits`, e.g. `Unsigned 8`, `Unsigned 16`, `Unsigned 32`)."
       <| std.alias [
         "U"
         "u8"
         "u16"
         "u32"
       ]
-      <| std.Function.Contract UnsignedWidth std.Any (
-        bits:
-        let
-          mask = maskOf bits;
-          wrap = value: value |> self.bitAnd mask;
-          byteAligned = bits |> self.mod' 8 |> self.eq 0;
-          byteCount = bits |> self.div' 8;
-        in
-        std.object (
-          std.define (
-            uSelf:
-            {
-              contract- =
-                self |> std.Contract.meet (std.Contract.Bound.gte 0) |> std.Contract.meet (std.Contract.Bound.lte mask);
-              bounded- = std.Bounded;
-              steppable- = std.Steppable;
-              displayable- = std.Displayable;
-              describable- = std.Describable;
-
-              inherit bits mask wrap;
-              minBound = 0;
-              maxBound = mask;
-              inherit (self)
-                compare
-                eq
-                lt
-                display
-                describe
-                ;
-              next = value: value |> self.lt mask |> std.Bool.thenSome (value |> self.add 1);
-              prev = value: value |> self.gt 0 |> std.Bool.thenSome (value |> self.sub 1);
-
-              add = right: left: left |> self.add right |> wrap;
-              sub = right: left: left |> self.sub right |> wrap;
-              mul = right: left: left |> self.mul right |> wrap;
-              bitAnd = right: left: left |> self.bitAnd right |> wrap;
-              bitOr = right: left: left |> self.bitOr right |> wrap;
-              bitXor = right: left: left |> self.bitXor right |> wrap;
-              bitNot = value: value |> self.bitXor mask;
-              shiftLeft =
-                shift: value:
-                shift |> self.gte bits |> std.Bool.branch 0 (value |> self.bitShiftLeft shift |> wrap);
-              shiftRight =
-                shift: value:
-                shift |> self.gte bits |> std.Bool.branch 0 (value |> wrap |> self.bitShiftRight shift);
-              rotateLeft =
-                shift: value:
-                let
-                  s = shift |> self.remEuclid' bits;
-                in
-                (value |> uSelf.shiftLeft s) |> self.bitOr (value |> uSelf.shiftRight (bits |> self.sub s));
-              rotateRight =
-                shift: value:
-                let
-                  s = shift |> self.remEuclid' bits;
-                in
-                (value |> uSelf.shiftRight s) |> self.bitOr (value |> uSelf.shiftLeft (bits |> self.sub s));
-            }
-            // (
-              byteAligned
-              |> std.Bool.thenAttrs {
-                fromBytesBE =
-                  bytes:
-                  bytes
-                  |> std.List.fold 0 (acc: byte: acc |> self.mul 256 |> self.add (byte |> self.bitAnd 255))
-                  |> std.throwIf (
-                    (bytes |> std.List.length) != byteCount
-                  ) "std.Integer.Unsigned ${self.display bits}: expected ${self.display byteCount} bytes";
-                toBytesBE =
-                  value:
-                  byteCount
-                  |> std.List.generate (
-                    index:
-                    value
-                    |> uSelf.shiftRight (byteCount |> self.sub 1 |> self.sub index |> self.mul 8)
-                    |> self.bitAnd 255
-                  );
-                fromBytesLE = bytes: bytes |> std.List.reverse |> uSelf.fromBytesBE;
-                toBytesLE = value: value |> uSelf.toBytesBE |> std.List.reverse;
-              }
-            )
+      <|
+        std.Function.Contract
+          (
+            self
+            |> std.Contract.meet (std.Contract.Bound.gte 1)
+            |> std.Contract.meet (std.Contract.Bound.lte 63)
           )
-        )
-      );
+          std.Any
+          (
+            bits:
+            let
+              mask = maskOf bits;
+              wrap = value: value |> self.bitAnd mask;
+              byteAligned = bits |> self.mod' 8 |> self.eq 0;
+              byteCount = bits |> self.div' 8;
+            in
+            std.object (
+              std.define (
+                uSelf:
+                {
+                  contract- =
+                    self
+                    |> std.Contract.meet (std.Contract.Bound.gte 0)
+                    |> std.Contract.meet (std.Contract.Bound.lte mask);
+                  bounded- = std.Bounded;
+                  steppable- = std.Steppable;
+                  displayable- = std.Displayable;
+                  describable- = std.Describable;
+
+                  inherit bits mask wrap;
+                  minBound = 0;
+                  maxBound = mask;
+                  inherit (self)
+                    compare
+                    eq
+                    lt
+                    display
+                    describe
+                    ;
+                  next = value: value |> self.lt mask |> std.Bool.thenSome (value |> self.add 1);
+                  prev = value: value |> self.gt 0 |> std.Bool.thenSome (value |> self.sub 1);
+
+                  add = right: left: left |> self.add right |> wrap;
+                  sub = right: left: left |> self.sub right |> wrap;
+                  mul = right: left: left |> self.mul right |> wrap;
+                  bitAnd = right: left: left |> self.bitAnd right |> wrap;
+                  bitOr = right: left: left |> self.bitOr right |> wrap;
+                  bitXor = right: left: left |> self.bitXor right |> wrap;
+                  bitNot = value: value |> self.bitXor mask;
+                  shiftLeft =
+                    shift: value:
+                    shift |> self.gte bits |> std.Bool.branch 0 (value |> self.bitShiftLeft shift |> wrap);
+                  shiftRight =
+                    shift: value:
+                    shift |> self.gte bits |> std.Bool.branch 0 (value |> wrap |> self.bitShiftRight shift);
+                  rotateLeft =
+                    shift: value:
+                    let
+                      s = shift |> self.remEuclid' bits;
+                    in
+                    (value |> uSelf.shiftLeft s) |> self.bitOr (value |> uSelf.shiftRight (bits |> self.sub s));
+                  rotateRight =
+                    shift: value:
+                    let
+                      s = shift |> self.remEuclid' bits;
+                    in
+                    (value |> uSelf.shiftRight s) |> self.bitOr (value |> uSelf.shiftLeft (bits |> self.sub s));
+                }
+                // (
+                  byteAligned
+                  |> std.Bool.thenAttrs {
+                    fromBytesBE =
+                      bytes:
+                      bytes
+                      |> std.List.fold 0 (acc: byte: acc |> self.mul 256 |> self.add (byte |> self.bitAnd 255))
+                      |> std.throwIf (
+                        (bytes |> std.List.length) != byteCount
+                      ) "std.Integer.Unsigned ${self.display bits}: expected ${self.display byteCount} bytes";
+                    toBytesBE =
+                      value:
+                      byteCount
+                      |> std.List.generate (
+                        index:
+                        value
+                        |> uSelf.shiftRight (
+                          byteCount
+                          |> self.sub 1
+                          |> self.sub index
+                          |> self.mul 8
+                        )
+                        |> self.bitAnd 255
+                      );
+                    fromBytesLE = bytes: bytes |> std.List.reverse |> uSelf.fromBytesBE;
+                    toBytesLE = value: value |> uSelf.toBytesBE |> std.List.reverse;
+                  }
+                )
+              )
+            )
+          );
 
     Signed =
-      std.document
-        "Fixed-width signed two's-complement integer contract & wrapping arithmetic for any bit width `1..64` (`std.Integer.Signed bits`, e.g. `Signed 8`, `Signed 32`, `Signed 64`)."
+      std.document "Fixed-width signed two's-complement integer contract & wrapping arithmetic for any bit width `1..64` (`std.Integer.Signed bits`, e.g. `Signed 8`, `Signed 32`, `Signed 64`)."
       <| std.alias [
         "I"
         "i8"
@@ -616,64 +665,70 @@ std.document ''
         "i32"
         "i64"
       ]
-      <| std.Function.Contract SignedWidth std.Any (
-        bits:
-        let
-          minBound =
-            bits == 64
-            |> std.Bool.branch (self.sub 1 (-9223372036854775807)) (
-              self.neg (pow2 |> std.List.get' (bits |> self.sub 1))
-            );
-          maxBound =
-            bits == 64
-            |> std.Bool.branch 9223372036854775807 (
-              (pow2 |> std.List.get' (bits |> self.sub 1)) |> self.sub 1
-            );
-          wrap =
-            bits == 64
-            |> std.Bool.branch std.Function.id (
-              let
-                mask = maskOf bits;
-                half = pow2 |> std.List.get' (bits |> self.sub 1);
-              in
-              value:
-              let
-                masked = value |> self.bitAnd mask;
-              in
-              masked |> self.gte half |> std.Bool.branch (masked |> self.sub half |> self.sub half) masked
-            );
-        in
-        std.object {
-          contract- =
+      <|
+        std.Function.Contract
+          (
             self
-            |> std.Contract.meet (std.Contract.Bound.gte minBound)
-            |> std.Contract.meet (std.Contract.Bound.lte maxBound);
-          bounded- = std.Bounded;
-          steppable- = std.Steppable;
-          displayable- = std.Displayable;
-          describable- = std.Describable;
+            |> std.Contract.meet (std.Contract.Bound.gte 1)
+            |> std.Contract.meet (std.Contract.Bound.lte 64)
+          )
+          std.Any
+          (
+            bits:
+            let
+              minBound =
+                bits == 64
+                |> std.Bool.branch (self.sub 1 (-9223372036854775807)) (
+                  self.neg (pow2 |> std.List.get' (bits |> self.sub 1))
+                );
+              maxBound =
+                bits == 64
+                |> std.Bool.branch 9223372036854775807 ((pow2 |> std.List.get' (bits |> self.sub 1)) |> self.sub 1);
+              wrap =
+                bits == 64
+                |> std.Bool.branch std.Function.id (
+                  let
+                    mask = maskOf bits;
+                    half = pow2 |> std.List.get' (bits |> self.sub 1);
+                  in
+                  value:
+                  let
+                    masked = value |> self.bitAnd mask;
+                  in
+                  masked |> self.gte half |> std.Bool.branch (masked |> self.sub half |> self.sub half) masked
+                );
+            in
+            std.object {
+              contract- =
+                self
+                |> std.Contract.meet (std.Contract.Bound.gte minBound)
+                |> std.Contract.meet (std.Contract.Bound.lte maxBound);
+              bounded- = std.Bounded;
+              steppable- = std.Steppable;
+              displayable- = std.Displayable;
+              describable- = std.Describable;
 
-          inherit
-            bits
-            minBound
-            maxBound
-            wrap
-            ;
-          inherit (self)
-            compare
-            eq
-            lt
-            display
-            describe
-            ;
-          next = value: value |> self.lt maxBound |> std.Bool.thenSome (value |> self.add 1);
-          prev = value: value |> self.gt minBound |> std.Bool.thenSome (value |> self.sub 1);
+              inherit
+                bits
+                minBound
+                maxBound
+                wrap
+                ;
+              inherit (self)
+                compare
+                eq
+                lt
+                display
+                describe
+                ;
+              next = value: value |> self.lt maxBound |> std.Bool.thenSome (value |> self.add 1);
+              prev = value: value |> self.gt minBound |> std.Bool.thenSome (value |> self.sub 1);
 
-          add = right: left: left |> self.add right |> wrap;
-          sub = right: left: left |> self.sub right |> wrap;
-          mul = right: left: left |> self.mul right |> wrap;
-          neg = value: value |> self.neg |> wrap;
-        }
-      );
+              add = right: left: left |> self.add right |> wrap;
+              sub = right: left: left |> self.sub right |> wrap;
+              mul = right: left: left |> self.mul right |> wrap;
+              neg = value: value |> self.neg |> wrap;
+            }
+          );
   }
 )

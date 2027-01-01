@@ -326,11 +326,15 @@ std.test {
       rangeNotInGt0 = Bound.gte 0 |> Contract.meet (Bound.lte 100) |> test.notFits (Bound.gt 0);
       tenInRange = 10 |> test.fits (Bound.gte 0 |> Contract.meet (Bound.lte 100));
       rangeRefl =
-        Bound.gte 0 |> Contract.meet (Bound.lte 100) |> test.fits (Bound.gte 0 |> Contract.meet (Bound.lte 100));
+        Bound.gte 0
+        |> Contract.meet (Bound.lte 100)
+        |> test.fits (Bound.gte 0 |> Contract.meet (Bound.lte 100));
       gt3NotInNe2Ne4 = Bound.gt 3 |> test.notFits (Bound.ne 2 |> Contract.meet (Bound.ne 4));
       gt5InNe2Ne4 = Bound.gt 5 |> test.fits (Bound.ne 2 |> Contract.meet (Bound.ne 4));
       narrowInWide =
-        Bound.gte 0 |> Contract.meet (Bound.lte 100) |> test.fits (Bound.gte 0 |> Contract.meet (Bound.lte 150));
+        Bound.gte 0
+        |> Contract.meet (Bound.lte 100)
+        |> test.fits (Bound.gte 0 |> Contract.meet (Bound.lte 150));
       wideNotInNarrow =
         Bound.gte 0
         |> Contract.meet (Bound.lte 150)

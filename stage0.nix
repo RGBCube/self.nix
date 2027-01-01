@@ -143,7 +143,8 @@ directory:
             value = fn name;
           })
           |> std.Attrs.fromEntries;
-        entries = attrs: attrs |> std.Attrs.mapWithKey (name: value: { inherit name value; }) |> std.Attrs.values;
+        entries =
+          attrs: attrs |> std.Attrs.mapWithKey (name: value: { inherit name value; }) |> std.Attrs.values;
         intersect = builtins.intersectAttrs;
         fromPath =
           path: value:

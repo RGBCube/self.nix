@@ -105,173 +105,173 @@ std.document ''
     Valid = std.Contract.Data "std.Validation.Valid" std.Any;
     Invalid = std.Contract.Data "std.Validation.Invalid" std.Any;
 
-        pure = self.Valid;
+    pure = self.Valid;
 
-        isValid = validation: !(self.isEmpty validation);
-        isInvalid = self.isEmpty;
+    isValid = validation: !(self.isEmpty validation);
+    isInvalid = self.isEmpty;
 
-        mapBoth =
-          std.alias [ "bimap" ]
-          <| (
-            validFn: invalidFn:
-            self.match {
-              Valid = value: self.Valid (validFn value);
-              Invalid = err: self.Invalid (invalidFn err);
-            }
-          );
+    mapBoth =
+      std.alias [ "bimap" ]
+      <| (
+        validFn: invalidFn:
+        self.match {
+          Valid = value: self.Valid (validFn value);
+          Invalid = err: self.Invalid (invalidFn err);
+        }
+      );
 
-        map = fn: self.mapBoth fn std.Function.id;
-        mapInvalid = fn: self.mapBoth std.Function.id fn;
+    map = fn: self.mapBoth fn std.Function.id;
+    mapInvalid = fn: self.mapBoth std.Function.id fn;
 
-        or =
-          other:
-          self.match {
-            Valid = self.Valid;
-            Invalid = std.Function.const other;
-          };
+    or =
+      other:
+      self.match {
+        Valid = self.Valid;
+        Invalid = std.Function.const other;
+      };
 
-        apply =
-          wrapped: wrappedFn:
-          wrappedFn
+    apply =
+      wrapped: wrappedFn:
+      wrappedFn
+      |> self.match {
+        Valid = fn: wrapped |> self.map fn;
+        Invalid =
+          err1:
+          wrapped
           |> self.match {
-            Valid = fn: wrapped |> self.map fn;
-            Invalid =
-              err1:
-              wrapped
-              |> self.match {
-                Valid = std.Function.const (self.Invalid err1);
-                Invalid = err2: self.Invalid (err1 |> self.combinable.combine err2);
-              };
+            Valid = std.Function.const (self.Invalid err1);
+            Invalid = err2: self.Invalid (err1 |> self.combinable.combine err2);
           };
+      };
 
-        fold =
-          init: fn:
-          self.match {
-            Valid = value: fn init value;
-            Invalid = std.Function.const init;
-          };
+    fold =
+      init: fn:
+      self.match {
+        Valid = value: fn init value;
+        Invalid = std.Function.const init;
+      };
 
-        traverse =
-          applicable: fn:
-          self.match {
-            Valid = value: fn value |> applicable.map self.Valid;
-            Invalid = err: applicable.pure (self.Invalid err);
-          };
+    traverse =
+      applicable: fn:
+      self.match {
+        Valid = value: fn value |> applicable.map self.Valid;
+        Invalid = err: applicable.pure (self.Invalid err);
+      };
 
-        toOption = self.match {
-          Valid = std.Option.Some;
-          Invalid = std.Function.const std.Option.None;
-        };
+    toOption = self.match {
+      Valid = std.Option.Some;
+      Invalid = std.Function.const std.Option.None;
+    };
 
-        toResult = self.match {
-          Valid = std.Result.Ok;
-          Invalid = std.Result.Err;
-        };
+    toResult = self.match {
+      Valid = std.Result.Ok;
+      Invalid = std.Result.Err;
+    };
 
-        fromResult = std.Result.match {
-          Ok = self.Valid;
-          Err = self.Invalid;
-        };
+    fromResult = std.Result.match {
+      Ok = self.Valid;
+      Err = self.Invalid;
+    };
 
-        fromOption =
+    fromOption =
+      err:
+      std.Option.match {
+        Some = self.Valid;
+        None = std.Function.const (self.Invalid err);
+      };
+
+    unwrapOr =
+      default:
+      self.match {
+        Valid = std.Function.id;
+        Invalid = std.Function.const default;
+      };
+
+    unwrap' = self.expect' "std.Validation.unwrap'";
+
+    expect' =
+      message:
+      self.match {
+        Valid = std.Function.id;
+        Invalid =
           err:
-          std.Option.match {
-            Some = self.Valid;
-            None = std.Function.const (self.Invalid err);
-          };
+          throw "${message}: ${
+            err |> std.Contract.lte std.String |> std.Bool.branch err (std.Contract.describe err)
+          }";
+      };
 
-        unwrapOr =
-          default:
-          self.match {
-            Valid = std.Function.id;
-            Invalid = std.Function.const default;
-          };
+    unwrapInvalid' = self.match {
+      Valid = std.Function.const (throw "std.Validation.unwrapInvalid': called on Valid");
+      Invalid = std.Function.id;
+    };
 
-        unwrap' = self.expect' "std.Validation.unwrap'";
+    expectInvalid' =
+      message:
+      self.match {
+        Valid = std.Function.const (throw message);
+        Invalid = std.Function.id;
+      };
 
-        expect' =
-          message:
-          self.match {
-            Valid = std.Function.id;
-            Invalid =
-              err:
-              throw "${message}: ${
-                err |> std.Contract.lte std.String |> std.Bool.branch err (std.Contract.describe err)
-              }";
-          };
+    unwrapInvalidOr =
+      default:
+      self.match {
+        Valid = std.Function.const default;
+        Invalid = std.Function.id;
+      };
 
-        unwrapInvalid' = self.match {
-          Valid = std.Function.const (throw "std.Validation.unwrapInvalid': called on Valid");
-          Invalid = std.Function.id;
-        };
+    unwrapValidOrInvalid = self.match {
+      Valid = std.Function.id;
+      Invalid = std.Function.id;
+    };
 
-        expectInvalid' =
-          message:
-          self.match {
-            Valid = std.Function.const (throw message);
-            Invalid = std.Function.id;
-          };
+    mapOr =
+      default: fn:
+      self.match {
+        Valid = fn;
+        Invalid = std.Function.const default;
+      };
 
-        unwrapInvalidOr =
-          default:
-          self.match {
-            Valid = std.Function.const default;
-            Invalid = std.Function.id;
-          };
+    mapInvalidOr =
+      default: fn:
+      self.match {
+        Valid = std.Function.const default;
+        Invalid = fn;
+      };
 
-        unwrapValidOrInvalid = self.match {
-          Valid = std.Function.id;
-          Invalid = std.Function.id;
-        };
+    toOptionInvalid = self.match {
+      Valid = std.Function.const std.Option.None;
+      Invalid = std.Option.Some;
+    };
 
-        mapOr =
-          default: fn:
-          self.match {
-            Valid = fn;
-            Invalid = std.Function.const default;
-          };
+    toListInvalid = self.match {
+      Valid = std.Function.const std.List.empty;
+      Invalid = std.List.pure;
+    };
 
-        mapInvalidOr =
-          default: fn:
-          self.match {
-            Valid = std.Function.const default;
-            Invalid = fn;
-          };
+    anyInvalid =
+      pred:
+      self.match {
+        Valid = std.Function.const false;
+        Invalid = pred;
+      };
 
-        toOptionInvalid = self.match {
-          Valid = std.Function.const std.Option.None;
-          Invalid = std.Option.Some;
-        };
+    allInvalid =
+      pred:
+      self.match {
+        Valid = std.Function.const true;
+        Invalid = pred;
+      };
 
-        toListInvalid = self.match {
-          Valid = std.Function.const std.List.empty;
-          Invalid = std.List.pure;
-        };
+    and =
+      other:
+      self.match {
+        Valid = std.Function.const other;
+        inherit (self) Invalid;
+      };
 
-        anyInvalid =
-          pred:
-          self.match {
-            Valid = std.Function.const false;
-            Invalid = pred;
-          };
-
-        allInvalid =
-          pred:
-          self.match {
-            Valid = std.Function.const true;
-            Invalid = pred;
-          };
-
-        and =
-          other:
-          self.match {
-            Valid = std.Function.const other;
-            inherit (self) Invalid;
-          };
-
-        swap = self.match {
-          Valid = self.Invalid;
-          Invalid = self.Valid;
-        };
-      }
+    swap = self.match {
+      Valid = self.Invalid;
+      Invalid = self.Valid;
+    };
+  }
 )

@@ -136,13 +136,9 @@ std.document ''
 
       fromOption = std.document "Converts `Option<T>` into `Result<T, E>` using `err` for `None` (dual of `std.Result.toOption`)." std.Option.toResult;
 
-      toValidation =
-        std.document "Converts `Result<T, E>` into `Validation<T, E>` (dual of `std.Result.fromValidation`)."
-          std.Validation.fromResult;
+      toValidation = std.document "Converts `Result<T, E>` into `Validation<T, E>` (dual of `std.Result.fromValidation`)." std.Validation.fromResult;
 
-      fromValidation =
-        std.document "Converts `Validation<T, E>` into `Result<T, E>` (dual of `std.Result.toValidation`)."
-          std.Validation.toResult;
+      fromValidation = std.document "Converts `Validation<T, E>` into `Result<T, E>` (dual of `std.Result.toValidation`)." std.Validation.toResult;
 
       unwrap' = self.expect' "std.Result.unwrap'";
 

@@ -292,9 +292,7 @@
             first: second: value:
             first value |> self.flatMap second
           );
-        flatChain =
-          fns: value:
-          fns |> std.List.fold (self.pure value) (acc: fn: acc |> self.flatMap fn);
+        flatChain = fns: value: fns |> std.List.fold (self.pure value) (acc: fn: acc |> self.flatMap fn);
       }
     );
 

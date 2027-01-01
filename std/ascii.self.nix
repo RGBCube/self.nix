@@ -5,16 +5,19 @@ std.document ''
 <| std.define (
   self:
   let
-    hexDigits = "0123456789abcdef" |> std.String.chars;
-    byteToChar =
-      byte:
-      let
-        hi = hexDigits |> std.List.get' (byte |> std.Integer.div' 16);
-        lo = hexDigits |> std.List.get' (byte |> std.Integer.mod' 16);
-      in
-      std.Json.decode' "\"\\u00${hi}${lo}\"";
     # Nix strings cannot contain NUL (0x00); ASCII table covers 0x01..0x7F.
-    asciiChars = 1 |> std.Integer.rangeInclusive 127 |> std.List.map byteToChar;
+    asciiChars =
+      let
+        hexDigits = "0123456789abcdef" |> std.String.chars;
+      in
+      1
+      |> std.Integer.rangeInclusive 127
+      |> std.List.map (
+        byte:
+        std.Json.decode' "\"\\u00${hexDigits |> std.List.get' (byte |> std.Integer.div' 16)}${
+          hexDigits |> std.List.get' (byte |> std.Integer.mod' 16)
+        }\""
+      );
     charToByteTable =
       asciiChars
       |> std.List.toListWithKey
@@ -69,43 +72,45 @@ std.document ''
   <| {
     isAscii =
       std.document "Returns whether every character in `text` is 7-bit ASCII (vacuously true for `\"\"`)."
-      <| (text: text |> std.String.chars |> std.List.all (char: charToByteTable |> std.Attrs.containsKey char));
+      <| (
+        text: text |> std.String.chars |> std.List.all (char: charToByteTable |> std.Attrs.containsKey char)
+      );
 
     isDigit = std.document "Returns whether `text` is non-empty and consists only of ASCII digits (`0-9`)." (
       matches "[0-9]+"
     );
 
-    isHexDigit =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII hex digits (`0-9`, `a-f`, `A-F`)."
-        (matches "[0-9a-fA-F]+");
+    isHexDigit = std.document "Returns whether `text` is non-empty and consists only of ASCII hex digits (`0-9`, `a-f`, `A-F`)." (
+      matches "[0-9a-fA-F]+"
+    );
 
-    isOctalDigit =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII octal digits (`0-7`)."
-        (matches "[0-7]+");
+    isOctalDigit = std.document "Returns whether `text` is non-empty and consists only of ASCII octal digits (`0-7`)." (
+      matches "[0-7]+"
+    );
 
-    isAlpha =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII letters (`A-Z`, `a-z`)."
-        (matches "[A-Za-z]+");
+    isAlpha = std.document "Returns whether `text` is non-empty and consists only of ASCII letters (`A-Z`, `a-z`)." (
+      matches "[A-Za-z]+"
+    );
 
-    isAlphanumeric =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII letters or digits."
-        (matches "[A-Za-z0-9]+");
+    isAlphanumeric = std.document "Returns whether `text` is non-empty and consists only of ASCII letters or digits." (
+      matches "[A-Za-z0-9]+"
+    );
 
-    isUpper =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII uppercase letters (`A-Z`)."
-        (matches "[A-Z]+");
+    isUpper = std.document "Returns whether `text` is non-empty and consists only of ASCII uppercase letters (`A-Z`)." (
+      matches "[A-Z]+"
+    );
 
-    isLower =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII lowercase letters (`a-z`)."
-        (matches "[a-z]+");
+    isLower = std.document "Returns whether `text` is non-empty and consists only of ASCII lowercase letters (`a-z`)." (
+      matches "[a-z]+"
+    );
 
-    isWhitespace =
-      std.document "Returns whether `text` is non-empty and consists only of ASCII whitespace (` `, `\\t`, `\\r`, `\\n`)."
-        (matches "[ \t\r\n]+");
+    isWhitespace = std.document "Returns whether `text` is non-empty and consists only of ASCII whitespace (` `, `\\t`, `\\r`, `\\n`)." (
+      matches "[ \t\r\n]+"
+    );
 
-    isPrintable =
-      std.document "Returns whether `text` is non-empty and consists only of printable ASCII characters (`0x20..0x7E`)."
-        (matches "[ -~]+");
+    isPrintable = std.document "Returns whether `text` is non-empty and consists only of printable ASCII characters (`0x20..0x7E`)." (
+      matches "[ -~]+"
+    );
 
     isControl =
       std.document "Returns whether `text` is non-empty and consists only of ASCII control characters (`0x01..0x1F`, `0x7F`)."

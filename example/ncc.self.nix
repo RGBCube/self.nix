@@ -42,7 +42,9 @@ let
           rawRecipients = [ "ssh-ed25519 ADMIN" ];
           recipients =
             std.document "SSH public keys allowed to decrypt this secret."
-            <| std.final (self.rawRecipients |> std.List.deduplicate |> std.Contract.check' (std.List std.String));
+            <| std.final (
+              self.rawRecipients |> std.List.deduplicate |> std.Contract.check' (std.List std.String)
+            );
           ciphertext = "";
 
           edit = "rage --decrypt [${self.ciphertext |> std.Contract.check' std.String}] --recipients ${
