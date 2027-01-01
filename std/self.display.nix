@@ -206,14 +206,47 @@
           (
             std.fs.File
             |> describeSelf
-            |> std.String.contains "readTrimmed (inherited from $.std.fs.File.prototype-) = {\n    __tag = \"std.Contract.Abstract\";\n  };"
+            |> std.String.contains "readTrimmed (inherited from $.std.fs.File.prototype-) = std.Contract.Abstract;"
           )
           && (
             std.Optic
             |> describeSelf.withDepth 2
-            |> std.String.contains "invert (inherited from $.std.Optic.prototype-) = {\n    __tag = \"std.Contract.Abstract\";\n  };"
+            |> std.String.contains "invert (inherited from $.std.Optic.prototype-) = std.Contract.Abstract;"
           )
           && (std.Optic.Lens |> describeSelf) == "<function>"
+          |> std.test.ok;
+
+        handlesTaggedValues =
+          (std.Option.None |> describeSelf) == "std.Option.None"
+          && (std.Unit |> describeSelf) == "std.Unit"
+          && (std.Option.Some 67 |> describeSelf) == "std.Option.Some 67"
+          && (std.Option.Some (-5) |> describeSelf) == "std.Option.Some (-5)"
+          && (std.Option.Some (std.Option.Some 67) |> describeSelf) == "std.Option.Some (std.Option.Some 67)"
+          && (std.Option.Some std.Option.None |> describeSelf) == "std.Option.Some std.Option.None"
+          && (std.Option.Some (throw "boom") |> describeSelf) == "std.Option.Some <error>"
+          &&
+            (std.Option.Some (std.Option.Some 67) |> describeSelf.withDepth 1)
+            == "std.Option.Some <depth 1 reached; override with std.describe.withDepth <depth>>"
+          &&
+            (
+              {
+                accent = std.Option.Some {
+                  a = 1;
+                  b = 2;
+                };
+              }
+              |> describeSelf
+            ) == (
+              [
+                "{"
+                "  accent = std.Option.Some {"
+                "    a = 1;"
+                "    b = 2;"
+                "  };"
+                "}"
+              ]
+              |> std.String.join "\n"
+            )
           |> std.test.ok;
 
         handlesThrowingPlainValues =
@@ -400,7 +433,41 @@
                                 |> std.Bool.thenSome (std.Function.describe raw)
                               )
                               (
-                                (raw |> std.Contract.lte std.Attrs) || std.atom.implicit.tag raw
+                                raw
+                                |> std.Contract.tag.of
+                                |> std.Option.map (
+                                  { name, payload }:
+                                  payload
+                                  |> std.Option.mapOr name (
+                                    inner:
+                                    remaining
+                                    |> std.Integer.lte 0
+                                    |> std.Bool.branch truncated (
+                                      let
+                                        rendered = describeAt maxDepth (remaining |> std.Integer.sub 1) indent inner;
+                                        needsParens =
+                                          inner
+                                          |> org.nixos.nix.eval.try
+                                          |> std.Option.any (
+                                            evaluated:
+                                            ((evaluated |> std.Contract.lte std.Integer) && (evaluated |> std.Integer.lt 0))
+                                            || ((evaluated |> std.Contract.lte std.Float) && (evaluated |> std.Float.lt 0.0))
+                                            || (
+                                              (remaining |> std.Integer.gt 1)
+                                              && (
+                                                evaluated |> std.Contract.tag.of |> std.Option.any ({ payload, ... }: payload |> std.Option.isSome)
+                                              )
+                                            )
+                                          );
+                                      in
+                                      "${name} ${needsParens |> std.Bool.branch "(${rendered})" rendered}"
+                                    )
+                                  )
+                                )
+                              )
+                              (
+                                raw
+                                |> std.Contract.lte std.Attrs
                                 |> std.Bool.thenSome (
                                   std.Option.anyOf [
                                     (std.Attrs.isEmpty raw |> std.Bool.thenSome "{ }")

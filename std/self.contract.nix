@@ -893,7 +893,7 @@ in
       Abstract nodes carry `{ __contract; }` (inherited via Self `contract-` parents as internal `__`-prefixed slots), while concrete values sit directly in the contract poset.
       Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isConcrete`, `is`.
       Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch,rangeInclusive,rangeExclusive}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
-      Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `ofObject`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
+      Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `tag`, `ofObject`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
     <| std.alias [ "Schema" ]
     <| std.define (
@@ -1017,6 +1017,24 @@ in
             unwrapOk = std.Option.Some 7 |> self.unwrap std.Option.Some |> std.test.eq (std.Option.Some 7);
             unwrapBad = std.Option.None |> self.unwrap std.Option.Some |> std.test.eq std.Option.None;
             unwrapThrows = std.Option.None |> self.unwrap' std.Option.Some |> std.test.throws;
+            tagInspect =
+              (std.Option.None |> self.tag.of) == std.Option.Some {
+                name = "std.Option.None";
+                payload = std.Option.None;
+              }
+              &&
+                (std.Option.Some 7 |> self.tag.of) == std.Option.Some {
+                  name = "std.Option.Some";
+                  payload = std.Option.Some 7;
+                }
+              && (
+                std.Option.Some (throw "lazy")
+                |> self.tag.of
+                |> std.Option.any ({ payload, ... }: payload |> std.Option.isSome)
+              )
+              && (42 |> self.tag.of) == std.Option.None
+              && ({ a = 1; } |> self.tag.of) == std.Option.None
+              |> std.test.ok;
             openCloseAttrs =
               (
                 {
@@ -1406,6 +1424,18 @@ in
         inherit meet join;
 
         Abstract = abstractUnit;
+
+        tag =
+          std.document "Inspects `std.Contract.Unit` and `std.Contract.Data` tagged values (`of : value -> Option { name; payload; }`, keeping `payload` lazy)."
+          <| {
+            of =
+              value:
+              tag.nameOf value
+              |> std.Option.map (name: {
+                inherit name;
+                payload = tag.isData value |> std.Bool.thenSome (tag.payloadOf value);
+              });
+          };
 
         abstract =
           std.document "Declares a required abstract slot carrying `std.contract targetContract` in metadata."
