@@ -72,8 +72,7 @@ std.document ''
         unsealDoesNotForce =
           box
           |> self.unseal
-          |> std.Option.isEmpty
-          |> std.Bool.not
+          |> std.Option.isSome
           |> std.test.ok;
         deepSeqSafe = 42 |> std.seq.deep box |> std.test.eq 42;
       };
@@ -112,15 +111,12 @@ std.document ''
           (
             box:
             box
-            |> std.Contract.lte std.Function
-            |> std.Bool.branch (
-              box challenge
-              |> org.nixos.nix.eval.try
-              |> std.Option.filter (
-                result: (result |> std.Contract.lte std.Attrs) && result ? response && result.response == response
-              )
-              |> std.Option.map ({ payload, ... }: payload)
-            ) std.Option.None
+            |> std.Contract.check std.Function
+            |> std.Option.flatMap (fn: fn challenge |> org.nixos.nix.eval.try)
+            |> std.Option.filter (
+              result: (result |> std.Contract.lte std.Attrs) && result ? response && result.response == response
+            )
+            |> std.Option.map ({ payload, ... }: payload)
           );
     }
 )

@@ -100,6 +100,10 @@ std.document ''
       empty = self.None;
       filterMap = self.flatMap;
 
+      isEmpty = self.match {
+        Some = std.Function.const false;
+        None = std.Function.const true;
+      };
       isSome = option: !(self.isEmpty option);
       isNone = self.isEmpty;
 

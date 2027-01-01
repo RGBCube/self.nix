@@ -225,12 +225,6 @@ std.document ''
           Err = std.Function.id;
         };
 
-      isOkAndIsErr =
-        (self.Ok 1 |> self.isOk)
-        && !(self.Err "e" |> self.isOk)
-        && (self.Err "e" |> self.isErr)
-        && !(self.Ok 1 |> self.isErr)
-        |> std.test.ok;
       unwrapOkOrErr = self.match {
         Ok = std.Function.id;
         Err = std.Function.id;

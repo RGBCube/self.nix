@@ -88,8 +88,7 @@ std.document ''
       thenListFalse = false |> self.thenList [ 7 ] |> std.test.eq std.List.empty;
       thenAttrs = true |> self.thenAttrs { a = 1; } |> std.test.eq { a = 1; };
       stepRange =
-        self.minBound
-        |> self.rangeInclusive self.maxBound
+        self.rangeInclusive self.minBound self.maxBound
         |> std.test.eq [
           false
           true

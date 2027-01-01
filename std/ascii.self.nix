@@ -7,16 +7,9 @@ std.document ''
   let
     # Nix strings cannot contain NUL (0x00); ASCII table covers 0x01..0x7F.
     asciiChars =
-      let
-        hexDigits = "0123456789abcdef" |> std.String.chars;
-      in
-      1
-      |> std.Integer.rangeInclusive 127
+      std.Integer.rangeInclusive 1 127
       |> std.List.map (
-        byte:
-        std.Json.decode' "\"\\u00${hexDigits |> std.List.get' (byte |> std.Integer.div' 16)}${
-          hexDigits |> std.List.get' (byte |> std.Integer.mod' 16)
-        }\""
+        byte: std.Json.decode' "\"\\u00${byte |> std.Integer.toRadix 16 |> std.String.padStart 2 "0"}\""
       );
     charToByteTable =
       asciiChars
@@ -29,7 +22,7 @@ std.document ''
         }
       )
       |> std.Attrs.fromEntries;
-    matches = pattern: text: !(text |> std.String.match pattern |> std.Option.isEmpty);
+    matches = pattern: text: text |> std.String.match pattern |> std.Option.isSome;
   in
   std.test {
     predicates =
@@ -121,10 +114,7 @@ std.document ''
           text
           |> std.String.chars
           |> std.List.all (
-            char:
-            charToByteTable
-            |> std.Attrs.get char
-            |> std.Option.mapOr false (byte: (byte |> std.Integer.lt 32) || byte == 127)
+            char: char |> self.toByte |> std.Option.any (byte: (byte |> std.Integer.lt 32) || byte == 127)
           )
         )
       );

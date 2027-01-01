@@ -1,4 +1,4 @@
-# Self-hosted mini-`ncc` demo (domain traits, partial overrides, CoW `MOUNT` via parent delegation,
+# Self-hosted mini-`ncc` demo (domain prototypes, partial overrides, CoW `MOUNT` via parent delegation,
 # and purely local `buildsOf`/`runsOf` `std.Annotation.aggregate`ors — zero global root leakage!).
 { std }:
 let
@@ -34,7 +34,7 @@ let
 
       org.age-encryption.secret =
         std.document ''
-          Reusable trait for age-encrypted secrets.
+          Reusable prototype for age-encrypted secrets.
         ''
         <| std.define (self: {
           name = "secret";

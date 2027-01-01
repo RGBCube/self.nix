@@ -84,8 +84,7 @@
             ]
             |> std.test.eq self.Less;
           stepRange =
-            self.minBound
-            |> self.rangeInclusive self.maxBound
+            self.rangeInclusive self.minBound self.maxBound
             |> std.test.eq [
               self.Less
               self.Equal
@@ -143,24 +142,22 @@
 
         fromCompare =
           other: value:
-          value
-          |> std.cmp.lt other
-          |> std.Bool.match {
-            true = self.Less;
-            false =
-              value
-              |> std.cmp.gt other
-              |> std.Bool.match {
-                true = self.Greater;
-                false = self.Equal;
-              };
-          };
+          std.Bool.cond [
+            {
+              when = value |> std.cmp.lt other;
+              value = self.Less;
+            }
+            {
+              when = value |> std.cmp.gt other;
+              value = self.Greater;
+            }
+          ] self.Equal;
       }
     );
 
   Orderable =
     std.document ''
-      Total ordering (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, `chain`, and `Min`/`Max` Combinables.
+      Total ordering (`equatable-`), minimal definition `compare` (`a |> compare b -> Ordering`), deriving `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `min`, `max`, `minAll`, `minAll'`, `maxAll`, `maxAll'`, `clamp`, `sort`, `isSorted`, `by`, `thenBy`, `chain`, and `Min`/`Max` Combinables.
     ''
     <| std.alias [ "Ord" ]
     <| std.define (
@@ -207,6 +204,13 @@
               |> self.target.sort
               |> self.target.isSorted
               |> std.test.ok;
+            minMaxAllMatchSorted =
+              let
+                sorted = self.values |> self.target.sort;
+              in
+              (self.values |> self.target.minAll) == std.List.head sorted
+              && (self.values |> self.target.maxAll) == std.List.last sorted
+              |> std.test.ok;
           };
         })
       )
@@ -214,29 +218,17 @@
         equatable- = std.Equatable;
 
         compare = std.Contract.abstract std.Function;
-        eq =
-          other: value:
-          value
-          |> self.compare other
-          |> std.Ordering.match {
-            Less = std.Function.const false;
-            Equal = std.Function.const true;
-            Greater = std.Function.const false;
-          };
-        lt =
-          other: value:
-          value
-          |> self.compare other
-          |> std.Ordering.match {
-            Less = std.Function.const true;
-            Equal = std.Function.const false;
-            Greater = std.Function.const false;
-          };
+        eq = other: value: value |> self.compare other |> std.cmp.eq std.Ordering.Equal;
+        lt = other: value: value |> self.compare other |> std.cmp.eq std.Ordering.Less;
         gt = other: value: other |> self.lt value;
         lte = other: value: value |> self.gt other |> std.Bool.not;
         gte = other: value: value |> self.lt other |> std.Bool.not;
         min = other: value: value |> self.lte other |> std.Bool.branch value other;
         max = other: value: value |> self.gte other |> std.Bool.branch value other;
+        minAll = list: list |> std.List.minBy (left: right: left |> self.lt right);
+        minAll' = list: list |> std.List.minBy' (left: right: left |> self.lt right);
+        maxAll = list: list |> std.List.maxBy (left: right: left |> self.lt right);
+        maxAll' = list: list |> std.List.maxBy' (left: right: left |> self.lt right);
         clamp =
           lo: hi: value:
           value |> self.max lo |> self.min hi;
@@ -267,10 +259,7 @@
             orderable- = std.Orderable;
             compare =
               other: value:
-              orderings
-              |> std.List.fold std.Ordering.Equal (
-                acc: ordering: acc |> std.Ordering.combine (value |> ordering.compare other)
-              );
+              orderings |> std.List.foldMap std.Ordering (ordering: value |> ordering.compare other);
           };
 
         Min =
@@ -397,7 +386,7 @@
             "rangeThrough"
           ]
           <| (
-            hi: lo:
+            lo: hi:
             std.List.unfold (
               curr:
               curr
@@ -412,7 +401,7 @@
         rangeExclusive =
           std.alias [ "rangeUntil" ]
           <| (
-            hi: lo:
+            lo: hi:
             std.List.unfold (
               curr:
               curr

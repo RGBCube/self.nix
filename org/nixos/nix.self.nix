@@ -143,13 +143,7 @@ std.document ''
         toOption = value: value |> std.cmp.ne null |> std.Bool.thenSome value;
 
         fromOption =
-          option:
-          option
-          |> std.Contract.check' (std.Option self.NonNull)
-          |> std.Option.match {
-            Some = std.Function.id;
-            None = std.Function.const null;
-          };
+          option: option |> std.Contract.check' (std.Option self.NonNull) |> std.Option.unwrapOr null;
 
         asNonNull = std.atom (std.Optic.Prism self.toOption (std.Contract.check' self.NonNull));
 
@@ -177,13 +171,18 @@ std.document ''
 
         exists = std.document "Returns whether `path` exists on disk." std.__builtins.pathExists;
         read = std.document "Reads `path` as a string." std.__builtins.readFile;
-        readTrimmed = std.document "Reads `path` and strips a single trailing newline." (
-          path:
-          let
-            content = self.read path;
-          in
-          content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
-        );
+        readTrimmed =
+          std.document "Reads `path` and strips a single trailing line ending (`\\r\\n` or `\\n`)."
+            (
+              path:
+              let
+                content = self.read path;
+              in
+              content
+              |> std.String.stripEnd "\r\n"
+              |> std.Option.or (content |> std.String.stripEnd "\n")
+              |> std.Option.unwrapOr content
+            );
         readLines = std.document "Reads `path` and splits into lines." (
           path: self.read path |> std.String.lines
         );
@@ -202,28 +201,20 @@ std.document ''
             (
               dir:
               self.readDir dir
-              |> std.Attrs.entries
-              |> std.List.filterMap (
-                { name, value }:
-                std.Attrs.get value {
-                  directory = {
-                    inherit name;
-                    value = self.toFs (dir |> self.join name);
-                  };
+              |> std.Attrs.filterMapWithKey (
+                name: kind:
+                std.Attrs.get kind {
+                  directory = self.toFs (dir |> self.join name);
                   regular =
                     let
                       filePath = dir |> self.join name;
                     in
-                    {
-                      inherit name;
-                      value = std.fs.file {
-                        read = self.read filePath;
-                        load = std.__builtins.scopedImport std.kernel.__moduleScope filePath;
-                      };
+                    std.fs.file {
+                      read = self.read filePath;
+                      load = std.__builtins.scopedImport std.kernel.__moduleScope filePath;
                     };
                 }
               )
-              |> std.Attrs.fromEntries
               |> std.fs.dir
             );
       });

@@ -147,8 +147,8 @@
               "$" = self.Outcome.Fail "missing required test fixture(s): values";
             };
           annotationAccessors =
-            (std.Reducible |> self.of |> std.Contract.lte std.Option.Some)
-            && (std.Bool |> self.of |> std.Contract.lte std.Option.Some)
+            (std.Reducible |> self.of |> std.Option.isSome)
+            && (std.Bool |> self.of |> std.Option.isSome)
             && (42 |> self.of) == std.Option.None
             && (std.object { } |> self.of) == std.Option.None
             |> self.ok;
@@ -202,7 +202,7 @@
           expression:
           expression
           |> org.nixos.nix.eval.try
-          |> std.Contract.lte std.Option.None
+          |> std.Option.isNone
           |> self.okWith "expected expression to throw"
         );
 
@@ -210,7 +210,7 @@
           expression:
           expression
           |> org.nixos.nix.eval.try
-          |> std.Contract.lte std.Option.Some
+          |> std.Option.isSome
           |> self.okWith "expected expression not to throw"
         );
 
@@ -357,8 +357,8 @@
                         let
                           abstractFixtures =
                             node
-                            |> std.Attrs.keys
-                            |> std.List.filter (slot: slot != "cases" && node.${slot} == std.Contract.Abstract);
+                            |> std.Attrs.filterWithKey (slot: value: slot != "cases" && value == std.Contract.Abstract)
+                            |> std.Attrs.keys;
                         in
                         std.Option.anyOf [
                           (
@@ -424,17 +424,15 @@
                 outcomes = self.run test;
                 counts =
                   outcomes
-                  |> std.Attrs.entries
                   |>
-                    std.List.fold
+                    std.Attrs.foldWithKey
                       {
                         passed = 0;
                         skipped = 0;
                         failures = std.List.empty;
                       }
                       (
-                        acc:
-                        { name, value }:
+                        acc: name: value:
                         value
                         |> self.Outcome.match {
                           Pass = _: acc // { passed = acc.passed |> std.Integer.add 1; };

@@ -13,6 +13,37 @@ std.document ''
       |> self.match pattern
       |> std.Option.mapOr "" std.List.head'
       |> org.nixos.nix.String.copyContextFrom text;
+    padFill =
+      width: pad: text:
+      let
+        missing = width |> std.Integer.sub (self.length text);
+      in
+      (missing |> std.Integer.lte 0) || self.isEmpty pad
+      |> std.Bool.branch "" (
+        let
+          padLength = self.length pad;
+        in
+        pad
+        |> self.times (
+          missing
+          |> std.Integer.add padLength
+          |> std.Integer.sub 1
+          |> std.Integer.div' padLength
+        )
+        |> self.slice 0 missing
+      );
+    trimAnyWith =
+      strip: patterns:
+      let
+        nonEmpty =
+          patterns |> std.Contract.check' (std.List self) |> std.List.filter (std.Predicate.not self.isEmpty);
+      in
+      std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
+        std.Function.fix (
+          step: text:
+          nonEmpty |> std.List.findMap (pattern: text |> strip pattern) |> std.Option.mapOr text step
+        )
+      );
   in
   std.test {
     reducible- = std.test.of' std.Reducible;
@@ -136,7 +167,7 @@ std.document ''
         && ("42" |> self.padStart 5 "0") == "00042"
         && ("42" |> self.padEnd 5 ".") == "42..."
         && ("abcdef" |> self.padStart 3 "0") == "abcdef"
-        && ("a\n\nb\n" |> self.indent "  ") == "  a\n\n  b\n"
+        && ("a\n\n  \nb\n" |> self.indent "  ") == "  a\n\n  \n  b\n"
         && ("  a\n    b\n\n  c" |> self.dedent) == "a\n  b\n\nc"
         |> std.test.ok;
       displayAndDescribe =
@@ -482,53 +513,25 @@ std.document ''
       <| std.alias [ "fixedWidthString" ]
       <| (
         width: pad: text:
-        let
-          missing = width |> std.Integer.sub (self.length text);
-        in
-        (missing |> std.Integer.lte 0) || self.isEmpty pad
-        |> std.Bool.branch text (
-          let
-            padLength = self.length pad;
-            reps =
-              missing
-              |> std.Integer.add padLength
-              |> std.Integer.sub 1
-              |> std.Integer.div' padLength;
-          in
-          (pad |> self.times reps |> self.slice 0 missing) + text
-        )
+        "${padFill width pad text}${text}"
       );
 
     padEnd =
       std.document "Pads `text` on the end with `pad` up to `width` characters."
       <| (
         width: pad: text:
-        let
-          missing = width |> std.Integer.sub (self.length text);
-        in
-        (missing |> std.Integer.lte 0) || self.isEmpty pad
-        |> std.Bool.branch text (
-          let
-            padLength = self.length pad;
-            reps =
-              missing
-              |> std.Integer.add padLength
-              |> std.Integer.sub 1
-              |> std.Integer.div' padLength;
-          in
-          text + (pad |> self.times reps |> self.slice 0 missing)
-        )
+        "${text}${padFill width pad text}"
       );
 
     indent =
-      std.document "Prefixes every non-empty line in `text` with `prefix`."
+      std.document "Prefixes every non-blank line in `text` with `prefix`."
       <| (
         prefix: text:
         self.isEmpty text
         |> std.Bool.branch "" (
           text
           |> self.split "\n"
-          |> std.List.map (line: self.isEmpty line |> std.Bool.branch "" "${prefix}${line}")
+          |> std.List.map (line: self.isBlank line |> std.Bool.branch line "${prefix}${line}")
           |> self.join "\n"
         )
       );
@@ -542,7 +545,7 @@ std.document ''
           rawLines = text |> self.split "\n";
           minIndent =
             rawLines
-            |> std.List.filter (line: !(line |> self.trim |> self.isEmpty))
+            |> std.List.filter (std.Predicate.not self.isBlank)
             |> std.List.map (line: self.length line |> std.Integer.sub (line |> self.trimStart |> self.length))
             |> std.List.min
             |> std.Option.unwrapOr 0;
@@ -604,43 +607,13 @@ std.document ''
       std.document "Repeatedly strips literal substring `pattern` from both ends of `text`."
         (pattern: text: text |> self.trimStartMatches pattern |> self.trimEndMatches pattern);
 
-    trimStartAny =
-      std.document "Repeatedly strips any substring in list `patterns` from the start of `text`."
-        (
-          patterns:
-          let
-            nonEmpty =
-              patterns
-              |> std.Contract.check' (std.List self)
-              |> std.List.filter (pattern: self.isEmpty pattern |> std.Bool.not);
-          in
-          std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
-            std.Function.fix (
-              step: text:
-              nonEmpty
-              |> std.List.findMap (pattern: text |> self.stripStart pattern)
-              |> std.Option.mapOr text step
-            )
-          )
-        );
+    trimStartAny = std.document "Repeatedly strips any substring in list `patterns` from the start of `text`." (
+      trimAnyWith self.stripStart
+    );
 
-    trimEndAny =
-      std.document "Repeatedly strips any substring in list `patterns` from the end of `text`."
-        (
-          patterns:
-          let
-            nonEmpty =
-              patterns
-              |> std.Contract.check' (std.List self)
-              |> std.List.filter (pattern: self.isEmpty pattern |> std.Bool.not);
-          in
-          std.Function.applyIfNot (std.List.isEmpty nonEmpty) (
-            std.Function.fix (
-              step: text:
-              nonEmpty |> std.List.findMap (pattern: text |> self.stripEnd pattern) |> std.Option.mapOr text step
-            )
-          )
-        );
+    trimEndAny = std.document "Repeatedly strips any substring in list `patterns` from the end of `text`." (
+      trimAnyWith self.stripEnd
+    );
 
     trimAny =
       std.document "Repeatedly strips any substring in list `patterns` from both ends of `text`."

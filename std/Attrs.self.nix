@@ -8,6 +8,7 @@ std.document ''
     toPlain = std.Function.applyIfBy std.object.is (
       attrs: self.keys attrs |> self.fromKeys (key: attrs.${key})
     );
+    isPlainAttrs = value: !std.Contract.is value && (value |> std.Contract.lte self);
   in
   std.Contract.Parameterized (Attrs: Attrs std.Any) (value: std.Contract.Attrs { rest = value; })
   // {
@@ -98,6 +99,19 @@ std.document ''
       init: fn: attrs:
       attrs |> self.values |> std.List.fold init fn;
 
+    foldWithKey =
+      init: fn: attrs:
+      attrs |> self.keys |> std.List.fold init (acc: key: fn acc key attrs.${key});
+
+    toListWithKey =
+      attrs:
+      attrs
+      |> self.keys
+      |> std.List.map (key: {
+        inherit key;
+        value = attrs.${key};
+      });
+
     traverseWithKey =
       applicable: transform: attrs:
       attrs
@@ -120,18 +134,15 @@ std.document ''
       ]
       <| (
         overrides: base:
-        let
-          isMergeable = value: !std.Contract.is value && (value |> std.Contract.lte self);
-        in
         base
         |> self.combine (
           overrides
           |> self.mapWithKey (
             key: value:
-            base
-            |> self.get key
-            |> std.Option.filter (_: isMergeable value)
-            |> std.Option.filter isMergeable
+            isPlainAttrs value
+            |> std.Bool.thenSome base
+            |> std.Option.flatMap (self.get key)
+            |> std.Option.filter isPlainAttrs
             |> std.Option.mapOr value (self.combineRecursive value)
           )
         )
@@ -149,11 +160,8 @@ std.document ''
         |> self.concatWith (
           key: values:
           values
-          |> std.List.length
-          |> std.Integer.eq 1
-          |> std.Bool.branch (std.List.head' values) (
-            fn key (values |> std.List.get' 0) (values |> std.List.get' 1)
-          )
+          |> std.List.single
+          |> std.Option.unwrapOr (fn key (values |> std.List.get' 0) (values |> std.List.get' 1))
         )
       );
 
@@ -228,10 +236,10 @@ std.document ''
       attrs |> self.get key |> std.Option.mapOr attrs (value: attrs |> self.set key (fn value));
 
     update' =
-      key: fn: attrs:
-      attrs
-      |> self.set key (fn (attrs |> self.get' key))
-      |> std.throwIf (!(attrs |> self.containsKey key)) "std.Attrs.update': missing key '${key}'";
+      key: fn:
+      std.Function.Contract ({ ${key} = std.Any; } |> std.Contract.open) self (
+        attrs: attrs |> self.set key (fn attrs.${key})
+      );
 
     rename =
       old: new: attrs:
@@ -253,7 +261,7 @@ std.document ''
       |> std.Option.expect' "std.Attrs.getPath': missing path '${std.Path.display path}'";
 
     containsPath =
-      std.alias [ "hasAttrByPath" ] <| (path: attrs: !(attrs |> self.getPath path |> std.Option.isEmpty));
+      std.alias [ "hasAttrByPath" ] <| (path: attrs: attrs |> self.getPath path |> std.Option.isSome);
 
     setPath =
       std.document "Sets `value` at nested `path` inside `attrs`, creating intermediate attrsets as needed."
@@ -297,12 +305,10 @@ std.document ''
     updatePath' =
       std.document "Updates the value at nested `path` using `fn`, throwing if absent."
       <| (
-        path: fn: attrs:
-        attrs
-        |> self.setPath path (fn (attrs |> self.getPath' path))
-        |> std.throwIf (
-          !(attrs |> self.containsPath path)
-        ) "std.Attrs.updatePath': missing path '${std.Path.display path}'"
+        path: fn:
+        std.Function.Contract (
+          path |> std.List.foldRight std.Any (key: child: { ${key} = child; } |> std.Contract.open)
+        ) std.Any (attrs: attrs |> self.setPath path (fn (attrs |> self.getPath' path)))
       );
 
     fromPath =
@@ -357,16 +363,13 @@ std.document ''
       std.document "Maps a function over attrset keys (`attrs |> std.Attrs.mapKeys fn`)."
       <| std.alias [ "mapAttrs'" ]
       <| (
-        fn: attrs:
-        attrs
-        |> self.entries
-        |> std.List.map (
-          { name, value }: {
+        fn:
+        self.mapEntries (
+          name: value: {
             name = fn name;
             inherit value;
           }
         )
-        |> self.fromEntries
       );
 
     mapEntries =
@@ -384,9 +387,6 @@ std.document ''
       <| std.alias [ "mapAttrsRecursive" ]
       <| (
         fn:
-        let
-          isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
-        in
         std.Function.fix (
           step: path: attrs:
           attrs
@@ -395,7 +395,7 @@ std.document ''
             let
               nextPath = path ++ [ key ];
             in
-            isRecurse value |> std.Bool.branch (step nextPath value) (fn nextPath value)
+            isPlainAttrs value |> std.Bool.branch (step nextPath value) (fn nextPath value)
           )
         ) std.Path.root
       );
@@ -409,9 +409,6 @@ std.document ''
       std.document "Recursively folds leaf values of nested attrsets with their `std.Path` (`attrs |> std.Attrs.foldRecursiveWithPath init (acc: path: value: ...)`)."
       <| (
         init: fn:
-        let
-          isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
-        in
         std.Function.fix (
           step: path: acc: attrs:
           attrs
@@ -420,7 +417,7 @@ std.document ''
             let
               nextPath = path ++ [ key ];
             in
-            isRecurse value |> std.Bool.branch (step nextPath acc' value) (fn acc' nextPath value)
+            isPlainAttrs value |> std.Bool.branch (step nextPath acc' value) (fn acc' nextPath value)
           )
         ) std.Path.root init
       );
@@ -447,9 +444,6 @@ std.document ''
       <| std.alias [ "filterAttrsRecursive" ]
       <| (
         pred:
-        let
-          isRecurse = value: !std.Contract.is value && (value |> std.Contract.lte self);
-        in
         std.Function.fix (
           step: path: attrs:
           attrs
@@ -458,7 +452,7 @@ std.document ''
             let
               nextPath = path ++ [ key ];
             in
-            isRecurse value
+            isPlainAttrs value
             |> std.Bool.branch (
               let
                 filtered = step nextPath value;

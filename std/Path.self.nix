@@ -243,9 +243,7 @@ std.document ''
 
     isRoot = std.document "Returns whether `path` is the root path (`[ ]`)." std.List.isEmpty;
 
-    child =
-      std.document "Appends a single child `segment` onto `path` (`path |> std.Path.child segment`)."
-        (segment: self.combine [ segment ]);
+    child = std.document "Appends a single child `segment` onto `path` (`path |> std.Path.child segment`)." std.List.pushBack;
 
     parent = std.document "Returns the parent path (`Option Path`, `None` for root)." std.List.init;
     parent' = std.document "Returns the parent path, throwing on root." (

@@ -8,19 +8,7 @@ std.document ''
   let
     build =
       elements:
-      std.Contract.Attrs {
-        fields =
-          elements
-          |> std.List.toListWithKey
-          |> std.List.map (
-            { key, value }:
-            {
-              name = "_${std.Integer.display key}";
-              inherit value;
-            }
-          )
-          |> std.Attrs.fromEntries;
-      }
+      std.Contract.Attrs { fields = self.fromList elements; }
       // std.callable (next: self // build (elements ++ [ next ]));
   in
   std.test {
@@ -67,7 +55,7 @@ std.document ''
       |> std.test.ok;
     fromAndToList =
       let
-        twelve = 0 |> std.Integer.rangeExclusive 12;
+        twelve = std.Integer.rangeExclusive 0 12;
       in
       (
         [
@@ -127,6 +115,7 @@ std.document ''
       && (self.uncurry (a: b: a + b) (self.pair 2 5)) == 7
       |> std.test.ok;
     getBangOutOfBoundsThrows = self.pair 1 2 |> self.get' 2 |> std.test.throws;
+    mapAllWrongArityThrows = self.pair 1 2 |> self.mapAll [ (std.Integer.add 1) ] |> std.test.throws;
   }
   <|
     build std.List.empty
@@ -175,12 +164,18 @@ std.document ''
           "mapBoth"
           "split"
         ]
-        <| (
-          fns: tuple:
-          tuple
-          |> self.toList
-          |> std.List.zipWith (value: fn: fn value) fns
-          |> self.fromList
+        <| std.Function.Contract (std.List std.Function) std.Function (
+          fns:
+          let
+            tupleContract = fns |> std.List.fold self (acc: _: acc std.Any);
+          in
+          std.Function.Contract tupleContract tupleContract (
+            tuple:
+            tuple
+            |> self.toList
+            |> std.List.zipWith (value: fn: fn value) fns
+            |> self.fromList
+          )
         );
 
       reverse =

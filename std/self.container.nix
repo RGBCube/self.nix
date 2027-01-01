@@ -224,11 +224,8 @@ in
           <| std.Contract.abstract std.Function;
 
         foldMap =
-          std.contract std.Function
-          <| (
-            reducible: fn: container:
-            container |> self.fold reducible.empty (acc: item: acc |> reducible.combine (fn item))
-          );
+          reducible: fn: container:
+          container |> self.fold reducible.empty (acc: item: acc |> reducible.combine (fn item));
 
         foldReducible = reducible: container: container |> self.foldMap reducible std.Function.id;
         toList =

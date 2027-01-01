@@ -52,7 +52,7 @@ let
   # For Integer, normalize strict bounds: `>n` ≡ `>=(n+1)` and `<n` ≡ `<=(n-1)`.
   normIntegerBound = std.Function.applyIfBy (bound: std.__builtins.isInt bound.value) (
     bound:
-    {
+    std.Attrs.get bound.op {
       gt = bound // {
         op = "gte";
         value = bound.value + 1;
@@ -62,26 +62,26 @@ let
         value = bound.value |> std.Integer.sub 1;
       };
     }
-    .${bound.op} or bound
+    |> std.Option.unwrapOr bound
   );
 
   boundMatches =
     op: right: left:
-    {
-      match = std.__builtins.isString left && !(left |> std.String.match right |> std.Option.isEmpty);
-      notMatch = std.__builtins.isString left && (left |> std.String.match right |> std.Option.isEmpty);
+    std.Attrs.get op {
+      match = std.__builtins.isString left && (left |> std.String.match right |> std.Option.isSome);
+      notMatch = std.__builtins.isString left && (left |> std.String.match right |> std.Option.isNone);
     }
-    .${op} or (
+    |> std.Option.unwrapOr (
       valueKindOf left == valueKindOf right
       && (
-        {
+        std.Attrs.get op {
           lt = left |> std.cmp.lt right;
           lte = left |> std.cmp.lte right;
           gt = left |> std.cmp.gt right;
           gte = left |> std.cmp.gte right;
           ne = left != right;
         }
-        .${op} or false
+        |> std.Option.unwrapOr false
       )
     );
 
@@ -106,7 +106,7 @@ let
       }
       {
         when = std.__builtins.isAttrs value;
-        value = value |> std.Attrs.keys |> std.List.all (name: isConcrete value.${name});
+        value = value |> std.Attrs.all isConcrete;
       }
     ] true;
 
@@ -128,7 +128,7 @@ let
           when = std.__builtins.isAttrs value && !isLeafAtom value;
           value = {
             kind = "attrs";
-            fields = value |> std.Attrs.keys |> std.Attrs.fromKeys (name: value.${name});
+            fields = value |> std.Attrs.map std.Function.id;
             optional = { };
             rest = neverNode;
           };
@@ -172,7 +172,7 @@ let
         value = std.Function.describe value;
       }
       {
-        when = !(tag.nameOf value |> std.Option.isEmpty);
+        when = tag.nameOf value |> std.Option.isSome;
         value = tag.nameOf value |> std.Option.unwrap';
       }
       {
@@ -270,7 +270,7 @@ let
     in
     valueKindOf left.value == valueKindOf right.value
     && (
-      {
+      std.Attrs.get right.op {
         gt =
           left.op == "gte" && (right.value |> std.cmp.lt left.value)
           || left.op == "gt" && (right.value |> std.cmp.lte left.value);
@@ -288,7 +288,7 @@ let
         match = left.op == right.op && left.value == right.value;
         notMatch = left.op == right.op && left.value == right.value;
       }
-      .${right.op} or false
+      |> std.Option.unwrapOr false
     );
 
   # Subsumption: `sub seen left right` checks `left ⊑ right` (left is more specific than / an instance of right).
@@ -361,12 +361,12 @@ let
       {
         when = left.kind == "scalar";
         value =
-          {
+          std.Attrs.get right.kind {
             atom = atomKindOf left.value |> std.Option.mapOr false (std.cmp.eq right.name);
             bound = boundMatches right.op right.value left.value;
             refine = sub seen rawLeft right.super && right.pred left.value;
           }
-          .${right.kind} or false;
+          |> std.Option.unwrapOr false;
       }
       {
         when = right.kind == "bound" && right.op == "ne" && isConcrete rawLeft;
@@ -429,68 +429,45 @@ let
           (rightLength |> std.Integer.gt leftLength)
           || isNeverNode right.tail && (leftLength |> std.Integer.gt rightLength)
           |> std.Bool.branch false (
-            let
-              prefixOk =
-                std.List.generate (
-                  index: sub seen (left.elements |> std.List.get' index) (right.elements |> std.List.get' index)
-                ) rightLength
-                |> std.List.all std.Function.id;
-              extraCount = leftLength |> std.Integer.sub rightLength;
-              extraOk =
-                extraCount == 0
-                || (
-                  std.List.generate (
-                    index: sub seen (left.elements |> std.List.get' (rightLength + index)) right.tail
-                  ) extraCount
-                  |> std.List.all std.Function.id
-                );
-            in
-            prefixOk && extraOk && sub seen left.tail right.tail
+            (left.elements |> std.List.zipWith (sub seen) right.elements |> std.List.all std.Function.id)
+            && (left.elements |> std.List.drop rightLength |> std.List.all (item: sub seen item right.tail))
+            && sub seen left.tail right.tail
           );
       }
       {
         when = left.kind == "attrs" && right.kind == "attrs";
         value =
-          let
-            reqOk =
-              right.fields
-              |> std.Attrs.keys
-              |> std.List.all (key: left.fields ? ${key} && sub seen left.fields.${key} right.fields.${key});
-            optOk =
-              right.optional
-              |> std.Attrs.keys
-              |> std.List.all (
-                key:
-                let
-                  target = right.optional.${key};
-                in
-                std.Bool.cond [
-                  {
-                    when = left.fields |> std.Attrs.containsKey key;
-                    value = sub seen left.fields.${key} target;
-                  }
-                  {
-                    when = left.optional |> std.Attrs.containsKey key;
-                    value = sub seen left.optional.${key} target;
-                  }
-                ] (sub seen left.rest target)
-              );
-            extraReqOk =
-              left.fields
-              |> std.Attrs.keys
-              |> std.List.filter (
-                key: !(right.fields |> std.Attrs.containsKey key) && !(right.optional |> std.Attrs.containsKey key)
-              )
-              |> std.List.all (key: sub seen left.fields.${key} right.rest);
-            extraOptOk =
-              left.optional
-              |> std.Attrs.keys
-              |> std.List.filter (
-                key: !(right.fields |> std.Attrs.containsKey key) && !(right.optional |> std.Attrs.containsKey key)
-              )
-              |> std.List.all (key: sub seen left.optional.${key} right.rest);
-          in
-          reqOk && optOk && extraReqOk && extraOptOk && sub seen left.rest right.rest;
+          (
+            right.fields
+            |> std.Attrs.allWithKey (
+              key: expected: left.fields |> std.Attrs.get key |> std.Option.any (actual: sub seen actual expected)
+            )
+          )
+          && (
+            right.optional
+            |> std.Attrs.allWithKey (
+              key: target:
+              std.Option.anyOf [
+                (left.fields |> std.Attrs.get key)
+                (left.optional |> std.Attrs.get key)
+              ]
+              |> std.Option.unwrapOr left.rest
+              |> (actual: sub seen actual target)
+            )
+          )
+          && (
+            left.fields
+            |> std.Attrs.difference right.fields
+            |> std.Attrs.difference right.optional
+            |> std.Attrs.all (field: sub seen field right.rest)
+          )
+          && (
+            left.optional
+            |> std.Attrs.difference right.fields
+            |> std.Attrs.difference right.optional
+            |> std.Attrs.all (field: sub seen field right.rest)
+          )
+          && sub seen left.rest right.rest;
       }
     ] false;
 
@@ -685,25 +662,14 @@ let
             optKeys =
               (left.optional |> std.Attrs.keys) ++ (right.optional |> std.Attrs.keys)
               |> std.List.deduplicate
-              |> std.List.filter (key: !(unifiedFields |> std.Attrs.containsKey key));
+              |> std.List.subtract reqKeys;
             unifiedOptional =
               optKeys
-              |> std.List.filterMap (
-                key:
-                let
-                  unified = meet (lookupIn left key) (lookupIn right key);
-                in
-                !isNeverNode unified
-                |> std.Bool.thenSome {
-                  name = key;
-                  value = unified;
-                }
-              )
-              |> std.Attrs.fromEntries;
+              |> std.Attrs.fromKeys (key: meet (lookupIn left key) (lookupIn right key))
+              |> std.Attrs.filter (std.Predicate.not isNeverNode);
           in
           unifiedFields
-          |> std.Attrs.values
-          |> std.List.any isNeverNode
+          |> std.Attrs.any isNeverNode
           |> std.Bool.branch (std.Option.Some neverNode) (
             std.Option.Some (
               contract.make {
@@ -791,8 +757,9 @@ let
               )
             );
         in
-        std.List.length deduped == 1
-        |> std.Bool.branch (std.List.head' deduped) (
+        deduped
+        |> std.List.single
+        |> std.Option.unwrapOr (
           contract.make {
             kind = "or";
             items = deduped;
@@ -897,11 +864,11 @@ let
 
   unwrapNode =
     node: value:
-    {
+    std.Attrs.get node.kind {
       data = tag.payloadOf value;
       named = unwrapNode (nodeOf node.inner) value;
     }
-    .${node.kind} or value;
+    |> std.Option.unwrapOr value;
 
   formatError =
     {
@@ -925,7 +892,7 @@ in
 
       Abstract nodes carry `{ __contract; }` (inherited via Self `contract-` parents as internal `__`-prefixed slots), while concrete values sit directly in the contract poset.
       Lattice ops: `top`, `bottom`, `lte` (`⊑`), `gte` (`⊒`), `eq` (`≡`), `meet` (`⊓`), `join` (`⊔`), `meetAll`, `joinAll`, `disjoint`, `isConcrete`, `is`.
-      Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
+      Constructors: `Atom`, `Bound.{lt,lte,gt,gte,ne,match,notMatch,rangeInclusive,rangeExclusive}`, `Function`, `Attrs`, `List`, `Variant`, `Unit`, `Data`, `Refine`, `Named`, `Parameterized`.
       Transforms & validation: `open`, `close`, `Abstract`, `abstract`, `ofObject`, `implements`, `validate`, `formatError`, `check`, `check'`, `unwrap`, `unwrap'`, `describe`.
     ''
     <| std.alias [ "Schema" ]
@@ -946,7 +913,7 @@ in
           "hi"
           (self.Bound.gte 0)
           (self.Bound.lte 10)
-          (self.Bound.gte 0 |> self.meet (self.Bound.lte 10))
+          (self.Bound.rangeInclusive 0 10)
           (std.Integer |> self.join std.String)
           ({ a = std.Integer; } |> self.open)
           { a = 1; }
@@ -975,7 +942,7 @@ in
             let
               targetContract = {
                 server = {
-                  port = std.Integer |> self.meet (self.Bound.gte 1) |> self.meet (self.Bound.lte 65535);
+                  port = self.Bound.rangeInclusive 1 65535;
                 };
               };
               err = { server.port = 99999; } |> self.validate targetContract |> std.Result.unwrapErr';
@@ -985,6 +952,19 @@ in
               "server"
               "port"
             ];
+
+          boundRanges =
+            (1 |> self.lte (self.Bound.rangeInclusive 1 10))
+            && (10 |> self.lte (self.Bound.rangeInclusive 1 10))
+            && !(0 |> self.lte (self.Bound.rangeInclusive 1 10))
+            && !(11 |> self.lte (self.Bound.rangeInclusive 1 10))
+            && !("5" |> self.lte (self.Bound.rangeInclusive 1 10))
+            && (self.Bound.rangeInclusive 1 10 |> self.lte std.Integer)
+            && (0 |> self.lte (self.Bound.rangeExclusive 0 10))
+            && (9 |> self.lte (self.Bound.rangeExclusive 0 10))
+            && !(10 |> self.lte (self.Bound.rangeExclusive 0 10))
+            && (self.Bound.rangeExclusive 0 10 |> self.eq (self.Bound.rangeInclusive 0 9))
+            |> std.test.ok;
 
           callableFunctor =
             let
@@ -1163,6 +1143,12 @@ in
                   }";
             match = mkRegex "match";
             notMatch = mkRegex "notMatch";
+            rangeInclusive =
+              std.document "Inclusive bound contract `>= lo & <= hi` (`std.Contract.Bound.rangeInclusive lo hi`)."
+              <| (lo: hi: mkOrder "gte" lo |> meet (mkOrder "lte" hi));
+            rangeExclusive =
+              std.document "Half-open bound contract `>= lo & < hi` (`std.Contract.Bound.rangeExclusive lo hi`)."
+              <| (lo: hi: mkOrder "gte" lo |> meet (mkOrder "lt" hi));
           };
 
         Refine =
@@ -1219,8 +1205,8 @@ in
           }:
           contract.make {
             kind = "attrs";
-            fields = fields |> std.Attrs.keys |> std.Attrs.fromKeys (name: fields.${name});
-            optional = optional |> std.Attrs.keys |> std.Attrs.fromKeys (name: optional.${name});
+            fields = fields |> std.Attrs.map std.Function.id;
+            optional = optional |> std.Attrs.map std.Function.id;
             inherit rest;
           };
 
@@ -1325,8 +1311,7 @@ in
             dispatch =
               fallback: handlers:
               let
-                unknown =
-                  handlers |> std.Attrs.keys |> std.List.filter (name: !(cases |> std.Attrs.containsKey name));
+                unknown = handlers |> std.Attrs.difference cases |> std.Attrs.keys;
                 slow =
                   value:
                   let
@@ -1380,7 +1365,7 @@ in
             match =
               handlers:
               let
-                missing = names |> std.List.filter (name: !(handlers |> std.Attrs.containsKey name));
+                missing = cases |> std.Attrs.difference handlers |> std.Attrs.keys;
                 run = dispatch (std.Function.const (throw "unreachable")) handlers;
               in
               value:
@@ -1452,8 +1437,9 @@ in
               node.kind != "attrs"
               || (
                 node.fields
-                |> std.Attrs.keys
-                |> std.List.all (name: (target |> std.Attrs.containsKey name) && target.${name} != abstractUnit)
+                |> std.Attrs.allWithKey (
+                  name: _: target |> std.Attrs.get name |> std.Option.any (std.cmp.ne abstractUnit)
+                )
               );
           in
           noAbstract && sub std.List.empty target targetContract;
@@ -1543,76 +1529,59 @@ in
                     let
                       checkReq =
                         expectedNode.fields
-                        |> std.Attrs.keys
-                        |> std.List.fold (std.Result.Ok value) (
-                          acc: key:
+                        |> std.Attrs.foldWithKey (std.Result.Ok value) (
+                          acc: key: expected:
                           acc
                           |> std.Result.flatMap (
                             _:
                             actualNode.fields
-                            |> std.Attrs.containsKey key
+                            |> std.Attrs.get key
                             |>
-                              std.Bool.branch
-                                (
-                                  validateAt (path ++ [ key ]) expectedNode.fields.${key} actualNode.fields.${key}
-                                  |> std.Result.map (std.Function.const value)
-                                )
-                                (
-                                  std.Result.Err {
-                                    path = path ++ [ key ];
-                                    expected = expectedNode.fields.${key} |> nodeOf |> describeNode;
-                                    got = "<missing>";
-                                    reason = "missing required field '${key}'";
-                                  }
-                                )
+                              std.Option.mapOr
+                                (std.Result.Err {
+                                  path = path ++ [ key ];
+                                  expected = expected |> nodeOf |> describeNode;
+                                  got = "<missing>";
+                                  reason = "missing required field '${key}'";
+                                })
+                                (actual: validateAt (path ++ [ key ]) expected actual |> std.Result.map (std.Function.const value))
                           )
                         );
                       checkOpt =
                         expectedNode.optional
-                        |> std.Attrs.keys
-                        |> std.List.fold checkReq (
-                          acc: key:
+                        |> std.Attrs.foldWithKey checkReq (
+                          acc: key: expected:
                           acc
                           |> std.Result.flatMap (
                             _:
                             actualNode.fields
-                            |> std.Attrs.containsKey key
-                            |> std.Bool.branch (
-                              validateAt (path ++ [ key ]) expectedNode.optional.${key} actualNode.fields.${key}
-                              |> std.Result.map (std.Function.const value)
-                            ) (std.Result.Ok value)
-                          )
-                        );
-                      checkExtra =
-                        actualNode.fields
-                        |> std.Attrs.keys
-                        |> std.List.filter (
-                          key:
-                          !(expectedNode.fields |> std.Attrs.containsKey key)
-                          && !(expectedNode.optional |> std.Attrs.containsKey key)
-                        )
-                        |> std.List.fold checkOpt (
-                          acc: key:
-                          acc
-                          |> std.Result.flatMap (
-                            _:
-                            isNeverNode expectedNode.rest
-                            |>
-                              std.Bool.branch
-                                (std.Result.Err {
-                                  path = path ++ [ key ];
-                                  expected = "<disallowed>";
-                                  got = actualNode.fields.${key} |> nodeOf |> describeNode;
-                                  reason = "unexpected field '${key}' in closed attrs";
-                                })
-                                (
-                                  validateAt (path ++ [ key ]) expectedNode.rest actualNode.fields.${key}
-                                  |> std.Result.map (std.Function.const value)
-                                )
+                            |> std.Attrs.get key
+                            |> std.Option.mapOr (std.Result.Ok value) (
+                              actual: validateAt (path ++ [ key ]) expected actual |> std.Result.map (std.Function.const value)
+                            )
                           )
                         );
                     in
-                    checkExtra;
+                    actualNode.fields
+                    |> std.Attrs.difference expectedNode.fields
+                    |> std.Attrs.difference expectedNode.optional
+                    |> std.Attrs.foldWithKey checkOpt (
+                      acc: key: actual:
+                      acc
+                      |> std.Result.flatMap (
+                        _:
+                        isNeverNode expectedNode.rest
+                        |>
+                          std.Bool.branch
+                            (std.Result.Err {
+                              path = path ++ [ key ];
+                              expected = "<disallowed>";
+                              got = actual |> nodeOf |> describeNode;
+                              reason = "unexpected field '${key}' in closed attrs";
+                            })
+                            (validateAt (path ++ [ key ]) expectedNode.rest actual |> std.Result.map (std.Function.const value))
+                      )
+                    );
                 }
               ] (fail "value mismatch")
               |> org.nixos.nix.eval.addErrorContext "while validating ${std.Path.display path}";

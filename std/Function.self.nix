@@ -288,8 +288,8 @@ std.document ''
             std.Attrs.isEmpty arguments
             |> std.Bool.branch "<function>" "<function { ${
               arguments
-              |> std.Attrs.entries
-              |> std.List.map ({ name, value }: "${name}${!value.required |> std.Bool.thenString "?"}")
+              |> std.Attrs.mapWithKey (name: { required }: "${name}${!required |> std.Bool.thenString "?"}")
+              |> std.Attrs.values
               |> std.String.join ", "
             } }>"
           );

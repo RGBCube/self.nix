@@ -110,14 +110,6 @@ directory:
         deduplicate = std.List.fold [ ] (
           acc: item: std.List.contains item acc |> std.Bool.branch acc (acc ++ [ item ])
         );
-        minBy =
-          lt: list:
-          !std.List.isEmpty list
-          |> std.Bool.thenSome (
-            std.List.tail' list
-            |> std.List.fold (std.List.head' list) (best: item: lt item best |> std.Bool.branch item best)
-          );
-        min = std.List.minBy (left: right: left < right);
         take = count: list: std.List.generate (index: list |> std.List.get' index) count;
         toListWithKey =
           list:
@@ -249,7 +241,7 @@ directory:
             let
               slot = "__metadata";
               seal = std.Seal {
-                label = "STOP! Do not manually inspect me! Feed me to std.describe";
+                label = "STOP! Do not manually :p me! :p std.describe me instead.";
                 error = "std.kernel: sealed metadata";
               };
               project =
@@ -287,12 +279,7 @@ directory:
             define = std.Function.applyIfNotBy (std.kernel.expression.isKind "define") (
               fn: std.kernel.expression.make "define" { inherit fn; }
             );
-            merge =
-              right: left:
-              std.kernel.expression.make "merge" {
-                fst = left;
-                snd = right;
-              };
+            merge = right: left: std.kernel.expression.make "merge" { inherit left right; };
             resend = fn: std.kernel.expression.make "resend" { inherit fn; };
             atom = value: std.kernel.expression.make "atom" { inherit value; };
             final = value: std.kernel.expression.make "final" { inherit value; };
@@ -340,241 +327,251 @@ directory:
               |> std.List.flatten;
           };
 
-          definition = {
-            body = {
-              attrs = value: {
-                kind = "attrs";
-                inherit value;
-              };
-              define = fn: {
-                kind = "define";
-                inherit fn;
-              };
-              resend = fn: {
-                kind = "resend";
-                inherit fn;
-              };
-              atom = value: {
-                kind = "atom";
-                inherit value;
-              };
-            };
-
-            isObject = { body, ... }: body.kind == "attrs" || body.kind == "define";
-            isResend = { body, ... }: body.kind == "resend";
-
-            lessDepth = left: right: left.parentDepth < right.parentDepth;
-            sameDepth = left: right: left.parentDepth == right.parentDepth;
-            minDepth =
-              entries:
-              entries
-              |> std.List.map ({ parentDepth, ... }: parentDepth)
-              |> std.List.min
-              |> std.Option.unwrapOr 0;
-
-            splitShallowest =
-              entries:
-              let
-                minLayer = entries |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
-              in
-              entries
-              |> std.List.partition (std.kernel.definition.sameDepth minLayer)
-              |> (
-                { matched, rest }:
-                {
-                  inherit minLayer rest;
-                  top = matched;
-                }
-              );
-
-            # Classifies a slot's definitions: when all non-resend definitions at the shallowest depth are objects,
-            # returns `Some { objectDefinitions; resends; }` (shadowing any deeper non-object definitions).
-            classifyObject =
-              definitions:
-              definitions
-              |> std.List.partition std.kernel.definition.isResend
-              |> (
-                { matched, rest }:
-                !std.List.isEmpty rest
-                && ((std.kernel.definition.splitShallowest rest).top |> std.List.all std.kernel.definition.isObject)
+          definition =
+            let
+              minBy =
+                lt: list:
+                !std.List.isEmpty list
                 |> std.Bool.thenSome (
-                  let
-                    nonObjects = rest |> std.List.filter (entry: !std.kernel.definition.isObject entry);
-                  in
-                  {
-                    resends = matched;
-                    objectDefinitions =
-                      std.List.isEmpty nonObjects
-                      |> std.Bool.branch rest (
-                        let
-                          barrier = nonObjects |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
-                        in
-                        rest
-                        |> std.List.filter (
-                          entry: std.kernel.definition.isObject entry && std.kernel.definition.lessDepth entry barrier
-                        )
-                      );
-                  }
-                )
-              );
-
-            collectMetadata = definitions: definitions |> std.List.flatMap ({ metadata, ... }: metadata);
-
-            attachMetadata =
-              extraMetadata:
-              std.Function.applyIfNotBy std.List.isEmpty (
-                entries:
-                [ (std.List.head' entries // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
-                ++ std.List.tail' entries
-              );
-
-            flatten =
-              {
-                parentDepth ? 0,
-                metadata ? std.List.empty,
-                source ? std.Option.None,
-                final ? false,
-              }:
-              value:
-              let
-                entry = body: {
-                  inherit
-                    parentDepth
-                    metadata
-                    source
-                    final
-                    body
-                    ;
+                  std.List.tail' list
+                  |> std.List.fold (std.List.head' list) (best: item: lt item best |> std.Bool.branch item best)
+                );
+            in
+            {
+              body = {
+                attrs = value: {
+                  kind = "attrs";
+                  inherit value;
                 };
-              in
-              std.kernel.expression.is value
-              |>
-                std.Bool.branch
-                  (
-                    std.Attrs.get (std.kernel.expression.kindOf value) {
-                      empty = std.List.empty;
-                      define = [ (entry (std.kernel.definition.body.define value.fn)) ];
-                      resend = [ (entry (std.kernel.definition.body.resend value.fn)) ];
-                      atom = [
-                        (entry (
-                          std.kernel.definition.body.atom (
-                            std.Function.fix (
-                              unwrap: std.Function.applyIfBy (std.kernel.expression.isKind "atom") (inner: unwrap inner.value)
-                            ) value.value
-                          )
-                        ))
-                      ];
-                      final =
-                        value.value
-                        |> std.kernel.definition.flatten {
-                          inherit parentDepth metadata source;
-                          final = true;
-                        };
-                      merge =
-                        let
-                          next = {
-                            inherit parentDepth source final;
-                          };
-                        in
-                        (value.fst |> std.kernel.definition.flatten next)
-                        ++ (value.snd |> std.kernel.definition.flatten next)
-                        |> std.kernel.definition.attachMetadata metadata;
-                      metadata =
-                        value.value
-                        |> std.kernel.definition.flatten {
-                          inherit parentDepth source final;
-                          metadata =
-                            metadata ++ (value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; });
-                        };
-                    }
-                    |> std.Option.expect' "std.kernel.definition.flatten: unknown expression kind '${builtins.toString (std.kernel.expression.kindOf value)}'"
-                  )
-                  [
-                    (entry (
-                      builtins.isAttrs value && !std.kernel.isAtom value
-                      |> std.Bool.branch (std.kernel.definition.body.attrs value) (std.kernel.definition.body.atom value)
-                    ))
-                  ];
+                define = fn: {
+                  kind = "define";
+                  inherit fn;
+                };
+                resend = fn: {
+                  kind = "resend";
+                  inherit fn;
+                };
+                atom = value: {
+                  kind = "atom";
+                  inherit value;
+                };
+              };
 
-            ofParent =
-              resolved:
-              metadata.private resolved.target
-              |> std.Option.mapOr (resolved.target |> std.kernel.definition.flatten { }) (
-                { definitions, ... }: definitions
-              );
+              isObject = { body, ... }: body.kind == "attrs" || body.kind == "define";
+              isResend = { body, ... }: body.kind == "resend";
 
-            checkFinal =
-              path: definitions: value:
-              definitions
-              |> std.List.filter ({ final, ... }: final)
-              |> std.List.minBy (left: right: right.parentDepth < left.parentDepth)
-              |> std.Option.mapOr value (
-                finalEntry:
+              lessDepth = left: right: left.parentDepth < right.parentDepth;
+              sameDepth = left: right: left.parentDepth == right.parentDepth;
+              minDepth =
+                entries:
+                entries
+                |> std.List.map ({ parentDepth, ... }: parentDepth)
+                |> minBy (left: right: left < right)
+                |> std.Option.unwrapOr 0;
+
+              splitShallowest =
+                entries:
                 let
-                  violated =
-                    definitions
-                    |> std.List.any (
-                      entry:
-                      entry.parentDepth < finalEntry.parentDepth
-                      || (entry.parentDepth == finalEntry.parentDepth && !entry.final)
-                    );
-                  origin =
-                    finalEntry.source
-                    |> std.Option.mapOr "" (source: " (declared final in ${std.Path.display source})");
+                  minLayer = entries |> minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
                 in
-                value
-                |> std.throwIf violated "std.kernel: cannot override final slot ${std.Path.display path}${origin}"
-              );
+                entries
+                |> std.List.partition (std.kernel.definition.sameDepth minLayer)
+                |> (
+                  { matched, rest }:
+                  {
+                    inherit minLayer rest;
+                    top = matched;
+                  }
+                );
 
-            resolveWith =
-              path: definitions:
-              std.Function.fix (
-                step: remaining:
-                !std.List.isEmpty remaining
-                |> std.Bool.thenSome (std.kernel.definition.splitShallowest remaining)
-                |> std.Option.flatMap (
-                  shallow:
+              # Classifies a slot's definitions: when all non-resend definitions at the shallowest depth are objects,
+              # returns `Some { objectDefinitions; resends; }` (shadowing any deeper non-object definitions).
+              classifyObject =
+                definitions:
+                definitions
+                |> std.List.partition std.kernel.definition.isResend
+                |> (
+                  { matched, rest }:
+                  !std.List.isEmpty rest
+                  && ((std.kernel.definition.splitShallowest rest).top |> std.List.all std.kernel.definition.isObject)
+                  |> std.Bool.thenSome (
+                    let
+                      nonObjects = rest |> std.List.filter (entry: !std.kernel.definition.isObject entry);
+                    in
+                    {
+                      resends = matched;
+                      objectDefinitions =
+                        std.List.isEmpty nonObjects
+                        |> std.Bool.branch rest (
+                          let
+                            barrier = nonObjects |> minBy std.kernel.definition.lessDepth |> std.Option.unwrap';
+                          in
+                          rest
+                          |> std.List.filter (
+                            entry: std.kernel.definition.isObject entry && std.kernel.definition.lessDepth entry barrier
+                          )
+                        );
+                    }
+                  )
+                );
+
+              collectMetadata = definitions: definitions |> std.List.flatMap ({ metadata, ... }: metadata);
+
+              attachMetadata =
+                extraMetadata:
+                std.Function.applyIfNotBy std.List.isEmpty (
+                  entries:
+                  [ (std.List.head' entries // { metadata = extraMetadata ++ (std.List.head' entries).metadata; }) ]
+                  ++ std.List.tail' entries
+                );
+
+              flatten =
+                {
+                  parentDepth ? 0,
+                  metadata ? std.List.empty,
+                  source ? std.Option.None,
+                  final ? false,
+                }:
+                value:
+                let
+                  entry = body: {
+                    inherit
+                      parentDepth
+                      metadata
+                      source
+                      final
+                      body
+                      ;
+                  };
+                in
+                std.kernel.expression.is value
+                |>
+                  std.Bool.branch
+                    (
+                      std.Attrs.get (std.kernel.expression.kindOf value) {
+                        empty = std.List.empty;
+                        define = [ (entry (std.kernel.definition.body.define value.fn)) ];
+                        resend = [ (entry (std.kernel.definition.body.resend value.fn)) ];
+                        atom = [
+                          (entry (
+                            std.kernel.definition.body.atom (
+                              std.Function.fix (
+                                unwrap: std.Function.applyIfBy (std.kernel.expression.isKind "atom") (inner: unwrap inner.value)
+                              ) value.value
+                            )
+                          ))
+                        ];
+                        final =
+                          value.value
+                          |> std.kernel.definition.flatten {
+                            inherit parentDepth metadata source;
+                            final = true;
+                          };
+                        merge =
+                          let
+                            next = {
+                              inherit parentDepth source final;
+                            };
+                          in
+                          (value.left |> std.kernel.definition.flatten next)
+                          ++ (value.right |> std.kernel.definition.flatten next)
+                          |> std.kernel.definition.attachMetadata metadata;
+                        metadata =
+                          value.value
+                          |> std.kernel.definition.flatten {
+                            inherit parentDepth source final;
+                            metadata =
+                              metadata ++ (value.metadata |> std.kernel.definition.flatten { inherit parentDepth source; });
+                          };
+                      }
+                      |> std.Option.expect' "std.kernel.definition.flatten: unknown expression kind '${builtins.toString (std.kernel.expression.kindOf value)}'"
+                    )
+                    [
+                      (entry (
+                        builtins.isAttrs value && !std.kernel.isAtom value
+                        |> std.Bool.branch (std.kernel.definition.body.attrs value) (std.kernel.definition.body.atom value)
+                      ))
+                    ];
+
+              ofParent =
+                resolved:
+                metadata.private resolved.target
+                |> std.Option.mapOr (resolved.target |> std.kernel.definition.flatten { }) (
+                  { definitions, ... }: definitions
+                );
+
+              checkFinal =
+                path: definitions: value:
+                definitions
+                |> std.List.filter ({ final, ... }: final)
+                |> minBy (left: right: right.parentDepth < left.parentDepth)
+                |> std.Option.mapOr value (
+                  finalEntry:
                   let
-                    winner = std.List.head' shallow.top;
+                    violated =
+                      definitions
+                      |> std.List.any (
+                        entry:
+                        entry.parentDepth < finalEntry.parentDepth
+                        || (entry.parentDepth == finalEntry.parentDepth && !entry.final)
+                      );
+                    origin =
+                      finalEntry.source
+                      |> std.Option.mapOr "" (source: " (declared final in ${std.Path.display source})");
                   in
-                  (
-                    winner.body.kind == "resend"
-                    |>
-                      std.Bool.branch
-                        (
-                          step shallow.rest
-                          |> std.Option.expect' "std.kernel: resend used on ${std.Path.display path} with no earlier definition"
-                          |> (
-                            { value, ... }:
+                  value
+                  |> std.throwIf violated "std.kernel: cannot override final slot ${std.Path.display path}${origin}"
+                );
+
+              resolveWith =
+                path: definitions:
+                std.Function.fix (
+                  step: remaining:
+                  !std.List.isEmpty remaining
+                  |> std.Bool.thenSome (std.kernel.definition.splitShallowest remaining)
+                  |> std.Option.flatMap (
+                    shallow:
+                    let
+                      winner = std.List.head' shallow.top;
+                    in
+                    (
+                      winner.body.kind == "resend"
+                      |>
+                        std.Bool.branch
+                          (
+                            step shallow.rest
+                            |> std.Option.expect' "std.kernel: resend used on ${std.Path.display path} with no earlier definition"
+                            |> (
+                              { value, ... }:
+                              std.Option.Some {
+                                value = winner.body.fn value;
+                                inherit (winner) parentDepth;
+                              }
+                            )
+                          )
+                          (
                             std.Option.Some {
-                              value = winner.body.fn value;
+                              value =
+                                winner.body.kind == "define"
+                                |> std.Bool.branch (std.kernel.expression.define winner.body.fn) winner.body.value;
                               inherit (winner) parentDepth;
                             }
                           )
-                        )
-                        (
-                          std.Option.Some {
-                            value =
-                              winner.body.kind == "define"
-                              |> std.Bool.branch (std.kernel.expression.define winner.body.fn) winner.body.value;
-                            inherit (winner) parentDepth;
-                          }
-                        )
+                    )
+                    |> std.throwIf (std.List.length shallow.top > 1) (
+                      "std.kernel: ambiguous slot ${std.Path.display path}: ${std.Integer.display (std.List.length shallow.top)} definitions "
+                      + "at depth ${std.Integer.display shallow.minLayer.parentDepth}; "
+                      + "disambiguate by overriding on the child"
+                    )
                   )
-                  |> std.throwIf (std.List.length shallow.top > 1) (
-                    "std.kernel: ambiguous slot ${std.Path.display path}: ${std.Integer.display (std.List.length shallow.top)} definitions "
-                    + "at depth ${std.Integer.display shallow.minLayer.parentDepth}; "
-                    + "disambiguate by overriding on the child"
-                  )
-                )
-              ) definitions
-              |> std.kernel.definition.checkFinal path definitions;
+                ) definitions
+                |> std.kernel.definition.checkFinal path definitions;
 
-            resolve =
-              path: definitions:
-              std.kernel.definition.resolveWith path definitions
-              |> std.Option.mapOr std.kernel.expression.empty ({ value, ... }: value);
-          };
+              resolve =
+                path: definitions:
+                std.kernel.definition.resolveWith path definitions
+                |> std.Option.mapOr std.kernel.expression.empty ({ value, ... }: value);
+            };
 
           metadataOf = metadata.public;
 
@@ -746,7 +743,7 @@ directory:
                           std.kernel.definition.resolve slotPath (
                             [
                               {
-                                inherit (objectDefinitions |> std.List.minBy std.kernel.definition.lessDepth |> std.Option.unwrap')
+                                inherit ((objectDefinitions |> std.kernel.definition.splitShallowest).minLayer)
                                   parentDepth
                                   source
                                   ;

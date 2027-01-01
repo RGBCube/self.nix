@@ -109,7 +109,7 @@ std.metadata {
           walk: relativePath: acc: node:
           let
             metadata = std.metadata.of' node;
-            entries = metadata.std.object.slots |> std.Attrs.entries;
+            inherit (metadata.std.object) slots;
             afterOwn =
               read metadata
               |> std.Option.mapOr acc (
@@ -121,10 +121,9 @@ std.metadata {
                 }
               );
             afterSlots =
-              entries
-              |> std.List.fold afterOwn (
-                acc':
-                { name, value }:
+              slots
+              |> std.Attrs.foldWithKey afterOwn (
+                acc': name: value:
                 self.ofSlot value
                 |> std.Option.mapOr acc' (
                   annotation:
@@ -136,10 +135,9 @@ std.metadata {
                 )
               );
           in
-          entries
-          |> std.List.fold afterSlots (
-            acc':
-            { name, value }:
+          slots
+          |> std.Attrs.foldWithKey afterSlots (
+            acc': name: value:
             value.child or false |> std.Bool.branch (walk (relativePath ++ [ name ]) acc' node.${name}) acc'
           )
         ) std.Path.root init
@@ -163,7 +161,7 @@ std.metadata {
             |> std.Attrs.mapWithKey (name: _: walk (relativePath ++ [ name ]) node.${name})
             |> std.Attrs.filter (
               child:
-              (child.annotation |> std.Contract.lte std.Option.Some)
+              (child.annotation |> std.Option.isSome)
               || !std.Attrs.isEmpty child.slots
               || !std.Attrs.isEmpty child.children
             );
@@ -182,11 +180,11 @@ std.metadata {
           merge = right: left: {
             direct = left.direct ++ right.direct;
             sub =
-              [
-                left.sub
-                right.sub
-              ]
-              |> std.Attrs.concatWith (_: std.List.fold empty (acc: child: acc |> merge child));
+              left.sub
+              |> std.Attrs.combineWith (
+                _: leftChild: rightChild:
+                leftChild |> merge rightChild
+              ) right.sub;
           };
 
           fromTag =
@@ -208,8 +206,7 @@ std.metadata {
                   direct = std.List.empty;
                   sub =
                     tagNode
-                    |> std.Attrs.keys
-                    |> std.Attrs.fromKeys (key: fromTag item tagNode.${key})
+                    |> std.Attrs.map (fromTag item)
                     |> std.Attrs.filter (child: !std.List.isEmpty child.direct || !std.Attrs.isEmpty child.sub);
                 }
               )
@@ -259,20 +256,19 @@ std.metadata {
               (
                 annotation == true
                 |> std.Bool.thenSome (
-                  std.Function.fix (
-                    atPath: remaining:
-                    std.List.isEmpty remaining
-                    |>
-                      std.Bool.branch
-                        {
-                          direct = [ target ];
-                          sub = std.Attrs.empty;
-                        }
-                        {
+                  path
+                  |>
+                    std.List.foldRight
+                      {
+                        direct = [ target ];
+                        sub = std.Attrs.empty;
+                      }
+                      (
+                        segment: child: {
                           direct = std.List.empty;
-                          sub.${std.List.head' remaining} = atPath (std.List.tail' remaining);
+                          sub.${segment} = child;
                         }
-                  ) path
+                      )
                 )
               )
             ]

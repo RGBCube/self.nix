@@ -5,12 +5,6 @@ std.document ''
 <| std.define (
   self:
   let
-    firstMismatch =
-      pred: list:
-      list
-      |> self.toListWithKey
-      |> self.find ({ value, ... }: pred value |> std.Bool.not)
-      |> std.Option.map ({ key, ... }: key);
     compareLess = left: right: left |> std.cmp.lt right;
   in
   std.Contract.Parameterized (List: List std.Any) (element: std.Contract.List { tail = element; })
@@ -117,11 +111,6 @@ std.document ''
       <| self.fold self.empty (
         acc: item: acc |> self.contains item |> std.Bool.branch acc (acc |> self.append [ item ])
       );
-
-    minBy =
-      std.document "Returns the first minimum element under strict `<` comparator `lt` as `Option`."
-        (lt: self.reduce (best: item: lt item best |> std.Bool.branch item best));
-    min = std.document "Returns the minimum element using `<` as `Option`." (self.minBy compareLess);
 
     unfold =
       std.document
@@ -305,10 +294,15 @@ std.document ''
     init' = list: list |> self.init |> std.Option.expect' "std.List.init': empty list";
 
     takeWhile =
-      pred: list: list |> firstMismatch pred |> std.Option.mapOr list (stop: list |> self.take stop);
+      pred: list:
+      list
+      |> self.findKey (std.Predicate.not pred)
+      |> std.Option.mapOr list (stop: list |> self.take stop);
     dropWhile =
       pred: list:
-      list |> firstMismatch pred |> std.Option.mapOr self.empty (stop: list |> self.drop stop);
+      list
+      |> self.findKey (std.Predicate.not pred)
+      |> std.Option.mapOr self.empty (stop: list |> self.drop stop);
 
     span =
       std.document "Splits `list` into `{ _0 = leading elements matching pred; _1 = remainder; }` in a single pass."
@@ -316,7 +310,7 @@ std.document ''
       <| (
         pred: list:
         list
-        |> firstMismatch pred
+        |> self.findKey (std.Predicate.not pred)
         |> std.Option.mapOr {
           _0 = list;
           _1 = self.empty;
@@ -406,16 +400,7 @@ std.document ''
         "hasSuffix"
         "isSuffixOf"
       ]
-      <| (
-        suffix: list:
-        let
-          listLength = self.length list;
-          suffixLength = self.length suffix;
-        in
-        listLength
-        |> std.Integer.gte suffixLength
-        |> std.Bool.and ((list |> self.drop (listLength |> std.Integer.sub suffixLength)) == suffix)
-      );
+      <| (suffix: list: (list |> self.takeLast (self.length suffix)) == suffix);
 
     stripStart =
       std.document "Strips leading `prefix` from `list` as `Option (List T)`."
@@ -443,9 +428,7 @@ std.document ''
       ]
       <| (
         suffix: list:
-        list
-        |> self.endsWith suffix
-        |> std.Bool.thenSome (list |> self.take (self.length list |> std.Integer.sub (self.length suffix)))
+        list |> self.endsWith suffix |> std.Bool.thenSome (list |> self.dropLast (self.length suffix))
       );
 
     stripEnd' =
@@ -543,14 +526,7 @@ std.document ''
     isSortedBy =
       std.document
         "Returns whether `list` is sorted under strict `<` comparator `lt` (no adjacent pair has `lt right left`)."
-        (
-          lt: list:
-          list
-          |> self.tail
-          |> std.Option.mapOr true (
-            tailList: list |> self.zip tailList |> self.all ({ _0, _1 }: lt _1 _0 |> std.Bool.not)
-          )
-        );
+        (lt: list: list |> self.windowTuple 2 |> self.all ({ _0, _1 }: !(lt _1 _0)));
     isSorted = std.document "Returns whether `list` is sorted in ascending order." (
       self.isSortedBy compareLess
     );
@@ -616,7 +592,7 @@ std.document ''
         "distinctBy"
         "nubOn"
       ]
-      <| (key: self.deduplicateBy (left: right: key left == key right));
+      <| (key: self.deduplicateBy (std.Function.on std.cmp.eq key));
 
     groupAdjacentBy =
       std.document "Groups consecutive elements where `eq prev curr` is true into non-empty sublists."
@@ -670,7 +646,7 @@ std.document ''
     groupAdjacentOn =
       std.document "Groups consecutive elements with equal projected key `key : item -> Key`."
       <| std.alias [ "groupOn" ]
-      <| (key: self.groupAdjacentBy (left: right: key left == key right));
+      <| (key: self.groupAdjacentBy (std.Function.on std.cmp.eq key));
 
     intersperse =
       separator:

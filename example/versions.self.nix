@@ -49,19 +49,20 @@ std.define (
   <| {
     sorted = releases |> org.semver.Version.sort |> std.atom;
 
-    latest = releases |> std.List.maxBy (left: right: left |> org.semver.Version.lt right);
+    latest = releases |> org.semver.Version.maxAll;
 
     patches =
-      {
-        major = 1;
-        minor = 2;
-        patch = 1;
-      }
-      |> org.semver.Version.rangeInclusive {
-        major = 1;
-        minor = 2;
-        patch = 3;
-      }
+      org.semver.Version.rangeInclusive
+        {
+          major = 1;
+          minor = 2;
+          patch = 1;
+        }
+        {
+          major = 1;
+          minor = 2;
+          patch = 3;
+        }
       |> std.atom;
   }
 )

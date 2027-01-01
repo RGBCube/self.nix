@@ -33,9 +33,7 @@
         );
 
         times = std.Function.Contract std.Integer.Positive std.Function (
-          count: value:
-          std.List.repeat (count |> std.Integer.sub 1) value
-          |> std.List.fold value (acc: item: acc |> self.combine item)
+          count: value: std.List.repeat count value |> self.concat
         );
       }
     );

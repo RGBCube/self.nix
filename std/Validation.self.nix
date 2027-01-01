@@ -75,7 +75,12 @@ std.document ''
         && (self.Invalid [ "e" ] |> self.mapInvalidOr 0 std.List.length) == 1
         && (self.Invalid [ "e" ] |> self.anyInvalid (list: !std.List.isEmpty list))
         && (self.Valid 4 |> self.allInvalid (std.Function.const false))
-        && (self.Valid 1 |> self.and (self.Valid 2)) == self.Valid 2
+        && (self.Valid 1 |> self.keepRight (self.Valid 2)) == self.Valid 2
+        &&
+          (self.Invalid [ "e1" ] |> self.keepRight (self.Invalid [ "e2" ])) == self.Invalid [
+            "e1"
+            "e2"
+          ]
         && (self.Valid 4 |> self.isValid)
         && !(self.Invalid [ "e" ] |> self.isValid)
         && (self.Invalid [ "e" ] |> self.isInvalid)
@@ -260,13 +265,6 @@ std.document ''
       self.match {
         Valid = std.Function.const true;
         Invalid = pred;
-      };
-
-    and =
-      other:
-      self.match {
-        Valid = std.Function.const other;
-        inherit (self) Invalid;
       };
 
     swap = self.match {

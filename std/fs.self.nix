@@ -123,7 +123,10 @@ std.document ''
               let
                 content = fileSelf.read |> std.Contract.check' std.String;
               in
-              content |> std.String.stripEnd "\n" |> std.Option.unwrapOr content
+              content
+              |> std.String.stripEnd "\r\n"
+              |> std.Option.or (content |> std.String.stripEnd "\n")
+              |> std.Option.unwrapOr content
             )
           );
           readLines = std.atom (
